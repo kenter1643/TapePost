@@ -69,15 +69,26 @@
     var s = state.summary;
     if (!s) return;
     var tTotal = s.targetCount || 0;
+    // 1.5.37：跨天归零后把「昨天 / 近 7 天」直接写在卡片上，历史不再像凭空消失
+    var hb = s.historyBrief || null;
+    function prevOf(kind) {
+      if (!hb || !hb.days) return '';
+      var y = hb.yesterday || {}, l = hb.last7 || {};
+      return '昨日 ' + fmt(kind === 'post' ? y.post : y.comment) +
+        ' · 近 7 天 ' + fmt(kind === 'post' ? l.post : l.comment) +
+        ' · 共 ' + fmt(hb.days) + ' 天有记录';
+    }
     var cards = [
       { id: 'post', k: '今日发推 Post', v: s.post, goal: s.postGoal, pct: s.postPct,
         done: s.postDone, tone: s.postDone ? 'ok' : 'warn',
         d: s.postDone ? '已达标，继续保持' : '还差 ' + fmt(s.postGoal - s.post) + ' 条',
-        sent: s.postPending ? '另有 ' + fmt(s.postPending) + ' 条已准备、等你发送' : '' },
+        sent: s.postPending ? '另有 ' + fmt(s.postPending) + ' 条已准备、等你发送' : '',
+        prev: prevOf('post') },
       { id: 'comment', k: '今日评论', v: s.comment, goal: s.commentGoal, pct: s.commentPct,
         done: s.commentDone, tone: s.commentDone ? 'ok' : 'info',
         d: s.commentDone ? '已达标，继续保持' : '还差 ' + fmt(s.commentGoal - s.comment) + ' 条',
-        sent: s.commentPending ? '另有 ' + fmt(s.commentPending) + ' 条已准备、等你发送' : '' },
+        sent: s.commentPending ? '另有 ' + fmt(s.commentPending) + ' 条已准备、等你发送' : '',
+        prev: prevOf('comment') },
       { id: 'targets', k: '大 V 评论对象', v: s.targetsTouchedToday || 0, goal: tTotal,
         pct: tTotal ? Math.min(100, Math.round((s.targetsTouchedToday || 0) * 100 / tTotal)) : 0,
         done: false, tone: 'plain',
@@ -91,6 +102,7 @@
         '<div class="v">' + fmt(c.v) + (c.goal !== '' ? ' <small>/ ' + fmt(c.goal) + '</small>' : '') + '</div>' +
         '<div class="d">' + esc(c.d) + '</div>' +
         (c.sent ? '<div class="sent">' + esc(c.sent) + '</div>' : '') +
+        (c.prev ? '<div class="prev">' + esc(c.prev) + '</div>' : '') +
         '<div class="bar"><i class="' + (c.done ? 'ok' : '') + '" style="width:' + c.pct + '%"></i></div>' +
         '</button>';
     }).join('');
@@ -99,6 +111,9 @@
     parts.push('发推 ' + fmt(s.post) + '/' + fmt(s.postGoal) + (s.postDone ? ' ✓' : ''));
     parts.push('评论 ' + fmt(s.comment) + '/' + fmt(s.commentGoal) + (s.commentDone ? ' ✓' : ''));
     parts.push(s.reminderEnabled ? '监督提醒已开' : '监督提醒已关');
+    if (hb && hb.days && !s.post && !s.comment) {
+      parts.push('今日按北京时间归零，之前 ' + fmt(hb.days) + ' 天记录都在下方 ④ 区');
+    }
     say(parts.join(' · '));
   }
 
@@ -127,7 +142,7 @@
   // ---------------------------------------------------------------- 明细
   var SOURCE_LABEL = {
     assist: ['准备好，待你发送', 'src-assist'],
-    sent: ['已发出（TapePost 准备）', 'src-sent'],
+    sent: ['已发出（TapeOut 涨粉神器 准备）', 'src-sent'],
     send: ['你手写直接发出', 'src-send'],
     mark: ['清单手动记一条', 'src-mark']
   };
@@ -152,7 +167,7 @@
     var isPost = state.view === 'post';
     $('detailTitle').textContent = isPost ? '今日发推明细' : '今日评论明细';
     $('detailBadge').textContent = (isPost ? s.post : s.comment) + ' 条';
-    $('detailHint').textContent = '显示本机最近 200 条记录。只有检测到 X 发送成功才 +1；「准备好，待你发送」= TapePost 已把内容准备好，还没检测到发送成功，不计数。';
+    $('detailHint').textContent = '显示本机最近 200 条记录。只有检测到 X 发送成功才 +1；「准备好，待你发送」= TapeOut 涨粉神器已把内容准备好，还没检测到发送成功，不计数。';
     var rows = (s.events || []).filter(function (e) { return e.kind === state.view; });
     $('detailList').innerHTML = rows.length ? rows.map(function (e) {
       var src = sourceOf(e);
@@ -166,13 +181,21 @@
         (link ? '<a class="hd" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">查看帖子</a>' : '') +
         (e.sent && e.sentAt && e.source === 'assist' ? ' · 发出时间 ' + esc(clock(e.sentAt)) : '') +
         '</div></div></div>';
-    }).join('') : '<div class="empty-list">今天还没有记录。用 TapePost 转发 / 写评论，或直接在 x.com 发出，发送成功后自动 +1。</div>';
+    }).join('') : '<div class="empty-list">今天（' + esc(s.day) + '）还没有记录，北京时间跨天会从 0 开始重新计。' +
+      (s.historyBrief && s.historyBrief.days
+        ? '<br />昨日 ' + esc(s.historyBrief.yesterday.day) + '：发推 ' + fmt(s.historyBrief.yesterday.post) +
+          ' / 评论 ' + fmt(s.historyBrief.yesterday.comment) +
+          '；近 7 天累计发推 ' + fmt(s.historyBrief.last7.post) +
+          ' / 评论 ' + fmt(s.historyBrief.last7.comment) +
+          '。<br />之前的 ' + fmt(s.historyBrief.days) +
+          ' 天记录都在下方 ④「最近 14 天」与 ⑤「发送日志」，没有丢失。'
+        : '用 TapeOut 涨粉神器 转发 / 写评论，或直接在 x.com 发出，发送成功后自动 +1。') + '</div>';
   }
 
   // ---------------------------------------------------------------- 发送日志
   var LOG_LABEL = { ok: ['发送成功', 'log-ok'], fail: ['发送失败', 'log-fail'], unknown: ['未确认', 'log-unknown'] };
   var REASON_LABEL = { toast: 'X 提示已发送', cleared: '输入框已清空', closed: '发送窗口已关闭', unload: '发推小窗已关闭',
-    confirmed: '对上 TapePost 准备的内容', manual: '', mark: '清单手动记一条', timeout: '15 秒没有结果',
+    confirmed: '对上 TapeOut 涨粉神器 准备的内容', manual: '', mark: '清单手动记一条', timeout: '15 秒没有结果',
     'duplicate-send': '重复点击，未重复计数' };
   function filteredLog() {
     var f = state.logFilter || '';
@@ -209,9 +232,20 @@
         '</div></div>';
     }).join('') : '<div class="empty-list">这一天还没有发送记录。</div>';
   }
+  var logFirst = true;   // 1.5.37：只在首次打开时自动回退到最近有记录的一天
   async function loadLog(day) {
     var r = await send({ type: 'GROWTH_LOG', day: day || state.logDay || '' });
     if (!r || !r.ok) return;
+    if (logFirst) {
+      logFirst = false;
+      if (!(r.entries || []).length && (r.days || []).length) {
+        var prevDays = (r.days || []).slice().sort().reverse();
+        if (prevDays[0] && prevDays[0] !== r.day) {
+          var older = await send({ type: 'GROWTH_LOG', day: prevDays[0] });
+          if (older && older.ok) r = older;
+        }
+      }
+    }
     state.logDay = r.day; state.logDays = r.days || []; state.log = r.entries || []; state.logStats = r.stats || {};
     state.logTotal = r.total || 0; state.logStore = r.store || '';
     renderLog();
@@ -232,7 +266,7 @@
     var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'TapePost发送日志_' + (state.logDay || 'today') + '.csv';
+    a.download = 'TapeOut涨粉神器发送日志_' + (state.logDay || 'today') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
@@ -297,7 +331,8 @@
     var s = state.summary;
     if (!s) return;
     var st = s.streak || { days: 0 };
-    $('streakBadge').textContent = '连续达标 ' + st.days + ' 天';
+    $('streakBadge').textContent = '连续达标 ' + st.days + ' 天 · 已记录 ' +
+      fmt((s.historyBrief && s.historyBrief.days) || 0) + ' 天';
     var today = s.day;
     var cols = [];
     var base = Date.parse(today + 'T12:00:00+08:00');
@@ -398,7 +433,7 @@
 
   // ---------------------------------------------------------------- 绑定（只绑一次）
   $('growthVer').textContent = 'v' + (function () {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.28'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.51'; }
   })();
   $('cards').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null;
@@ -471,12 +506,13 @@
   }));
   // 别的页面计了数（x.com 上发出、弹窗里转发）时本页自动刷新
   if (chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener(function (changes, area) {
+    // 1.5.35：监听器同步抛错会被 Chrome 记进扩展错误面板，统一包一层
+    chrome.storage.onChanged.addListener(safe(function (changes, area) {
       if (area !== 'local') return;
       if (changes.tapeGrowthStateV1) refresh().catch(swallow);
       // 正在看的那一天有新日志时刷新（看历史某天时不打扰）
       if (changes.tapeGrowthLogRev) loadLog().catch(swallow);
-    });
+    }));
   }
   setInterval(function () { refresh().catch(swallow); }, 60000);  // 节奏随时间变化
   refresh().catch(swallow);

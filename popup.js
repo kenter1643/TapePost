@@ -17,6 +17,7 @@ const DEFAULTS = Object.assign({
   replyInputSelector: '',  // 空 = 用 sites.js 内置的 X 回复框选择器
   commentPrompt: '',       // 空 = 用 grok.js 内置默认提示词
   verifyPrompt: '',
+  hotPrompt: '',           // 1.5.38：空 = 用 HotCore.DEFAULT_HOT_PROMPT
   enabledSites: {},
   grokModeMigrated141: false, // 1.4.1：旧 page 设置只自动升级一次
   // 1.4.3：临时文件策略
@@ -31,8 +32,11 @@ const DEFAULTS = Object.assign({
   // 1.4.8：回复框右侧只有一个 T 按钮（与 AI 评论无关，默认开启）
   promoQuickButtons: true,
   promoQuickCount: 4,            // 兼容旧配置，1.4.8 起不再使用
-  // 1.4.11
-  promoCopyOnly: false,          // T 只复制、不改 X 编辑器
+  // 1.5.49：蓝V新人合规回复术语
+  bluevQuickButtons: true,
+  bluevCustom: '',
+  // 1.5.51：默认只复制、不碰 X 编辑器（X 拒绝外部写入）
+  promoCopyOnly: true,           // T / 蓝V 只复制话术，用户自己粘贴
   grokFastMode: true,            // AI 评论非思考快速模式
   commentCount: 5                // 1.5.15：每次生成的候选条数（1~10，默认 5）
 }, PAGE_DEFAULTS);
@@ -103,8 +107,9 @@ function sendBg(msg, cb, _try) {
 
 // ---------- Grok 设置 ----------
 const DEFAULT_PROMPTS = (typeof TapeAI !== 'undefined')
-  ? { commentPrompt: TapeAI.DEFAULT_COMMENT_PROMPT, verifyPrompt: TapeAI.DEFAULT_VERIFY_PROMPT }
-  : { commentPrompt: '', verifyPrompt: '' };
+  ? { commentPrompt: TapeAI.DEFAULT_COMMENT_PROMPT, verifyPrompt: TapeAI.DEFAULT_VERIFY_PROMPT,
+      hotPrompt: (typeof HotCore !== 'undefined' && HotCore.DEFAULT_HOT_PROMPT) || '' }
+  : { commentPrompt: '', verifyPrompt: '', hotPrompt: (typeof HotCore !== 'undefined' && HotCore.DEFAULT_HOT_PROMPT) || '' };
 
 /* 提示词显示默认值，但「没改过」时存空串 —— 以后升级内置提示词能自动生效 */
 function renderPrompt(id, stored) {
@@ -202,7 +207,8 @@ function load() {
     const quickOn = document.getElementById('promoQuickButtons');
     if (quickOn) quickOn.checked = s.promoQuickButtons !== false;
     const copyOnly = document.getElementById('promoCopyOnly');
-    if (copyOnly) copyOnly.checked = s.promoCopyOnly === true;
+    // 1.5.51：默认开启；老配置显式 false 但迁移未跑时也显示勾选（迁移会落盘 true）
+    if (copyOnly) copyOnly.checked = s.promoCopyOnly !== false || s.copyOnlyMigrated151 !== true;
     const promoOn = document.getElementById('promoEnabled');
     if (promoOn) promoOn.checked = s.promoEnabled === true;
     const promoTarget = document.getElementById('promoTarget');
@@ -211,10 +217,16 @@ function load() {
     if (promoT) promoT.value = s.promoCustomTapeOut || '';
     const promoB = document.getElementById('promoCustomBEM');
     if (promoB) promoB.value = s.promoCustomBEM || '';
+    // 1.5.49：蓝V合规回复术语
+    const bluevOn = document.getElementById('bluevQuickButtons');
+    if (bluevOn) bluevOn.checked = s.bluevQuickButtons !== false;
+    const bluevCustom = document.getElementById('bluevCustom');
+    if (bluevCustom) bluevCustom.value = s.bluevCustom || '';
     const replySel = document.getElementById('replyInputSelector');
     if (replySel) replySel.value = s.replyInputSelector || '';
     renderPrompt('commentPrompt', s.commentPrompt);
     renderPrompt('verifyPrompt', s.verifyPrompt);
+    renderPrompt('hotPrompt', s.hotPrompt);
     const mode = document.getElementById('grokMode');
     /* 1.4.1：旧版把「X 站内 Grok」存成显式 page，导致 1.4.0 的直连链路
      * 一次都没被走到。只要用户没主动关掉「优先站内直连」，就在打开设置时
@@ -295,9 +307,12 @@ function save() {
     promoCustomBEM: (document.getElementById('promoCustomBEM') || {}).value || '',
     promoQuickButtons: (document.getElementById('promoQuickButtons') || { checked: true }).checked !== false,
     promoQuickCount: 4,            // 1.4.8 起固定一个 T 按钮，保留键兼容旧配置
+    bluevQuickButtons: (document.getElementById('bluevQuickButtons') || { checked: true }).checked !== false,
+    bluevCustom: (document.getElementById('bluevCustom') || {}).value || '',
     replyInputSelector: (document.getElementById('replyInputSelector') || {}).value || '',
     commentPrompt: promptToStore('commentPrompt'),
     verifyPrompt: promptToStore('verifyPrompt'),
+    hotPrompt: promptToStore('hotPrompt'),
     xDomain: document.getElementById('domain').value,
     enabledSites: (() => {
       const out = {};
@@ -554,9 +569,102 @@ function loadGrowth() {
     };
     setBar('grPostBar', 'grPostText', s.post, s.postGoal);
     setBar('grCommentBar', 'grCommentText', s.comment, s.commentGoal);
+    // 1.5.37：北京时间跨天归零后，把昨日 / 近 7 天留在弹窗第一屏
+    const prev = document.getElementById('grPrev');
+    if (prev) {
+      const hb = s.historyBrief;
+      prev.textContent = hb && hb.days
+        ? '昨日 发推 ' + Math.round(hb.yesterday.post) + ' / 评论 ' + Math.round(hb.yesterday.comment) +
+          ' · 近 7 天 发推 ' + Math.round(hb.last7.post) + ' / 评论 ' + Math.round(hb.last7.comment) +
+          ' · 已记录 ' + hb.days + ' 天'
+        : '按北京时间每日归零，历史记录不会丢';
+    }
   });
 }
 loadGrowth();
+// 1.5.38：今日热点入口 → 独立面板（本机热点榜 / 定时检索 / 按题材改写）
+bind('openHot', () => {
+  try { chrome.tabs.create({ url: chrome.runtime.getURL('hot.html') }, function () {
+    void (chrome.runtime && chrome.runtime.lastError);
+  }); }
+  catch (e) { grokStatus('打开今日热点面板失败：' + String(e && e.message || e), false); }
+});
+function loadHot() {
+  sendBg({ type: 'HOT_STATE' }, (r) => {
+    const s = r && r.summary;
+    const el = document.getElementById('hotBrief');
+    if (!el) return;
+    if (!s) { el.textContent = '热点'; return; }
+    const kinds = Object.keys(s.topics || {}).filter((k) => (s.topics[k] || 0) > 0).length;
+    el.textContent = (s.today || 0) + ' 条 · ' + kinds + ' 类';
+  });
+}
+loadHot();
+/* 1.5.39 / V2.0：智能互动设置入口 + 9 个上下文变量快捷插入 */
+bind('openCtx', () => {
+  try { chrome.tabs.create({ url: chrome.runtime.getURL('context.html') }, function () {
+    void (chrome.runtime && chrome.runtime.lastError);
+  }); }
+  catch (e) { grokStatus('打开智能互动设置失败：' + String(e && e.message || e), false); }
+});
+/* 1.5.41：多站视频下载入口（本机 daemon 可选增强） */
+bind('openVideoDl', () => {
+  try { chrome.tabs.create({ url: chrome.runtime.getURL('video-dl.html') }, function () {
+    void (chrome.runtime && chrome.runtime.lastError);
+  }); }
+  catch (e) { grokStatus('打开多站视频下载失败：' + String(e && e.message || e), false); }
+});
+function loadVdlBrief() {
+  const el = document.getElementById('vdlBrief');
+  if (!el) return;
+  try {
+    chrome.storage.local.get('vdlConfig', (s) => {
+      void (chrome.runtime && chrome.runtime.lastError);
+      const c = (s && s.vdlConfig) || {};
+      el.textContent = c.token ? '已配置' : '可选';
+    });
+  } catch (e) {}
+}
+loadVdlBrief();
+function loadCtxBrief() {
+  const el = document.getElementById('ctxBrief');
+  if (!el) return;
+  try {
+    chrome.storage.sync.get(['ctxEnabled', 'ctxMode'], (s) => {
+      void (chrome.runtime && chrome.runtime.lastError);
+      const off = s && s.ctxEnabled === false;
+      const m = String((s && s.ctxMode) || 'fast');
+      el.textContent = off ? '已关闭' : (m === 'deep' ? '深度' : m === 'auto' ? '自动' : '快速');
+    });
+  } catch (e) { el.textContent = '快速'; }
+}
+loadCtxBrief();
+function buildCtxVarChips() {
+  const box = document.getElementById('ctxVarChips');
+  if (!box || typeof CtxCore === 'undefined' || !CtxCore) return;
+  box.innerHTML = '';
+  CtxCore.VARIABLES.forEach((v) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'varchip';
+    b.textContent = v.key;
+    b.title = v.label + '（' + v.p + '）：' + v.desc;
+    b.setAttribute('data-ctxvar', v.key);
+    box.appendChild(b);
+  });
+  box.addEventListener('click', (e) => {
+    const t = e.target;
+    const key = t && t.getAttribute && t.getAttribute('data-ctxvar');
+    if (!key) return;
+    const ta = document.getElementById('commentPrompt');
+    if (!ta) return;
+    const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+    const end = ta.selectionEnd != null ? ta.selectionEnd : start;
+    ta.value = ta.value.slice(0, start) + key + ta.value.slice(end);
+    try { ta.focus(); ta.setSelectionRange(start + key.length, start + key.length); } catch (err) {}
+    grokStatus('已插入 ' + key + '，记得点「保存设置」。', true);
+  });
+}
+buildCtxVarChips();
 bind('testGrok', testGrok);
 const modeSel = document.getElementById('grokMode');
 if (modeSel) modeSel.addEventListener('change', syncDeepseekPanel);
@@ -574,6 +682,8 @@ bind('showKey', () => {
 });
 bind('resetComment', () => renderPrompt('commentPrompt', ''));
 bind('resetVerify', () => renderPrompt('verifyPrompt', ''));
+// 1.5.38：热点改写提示词与 DeepSeek / xAI 设置同页，留空即用内置模板
+bind('resetHot', () => renderPrompt('hotPrompt', ''));
 bind('resetPageExtra', () => {
   const el = document.getElementById('pagePromptExtra');
   if (el) el.value = '';
@@ -604,6 +714,23 @@ bind('promoReset', () => {
     if (el) el.value = '';
   });
   grokStatus('自定义话术已清空，恢复内置话术（记得点「保存设置」）。', true);
+});
+
+/* 1.5.49：蓝V合规话术随机预览 —— 与回复按钮共用 bluev.js 同一份语料 */
+function previewBluev() {
+  const box = document.getElementById('bluevPreviewBox');
+  if (!box || typeof TapeBlueV === 'undefined') return;
+  const custom = { bluevCustom: (document.getElementById('bluevCustom') || {}).value || '' };
+  const lines = [TapeBlueV.pick(custom), TapeBlueV.pick(custom), TapeBlueV.pick(custom)];
+  box.textContent = '蓝V新人合规话术（随机 3 句预览）\n\n' +
+    lines.map((l, i) => `候选 ${i + 1} → ${l}`).join('\n\n');
+  box.style.display = 'block';
+}
+bind('bluevPreview', previewBluev);
+bind('bluevReset', () => {
+  const el = document.getElementById('bluevCustom');
+  if (el) el.value = '';
+  grokStatus('蓝V自定义话术已清空，恢复内置语料（记得点「保存设置」）。', true);
 });
 
 /* 1.4.2 文案精简：长说明收进一个简洁弹窗，设置页只留一句结论。 */
@@ -937,7 +1064,7 @@ if (priceApi) {
 }
 
 /* 1.4.19：标题旁的版本号以 manifest 为准，升版本时不会漏改静态文案。
- * HTML 里已写死 v1.5.28 作兜底，即使这段没跑到也不会空白。 */
+ * HTML 里已写死 v1.5.51 作兜底，即使这段没跑到也不会空白。 */
 (function showAppVersion() {
   try {
     const v = chrome.runtime.getManifest && chrome.runtime.getManifest().version;

@@ -52,6 +52,7 @@
   var KEY_WHITELIST = 'followWhitelist';
   var KEY_SETTINGS = 'followSettings';
   var KEY_ANCHOR = 'followScanAnchor';
+  var KEY_SIGNALS = 'followSignals'; // 1.5.32：静默关系信号（独立于 followData）
   var TICK_MS = 1500;
   var MAX_FAIL_STREAK = 3;
   var SWEEP_WAIT_MS = 1200;
@@ -109,6 +110,33 @@
   function emptyData() {
     return { me: '', following: {}, followers: {}, updatedAt: { following: 0, followers: 0 },
       version: 1, source: 'passive' };
+  }
+
+  // 1.5.32 静默信号：独立内存副本 + 独立串行链，不阻塞名单落盘 / 取F任务
+  var memSignals = null;
+  var signalChain = Promise.resolve();
+  function signalSerial(fn) {
+    var next = signalChain.then(fn, fn);
+    signalChain = next.catch(function () {});
+    return next;
+  }
+  function ingestSignals(signals) {
+    if (!signals || !signals.length) return Promise.resolve(true);
+    return signalSerial(function () {
+      return storeGet([KEY_SIGNALS]).then(function (r) {
+        var base = memSignals || r[KEY_SIGNALS] || {};
+        var merged = Core.mergeSignals(base, signals, Date.now());
+        memSignals = merged;
+        return storeSet(wrap(KEY_SIGNALS, merged));
+      });
+    });
+  }
+  function readSignals() {
+    return storeGet([KEY_SIGNALS]).then(function (r) {
+      var s = r[KEY_SIGNALS] || {};
+      if (!memSignals) memSignals = s;
+      return memSignals;
+    });
   }
 
   function pageSource() {
@@ -231,6 +259,9 @@
       lastResponseAt = Date.now();
     } else if (d.type === 'TAPEFOLLOW_PONG') {
       window.__tapeFollowLastPong = d;
+    } else if (d.type === 'TAPEFOLLOW_SIGNAL') {
+      // 1.5.32：静默旁听，全站常开、与「开始采集」开关无关
+      ingestSignals(Array.isArray(d.signals) ? d.signals : []).catch(swallow);
     }
   });
 
@@ -829,6 +860,22 @@
         sendResponse({ ok: true, me: detectMe(), source: pageSource() });
         return false;
       }
+      if (msg.type === 'FOLLOW_SUSPECTS') {
+        // 1.5.32：只回疑似提示，绝不返回任何可执行动作
+        Promise.all([readSignals(), readData()]).then(function (rs) {
+          var signals = rs[0] || {}, data = rs[1] || {};
+          var suspects = Core.suspectUnfollow(signals, data.following, Date.now(), 30);
+          var users = {};
+          Object.keys(signals).forEach(function (h) {
+            var f = (data.following || {})[h];
+            if (f) users[h] = { name: f.name || '', followers: f.followers || 0 };
+          });
+          sendResponse({ ok: true, suspects: suspects.map(function (s) {
+            return Object.assign({}, s, users[s.handle] || {});
+          }), observed: Object.keys(signals).length });
+        }).catch(function () { sendResponse({ ok: false, suspects: [], observed: 0 }); });
+        return true;
+      }
       if (msg.type === 'FOLLOW_TASK_START') {
         // 批量取F可能跑几分钟，面板关掉后端口已失效；无论成功失败都只回一次包
         runTask().then(function (r) { sendResponse(r); }, function (e) {
@@ -842,7 +889,9 @@
 
   // 面板点「开始采集」后立即开启 MAIN 采集器，不用等 1.5 秒的滚动 tick
   if (chrome.storage && chrome.storage.onChanged) {
+    // 1.5.35：包住同步异常，避免污染 chrome://extensions 错误面板
     chrome.storage.onChanged.addListener(function (changes, area) {
+      try {
       if (area !== 'local') return;
       // 用户在面板点了「清空本机名单」：丢掉内存副本，避免下一批把旧名单复活
       if (changes[KEY_DATA]) {
@@ -856,6 +905,7 @@
       var c = changes[KEY_CAPTURE].newValue || {};
       var on = c.status === 'running' && c.target && c.target === pageSource();
       postToMain({ type: 'TAPEFOLLOW_CMD', action: on ? 'start' : 'stop' });
+      } catch (e) {}
     });
   }
 

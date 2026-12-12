@@ -13,7 +13,8 @@
   var K = {
     data: 'followData', capture: 'followCapture', task: 'followTask',
     whitelist: 'followWhitelist', settings: 'followSettings',
-    draft: 'followSelectionDraft'
+    draft: 'followSelectionDraft', signals: 'followSignals',
+    marks: 'followPageMarks'   // 1.5.34：X 关注页行内实测的互F标识
   };
   var PAGE_SIZE = 50;
   var DRAFT_TTL = 10 * 60 * 1000;
@@ -26,7 +27,11 @@
     data: { me: '', following: {}, followers: {}, updatedAt: { following: 0, followers: 0 } },
     capture: {}, task: {}, whitelist: [], settings: Object.assign({}, Core.DEFAULTS),
     group: 'notBack', filter: 'all', search: '', sort: 'followers', band: '',
-    page: 1, selected: Object.create(null), pending: null
+    page: 1, selected: Object.create(null), pending: null,
+    signals: {}, recheck: [],   // 1.5.33：静默信号 + 未回F展示层修正明细
+    // 1.5.34：X 页面实测 + 已核实/待核实分层，避免把未采全的差集当结论
+    marks: {}, verified: {}, pendingCount: 0, pageMarkCount: 0, showPending: false,
+    pageChecked: 0   // 1.5.35：差集里真正被 X 关注页实测过的人数
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -51,6 +56,15 @@
       try { var p = fn.apply(this, arguments); if (p && typeof p.catch === 'function') p.catch(swallow); }
       catch (e) {}
     };
+  }
+  // 1.5.35：头像加载失败用捕获阶段委托（error 不冒泡），替掉违反 MV3 CSP 的内联 onerror
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('error', function (e) {
+      try {
+        var t = e.target;
+        if (t && t.tagName === 'IMG' && t.getAttribute('data-av')) t.style.display = 'none';
+      } catch (x) {}
+    }, true);
   }
   function get(keys) {
     return new Promise(function (resolve) {
@@ -111,7 +125,9 @@
     return new Promise(function (resolve) {
       try {
         chrome.tabs.sendMessage(tabId, msg, function (r) {
-          void chrome.runtime.lastError;
+          // 1.5.35：回调里读 lastError 也要防 chrome.runtime 不存在，
+          // 否则异步回调抛错会直接进 chrome://extensions 错误面板。
+          try { void (chrome.runtime && chrome.runtime.lastError); } catch (e) {}
           resolve(r || null);
         });
       } catch (e) { resolve(null); }
@@ -187,8 +203,10 @@
   }
 
   async function refresh() {
-    var r = await get([K.data, K.capture, K.task, K.whitelist, K.settings]);
+    var r = await get([K.data, K.capture, K.task, K.whitelist, K.settings, K.signals, K.marks]);
     state.data = normalizeData(r[K.data]);
+    state.signals = r[K.signals] || {};
+    state.marks = r[K.marks] || {};
     state.capture = r[K.capture] || {};
     state.task = r[K.task] || {};
     state.whitelist = r[K.whitelist] || [];
@@ -221,7 +239,7 @@
       : '还没有粉丝基线：在 X「粉丝」页用浮层点一次「全量扫描」并扫到底，之后每次全量扫描都会自动对比。') + '</div>';
     var hist = d.history.slice().reverse().slice(0, 30);
     $('histList').innerHTML = hist.length ? hist.map(function (e) {
-      var title = e.kind === 'unfollow' ? '批量取F（TapePost 执行）'
+      var title = e.kind === 'unfollow' ? '批量取F（TapeOut 涨粉神器执行）'
         : (e.source === 'followers' ? '粉丝全量扫描' : 'F注中全量扫描');
       var parts = [];
       if (e.added.length) parts.push((e.source === 'followers' ? '新粉丝 ' : '新F注 ') + e.added.length);
@@ -237,11 +255,42 @@
         names(e.added, e.source === 'followers' ? '新粉丝' : '新F注') +
         names(e.removed, e.kind === 'unfollow' ? '已取F' : (e.source === 'followers' ? '取F了你' : '已不在列表')) +
         '</details>';
-    }).join('') : '<div class="empty-list">还没有变化记录。全量扫描到底、或用 TapePost 批量取F后会自动记录。</div>';
+    }).join('') : '<div class="empty-list">还没有变化记录。全量扫描到底、或用 TapeOut 涨粉神器批量取F后会自动记录。</div>';
+  }
+
+  // 1.5.32 静默旁听的疑似取F：只从 X 标签页读线索，不提供任何执行动作
+  async function loadSuspects() {
+    if (!$('suspectList')) return;
+    var tab = await findXTab('x.com');
+    if (!tab) {
+      $('suspectBadge').textContent = '—';
+      $('suspectList').innerHTML = '<div class="empty-list">打开任意 X 页面后，扩展会在你浏览时静默记录公开关系标志；' +
+        '回到这里即可看到疑似取F线索。</div>';
+      return;
+    }
+    var r = await sendToTab(tab.id, { type: 'FOLLOW_SUSPECTS' });
+    if (!r || !r.ok) {
+      $('suspectBadge').textContent = '—';
+      $('suspectList').innerHTML = '<div class="empty-list">暂时读不到线索：请刷新该 X 页面后重试。</div>';
+      return;
+    }
+    var list = r.suspects || [];
+    $('suspectBadge').textContent = list.length + ' 人';
+    $('suspectList').innerHTML = list.length ? list.slice(0, 100).map(function (u) {
+      return '<div class="item"><div class="main"><div class="line1">' +
+        '<a class="hd" href="https://x.com/' + encodeURIComponent(u.handle) + '" target="_blank" rel="noopener noreferrer">@' +
+        esc(u.handle) + '</a><span class="nm">' + esc(u.name || '') + '</span>' +
+        '<span class="tag warn">疑似 · 待核实</span></div>' +
+        '<div class="meta">线索时间 ' + esc(when(u.at)) + ' · 粉丝 ' + fmt(u.followers) +
+        ' · 未回F ' + esc(when(u.trueAt)) + '</div></div></div>';
+    }).join('') : '<div class="empty-list">' +
+      (r.observed ? '已旁听 ' + fmt(r.observed) + ' 个公开账号，最近 30 天未发现疑似取F。'
+        : '还没有旁听记录：打开 X 页面正常浏览一会儿即可。') + '</div>';
   }
 
   function renderAll() {
     renderHistory();
+    loadSuspects().catch(swallow);
     renderCapture();
     renderCards();
     renderChips();
@@ -294,16 +343,44 @@
     }
   }
 
-  function sets() { return Core.relationSets(state.data.following, state.data.followers); }
+  // 1.5.33：relationSets 的核心不变量不动（归属只按来源页面），只在展示层
+  // 用 X 页面自带的公开关系标志修正过期粉丝快照造成的「未回F」误报。
+  function sets() {
+    var base = Core.relationSets(state.data.following, state.data.followers);
+    var out = Core.reconcileSets(base, state.signals, state.data.following,
+      Date.now(), Core.RECHECK_DAYS, state.marks, { verifiedOnly: true });
+    state.recheck = out.corrected || [];
+    // 1.5.34：明确区分「有页面实测/信号负证据」与「仅凭未采全的粉丝快照差集」
+    state.verified = out.verified || {};
+    state.pendingCount = out.pendingCount || 0;
+    state.pageMarkCount = out.pageMarkCount || 0;
+    state.pageChecked = out.pageChecked || 0;
+    return out.sets;
+  }
+
+  /* 未回F清单默认只列已核实的；待核实的须用户显式勾选开关才会出现。 */
+  function verifiedNotBack(s) {
+    return s.notBack.filter(function (u) {
+      return !!state.verified[Core.lowerHandle(u.handle)];
+    });
+  }
 
   function renderCards() {
     var s = sets();
     var vals = {
-      notBack: s.notBack.length, toFollowBack: s.toFollowBack.length,
+      // 1.5.34：只把「有明确负证据」的算作确定未回F；粉丝名单没采全时，
+      // 差集里成千上万人只是待核实，不能冒充结论（用户反馈 4113 不可能）。
+      notBack: verifiedNotBack(s).length, toFollowBack: s.toFollowBack.length,
       mutual: s.mutual.length, following: s.followingCount, followers: s.followerCount
     };
     var descs = {
-      notBack: '我F注了、对方没F注我', toFollowBack: '对方F注了我、我没回F',
+      // 1.5.35：把统计口径写明白——只统计 X 关注页亲自实测过的人，
+      // 没实测过的一律不叫「未回F」，避免粉丝快照没采全时虚高或掉到 0 却不知原因。
+      notBack: state.pendingCount
+        ? '关注页实测 ' + fmt(state.pageChecked) + ' 人 · 另有 ' + fmt(state.pendingCount) + ' 位未实测'
+        : (state.pageChecked
+          ? '关注页实测 ' + fmt(state.pageChecked) + ' 人'
+          : '打开 X 关注页滚动一遍即可核实'), toFollowBack: '对方F注了我、我没回F',
       mutual: '双向F注', following: '我F注的所有人', followers: 'F注我的所有人'
     };
     $('cards').innerHTML = Core.GROUPS.map(function (g) {
@@ -323,6 +400,27 @@
     $('rateLine').textContent = '互F率 ' + s.mutualRate + '%（互F / 我F注的人）· ' +
       '回F率 ' + s.backRate + '%（互F / 我的粉丝）· 数据截至 ' +
       (when(Math.max(state.data.updatedAt.following, state.data.updatedAt.followers)));
+    // 1.5.33：明确告诉用户哪些人是靠实时标志"救回来"的，避免误以为快照已全
+    if ($('recheckLine')) {
+      var fixed = (state.recheck || []).length;
+      var seg = [];
+      if (fixed) seg.push('已按 X 页面公开关系标志修正 ' + fixed +
+        ' 位（对方其实已回F、本机粉丝快照尚未更新）');
+      // 1.5.35：X 的关注列表响应不返回 followed_by，认证过的负证据只有
+      // 关注页行内「Follows you / 关注了你」。没实测过的人绝不给出结论。
+      if (state.pageChecked) seg.push('X 关注页已实测 ' + fmt(state.pageChecked) + ' 位');
+      if (state.pendingCount) {
+        seg.push('本机粉丝名单只采到 ' +
+          fmt(Object.keys(state.data.followers || {}).length) + ' 人，未覆盖全部粉丝，差集里另有 ' +
+          fmt(state.pendingCount) + ' 位尚未实测，一律不计入「未回F」（避免把已回F的人错列）。' +
+          '打开 X 关注页滚动一遍即可核实：页面上有 Follows you / 关注了你 的自动移出，确实没有的才计入；' +
+          '要拿到完整粉丝名单，请重新全量扫描粉丝页');
+      } else if (fixed) {
+        seg.push('要拿到完整粉丝名单，请重新全量扫描粉丝页');
+      }
+      $('recheckLine').textContent = seg.length ? seg.join('；') + '。' : '';
+      $('recheckLine').style.display = seg.length ? '' : 'none';
+    }
   }
 
   function renderChips() {
@@ -344,7 +442,10 @@
 
   function groupUsers() {
     var s = sets(), d = state.data;
-    if (state.group === 'notBack') return s.notBack;
+    if (state.group === 'notBack') {
+      // 1.5.34：默认只显示已核实；待核实的须用户显式勾选开关
+      return state.showPending ? s.notBack : verifiedNotBack(s);
+    }
     if (state.group === 'toFollowBack') return s.toFollowBack;
     if (state.group === 'mutual') return s.mutual;
     if (state.group === 'followers') return Core.mapToList(d.followers);
@@ -396,7 +497,12 @@
     // 1.5.23：粉丝名单齐备时，标出「我F注了但对方没F注我」的行
     var nbSet = Object.create(null);
     if (Object.keys(state.data.followers || {}).length) {
-      sets().notBack.forEach(function (n) { nbSet[Core.lowerHandle(n.handle)] = true; });
+      // 1.5.34：只有已核实的行才打「未互F」徽标并显示取F按钮，
+      // 待核实的绝不给出误导性结论或取F入口。
+      sets().notBack.forEach(function (n) {
+        var h = Core.lowerHandle(n.handle);
+        if (state.verified[h]) nbSet[h] = true;
+      });
     }
     var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
     if (state.page > pages) state.page = pages;
@@ -408,9 +514,19 @@
     $('prevPage').disabled = state.page <= 1;
     $('nextPage').disabled = state.page >= pages;
     if (!list.length) {
-      $('list').innerHTML = '<div class="empty-list">' +
-        (Object.keys(state.data.following).length || Object.keys(state.data.followers).length
-          ? '当前筛选条件下没有账号。' : '还没有数据，先完成上面的两步采集。') + '</div>';
+      var emptyTxt;
+      if (state.group === 'notBack' && !state.showPending && !state.pageChecked) {
+        // 1.5.35：粉丝快照没采全时差集不可信，别再拿它当结论；明确告诉用户怎么核实
+        emptyTxt = '还没有在 X 关注页实测过。打开 https://x.com/你的用户名/following 滚动一遍，' +
+          '扩展会按页面上的 Follows you / 关注了你 自动核实；只把确实没有该标识的人计入未回F。';
+      } else if (state.group === 'notBack' && !state.showPending && state.pendingCount) {
+        emptyTxt = '关注页已实测 ' + fmt(state.pageChecked) + ' 位，其中没有发现未回F的人。' +
+          fmt(state.pendingCount) + ' 位尚未实测，可勾选「显示待核实」查看差集（仅供参考，不作结论）。';
+      } else {
+        emptyTxt = (Object.keys(state.data.following).length || Object.keys(state.data.followers).length
+          ? '当前筛选条件下没有账号。' : '还没有数据，先完成上面的两步采集。');
+      }
+      $('list').innerHTML = '<div class="empty-list">' + emptyTxt + '</div>';
       $('headCheck').checked = false;
       return;
     }
@@ -422,12 +538,15 @@
       return '<div class="item' + (notback ? ' item-notback' : '') + '">' +
         '<input type="checkbox" data-pick="' + esc(u.handle) + '"' + (checked ? ' checked' : '') +
         (u.reasons.length ? ' disabled title="受保护账号不能勾选"' : '') + ' aria-label="选择 ' + esc(u.handle) + '" />' +
-        (safeAvatar ? '<img class="av" src="' + safeAvatar + '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'" />'
+        /* 1.5.35：MV3 CSP 禁止内联事件处理器，改用 data-av + 全局捕获 error 事件 */
+        (safeAvatar ? '<img class="av" data-av="1" src="' + safeAvatar + '" alt="" referrerpolicy="no-referrer" />'
           : '<div class="av"></div>') +
         '<div class="main"><div class="line1">' +
         '<span class="nm">' + esc(u.name || u.handle) + '</span>' +
         '<a class="hd" href="https://x.com/' + esc(u.handle) + '" target="_blank" rel="noopener noreferrer">@' + esc(u.handle) + '</a>' +
-        (notback ? '<span class="tag nb-badge">🚫 未互F</span>' : '') +
+        (notback ? '<span class="tag nb-badge">🚫 未互F</span>' :
+          (state.group === 'notBack' && state.showPending
+            ? '<span class="tag">⚠ 待核实</span>' : '')) +
         tagHtml(u) + '</div>' +
         '<div class="meta">粉丝 ' + fmt(u.followers) + ' · F注 ' + fmt(u.friends) +
         ' · 推文 ' + fmt(u.tweets) + ' · 粉丝量 ' + esc(BAND_LABELS[u.band] || '未分类') +
@@ -722,7 +841,7 @@
     var blob = new Blob(['\ufeff' + Core.toCsv(list)], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'TapePostF注F系名单-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = 'TapeOut涨粉神器F注F系名单-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -753,11 +872,17 @@
           await writeData({ me: $('meHandle').value, following: {}, followers: {},
             updatedAt: { following: 0, followers: 0 }, savedAt: 0,
             gone: {}, baseline: {}, history: [] });
-          var w = {}; w[K.capture] = {}; w[K.task] = {};
+          var w = {}; w[K.capture] = {}; w[K.task] = {}; w[K.marks] = {};
           await set(w);
-          state.capture = {}; state.task = {}; state.selected = Object.create(null);
+          state.capture = {}; state.task = {}; state.marks = {};
+          state.selected = Object.create(null);
           renderAll();
         }));
+    });
+    if ($('showPending')) $('showPending').addEventListener('change', function (e) {
+      state.showPending = !!e.target.checked;
+      state.page = 1;
+      renderCards(); renderList();
     });
     $('search').addEventListener('input', function (e) { state.search = e.target.value; state.page = 1; renderList(); });
     $('sortBy').addEventListener('change', function (e) { state.sort = e.target.value; state.page = 1; renderList(); });
@@ -798,9 +923,24 @@
     });
   }
 
+  var lastSuspectLoad = 0;
   if (chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener(function (changes, area) {
+    chrome.storage.onChanged.addListener(safe(function (changes, area) {
       if (area !== 'local') return;
+      if (changes.followSignals) {
+        // 1.5.33：信号变了就要立刻重算未回F清单，不能等刷新面板
+        state.signals = changes.followSignals.newValue || {};
+        renderCards(); renderList();
+        if (Date.now() - lastSuspectLoad > 3000) {
+          lastSuspectLoad = Date.now();
+          loadSuspects().catch(swallow);
+        }
+      }
+      if (changes[K.marks]) {
+        // 1.5.34：X 关注页实测标识一到就重算，不用等刷新面板
+        state.marks = changes[K.marks].newValue || {};
+        renderCards(); renderList();
+      }
       if (changes[K.data]) {
         state.data = normalizeData(changes[K.data].newValue || state.data);
         renderCapture(); renderCards(); renderList(); renderHistory();
@@ -809,7 +949,7 @@
       if (changes[K.task]) { state.task = changes[K.task].newValue || {}; renderTask(); }
       if (changes[K.whitelist]) { state.whitelist = changes[K.whitelist].newValue || []; renderWhitelist(); renderList(); }
       if (changes[K.settings]) { state.settings = Object.assign({}, Core.DEFAULTS, changes[K.settings].newValue || {}); }
-    });
+    }));
   }
 
   bind();

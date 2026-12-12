@@ -240,3 +240,26 @@
   .tpg-spark { display: none !important; }
   @keyframes tpgFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
+
+/* ------------------------------------------------------------------
+ * 1.5.31：适配 X 新版样式 —— 只作用于插件自己的 .tpf- / .tpg- class，
+ * 不写死 X 的 testid，也不改动 X 原生元素的布局 / 文案 / 行为。
+ * ------------------------------------------------------------------ */
+/* 头像 2px 描边改用 border-box，避免撑大 img 挤压 X 行内 flex 布局 */
+.tpf-row-notback img, .tpf-nb-avatar { box-sizing: border-box !important; }
+/* X 新版头像可能从 <img> 改成带背景图的容器，仅对已标未回F的行补一圈发光 */
+.tpf-row-notback [data-testid*="Avatar"],
+.tpf-row-notback [data-testid*="avatar"] {
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 2px rgba(255, 95, 86, .55), 0 0 18px rgba(255, 95, 86, .85) !important;
+}
+/* 徽标纯展示：鼠标穿透，绝不拦截 X 官方按钮 / 链接的点击 */
+.tpf-badge, .tpf-badge::before { pointer-events: none !important; }
+/* X 新版用户名节点 testid 变体，只在已标行内高亮，不碰未标行 */
+.tpf-row-notback [data-testid="User-Name"],
+.tpf-row-notback [data-testid^="User-Name"] {
+  color: #ff8f84 !important;
+  text-shadow: 0 0 10px rgba(255, 95, 86, .55) !important;
+}
+/* 角标层本身不吃事件；单个角标也显式穿透，防止 X 新版把 fixed 层纳入命中测试 */
+#tpgHints, .tpg-badge, .tpg-pop, .tpg-spark { pointer-events: none !important; }

@@ -3211,7 +3211,7 @@ async function runPrice1413Checks() {
   const card = root && root.children[0];
   const cardText = card ? card.children.map((n) => n.textContent).join('|') : '';
   add('1.4.13 浮层显示标题 / 正文 / 点进交易所提示',
-    /TapePost/.test(cardText) && /测试提醒/.test(cardText) && /Firsto/.test(cardText));
+    /TapeOut 涨粉神器/.test(cardText) && /测试提醒/.test(cardText) && /Firsto/.test(cardText));
   add('1.4.13 浮层文字全用 textContent，不拼 HTML（防注入）',
     !alertJs.includes('innerHTML') && alertJs.includes('el.textContent'));
   card.click({ stopPropagation() {} });
@@ -4366,7 +4366,8 @@ async function runThinking1415Checks() {
           contentJs.includes('[data-testid="emoji"]') &&
           applyQuickBody.includes('replyHasRichContent(input)') },
     { name: '1.4.11 提供 T 安全模式开关并接入设置读写',
-      ok: contentJs.includes('promoCopyOnly: false') &&
+      ok: contentJs.includes('promoCopyOnly: true') &&
+          contentJs.includes('function migrateCopyOnly151()') &&
           applyQuickBody.includes('settings.promoCopyOnly === true') &&
           popupHtml.includes('id="promoCopyOnly"') &&
           popupJs.includes('promoCopyOnly: !!(document.getElementById') },

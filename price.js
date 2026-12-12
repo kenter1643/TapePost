@@ -693,7 +693,7 @@ var TapePrice = (function () {
   function makeAlert(key, kind, value, lo, hi) {
     var m = META[key] || META.bem;
     var bound = kind === 'above' ? hi : lo;
-    var title = 'TapePost · ' + m.label + (kind === 'above' ? ' 触及上限' : ' 跌破下限');
+    var title = 'TapeOut 涨粉神器 · ' + m.label + (kind === 'above' ? ' 触及上限' : ' 跌破下限');
     var message = '现价 ' + format(key, value) + ' ' + m.unit +
       (kind === 'above' ? ' ≥ 上限 ' : ' ≤ 下限 ') + format(key, bound) +
       '｜点此进入 Firsto 交易所';
@@ -707,7 +707,7 @@ var TapePrice = (function () {
   function demoAlert() {
     return {
       key: 'bem', kind: 'above',
-      title: 'TapePost · 行情提醒测试',
+      title: 'TapeOut 涨粉神器 · 行情提醒测试',
       message: '这是一条测试提醒：上下限触发时会在网页右下角弹出，点击即可进入 Firsto 交易所。',
       value: null, bound: null, unit: 'USD',
       url: LINKS.home, at: new Date().toISOString(), demo: true

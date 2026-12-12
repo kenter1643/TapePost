@@ -145,7 +145,9 @@
   root.__tapeGrowthWatchOn = true;
   if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
 
-  var SEND_SEL = '[data-testid="tweetButton"],[data-testid="tweetButtonInline"]';
+  // 1.5.31：保留精确 testid（旧版 X），追加前缀变体兼容 X 新版给 testid 加后缀的改版；
+  // 角标按按钮实际位置绘制，追加的选择器只在真有该按钮时才命中，不新增固定元素。
+  var SEND_SEL = '[data-testid="tweetButton"],[data-testid="tweetButtonInline"],[data-testid^="tweetButton"]';
   // 兜底：X 改了 data-testid 时，按「输入区里文字是 回复 / 发帖 的按钮」识别
   var SEND_TEXT_RE = /^(回复|回覆|发帖|發帖|发布|發佈|发送|全部发布|reply|post|post all|tweet)$/i;
   function log(msg, extra) {
@@ -275,7 +277,15 @@
   function queueLayout() {
     if (layoutQueued) return;
     layoutQueued = true;
-    (root.requestAnimationFrame || setTimeout)(layout);
+    // 1.5.35：旧写法把 requestAnimationFrame 当成裸函数调，this 丢失会抛
+    // "Illegal invocation"，content script 的异常直接进扩展错误面板。
+    try {
+      if (root.requestAnimationFrame) root.requestAnimationFrame.call(root, layout);
+      else setTimeout(layout, 16);
+    } catch (e) {
+      layoutQueued = false;
+      try { setTimeout(layout, 16); } catch (e2) {}
+    }
   }
   function setProgress(st) { stateCache = st || stateCache; hintData = progressOf(stateCache); queueLayout(); }
 
@@ -385,7 +395,9 @@
       if (now - lastAt < 800) return;   // 一次点击同时触发 click + keydown 时只报一次
       lastAt = now;
       if (!chrome.runtime || !chrome.runtime.id) {
-        try { console.warn('[TapePost 增长计划] 扩展刚重新加载过，本页的旧脚本已失效：请刷新这个页面后再发，否则这次不会被记录。'); } catch (e) {}
+        // 扩展刚重载后本页旧脚本已失效，无法回传，静默跳过即可。
+        // 1.5.30：不再 console.warn——content script 的 warn 会被 Chrome
+        // 记进 chrome://extensions 错误面板，变成一条假 ERROR。
         return;
       }
       var r = classify(contextOf(btn));

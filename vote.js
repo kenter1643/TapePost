@@ -75,7 +75,7 @@ var Vote = (function () {
   function tweetText(quote, name, day, clock) {
     var head = '\n\n— ' + (cleanName(name) || 'BEM 信仰者') +
       ' · 北京时间 ' + String(day) + ' ' + String(clock) + ' 为 $BEM 打卡';
-    var tail = '\n\n#BEM #TapeOut #TapePost\nTapePost信仰者工具 → ' + STORE_URL;
+    var tail = '\n\n#BEM #TapeOut #TapePost\nTapeOut 涨粉神器 → ' + STORE_URL;
     // postUrl() 会把整段截到 260 字符；先算好话语预算，保证末尾商店链接永不被截断
     var budget = 260 - head.length - tail.length;
     var q = String(quote || '').slice(0, Math.max(0, Math.min(80, budget)));

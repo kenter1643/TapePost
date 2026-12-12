@@ -30,6 +30,31 @@
   var pulseTimer = 0;
   var queue = [];
 
+  /* 1.5.32 静默关系旁听：与「开始采集」完全独立，全站 X 页面常开。
+   * 只读 X 自己响应里已带的关系标志，不主动发请求、不读凭证、不落名单。
+   * 独立消息类型 TAPEFOLLOW_SIGNAL，绝不混进 TAPEFOLLOW_DATA 快照。 */
+  var signalTimer = 0;
+  var signalQueue = [];
+  var SIGNAL_BATCH_CAP = 200;
+  function flushSignals() {
+    signalTimer = 0;
+    var batch = signalQueue;
+    signalQueue = [];
+    if (!batch.length) return;
+    try {
+      window.postMessage({ __tapeFollow: true, type: 'TAPEFOLLOW_SIGNAL', signals: batch }, '*');
+    } catch (e) {}
+  }
+  function observeSignals(text, url) {
+    if (!apiUrl(url)) return;
+    var signals;
+    try { signals = Core.pickRelationSignals(text); } catch (e) { return; }
+    if (!signals || !signals.length) return;
+    for (var i = 0; i < signals.length; i++) signalQueue.push(signals[i]);
+    if (signalQueue.length > SIGNAL_BATCH_CAP * 4) signalQueue.splice(0, signalQueue.length - SIGNAL_BATCH_CAP * 4);
+    if (!signalTimer) signalTimer = setTimeout(flushSignals, 400);
+  }
+
   function apiUrl(u) {
     var s = String(u || '');
     return s.indexOf('/i/api/') !== -1 || s.indexOf('/graphql/') !== -1;
@@ -93,6 +118,8 @@
   // 页面被关闭 / 切到后台前把还没合并发出的尾批立即送出，避免卸载时丢最后一批
   function flushNow() {
     try { if (postTimer) { clearTimeout(postTimer); postTimer = 0; } } catch (e) {}
+    try { if (signalTimer) { clearTimeout(signalTimer); signalTimer = 0; } } catch (e) {}
+    try { flushSignals(); } catch (e) {}
     flush();
   }
   try {
@@ -137,6 +164,8 @@
 
   function handleText(text, url) {
     if (!text || text.length < 40 || text.length > 8 * 1024 * 1024) return;
+    // 1.5.32：静默旁听在页面/开关判断之前，全站所有 X API 响应都看一眼
+    try { observeSignals(text, url); } catch (e) {}
     var info = pageInfo();
     if (!info.source || !apiUrl(url)) return;
     var users;

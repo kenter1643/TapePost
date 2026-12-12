@@ -163,7 +163,8 @@
 
   var KEY = {
     data: 'followData', capture: 'followCapture', anchor: 'followScanAnchor',
-    draft: 'followSelectionDraft', ui: 'followOverlayUi'
+    draft: 'followSelectionDraft', ui: 'followOverlayUi',
+    marks: 'followPageMarks'   // 1.5.34：X 关注页行内实测的互F标识
   };
   var ROUTE_MS = 1200;
   var MARK_MS = 900;
@@ -260,7 +261,7 @@
   var HTML =
     '<div class="tpf-head">' +
       '<span class="tpf-logo">T</span>' +
-      '<span class="tpf-title"><b>TapePost · 互F管理</b><small>在 X 页面内扫描（本机计算）</small></span>' +
+      '<span class="tpf-title"><b>TapeOut 涨粉神器 · 互F管理</b><small>在 X 页面内扫描（本机计算）</small></span>' +
       '<button type="button" class="tpf-fold" id="tpfFold" title="收起 / 展开">−</button>' +
     '</div>' +
     '<div class="tpf-body">' +
@@ -405,7 +406,13 @@
       '[role="button"][aria-label^="Unfollow @"]',
       // 中文界面 / X 改版可能换掉的 aria-label 文案
       'button[aria-label*="关注 @"]',
-      '[role="button"][aria-label*="关注 @"]'
+      '[role="button"][aria-label*="关注 @"]',
+      // 1.5.31：X 新版把关注按钮换成 testid 后缀 / 无 @ 的 aria-label 文案
+      '[data-testid$="-follow"]',
+      '[data-testid$="-unfollow"]',
+      'button[aria-label^="Following"]',
+      '[role="button"][aria-label^="Following"]',
+      'button[aria-label^="Unfollowing"]'
     ];
     var btns = [];
     for (var s = 0; s < btnSels.length; s++) {
@@ -481,7 +488,12 @@
           if (Pure.mutualLabel(n.getAttribute('aria-label')) ||
               Pure.mutualLabel(n.getAttribute('title'))) return true;
         }
-        if (n.childElementCount === 0 && Pure.mutualLabel(n.textContent)) return true;
+        // 1.5.35：X 改版后互F文案可能被拆成多个子元素（不再是叶子节点），
+        // 旧版只认 childElementCount===0 会漏检，把已回F的人误记成未回F。
+        // 放宽到「短文本整体匹配」：MUTUAL_RE 要求整串完全相等，整行文字
+        // 里夹着用户名 / 简介时不会匹配，因此不会误判。
+        var txt = String(n.textContent == null ? '' : n.textContent);
+        if (txt.length <= 24 && Pure.mutualLabel(txt)) return true;
       }
     } catch (e) {}
     return false;
@@ -521,7 +533,10 @@
         if (!hasClass(cell, 'tpf-row-notback') && cell.classList) cell.classList.add('tpf-row-notback');
         try {
           if (cell.querySelector) {
-            var avatar = cell.querySelector('img');
+            // 1.5.31：先试 X 新版头像容器（可能是带背景图的 div），再回退到 img；
+            // 只给已判定未回F的这一行加 class，不碰 X 原生按钮 / 数据。
+            var avatar = cell.querySelector('[data-testid*="Avatar-Container"],[data-testid*="Avatar"] img') ||
+              cell.querySelector('img');
             if (avatar && avatar.classList && !hasClass(avatar, 'tpf-nb-avatar')) {
               avatar.classList.add('tpf-nb-avatar');
             }
@@ -601,10 +616,63 @@
     } catch (e) {}
   }
 
+  /* 1.5.34：把 X 关注页行内实测的「Follows you / 关注了你」落盘。
+   * X 的列表响应不带 legacy.followed_by（真机 6359 人该字段全为 false），
+   * 面板只有拿到页面元素实测，才能可靠修正「对方已回F却被列为未回F」。
+   * 只写独立 key，不碰 followData 名单，不发请求、不读凭证。 */
+  var MARKS_MS = 1500;
+  var MARKS_MAX = 20000;
+  var lastMarksAt = 0;
+  var marksChain = Promise.resolve();
+  /* 1.5.35：本次打开关注页期间，只要曾经看到过一个 X 自己渲染的互F标识，
+   * 就说明当前 X 版本确实会渲染该字段；之后即使某一屏恰好全是未回F的人
+   * （一个 true 都没有），也可以安全地记录该屏的 negative。旧版要求每屏
+   * 都必须有 true，导致实测覆盖率极低（真机只攒下 112 条）。 */
+  var sessionSawMutual = false;
+  function recordPageMarks(rows, followingMap) {
+    if (!rows || !rows.length) return;
+    var now = Date.now();
+    if (now - lastMarksAt < MARKS_MS) return;
+    /* 1.5.35 真机排查：旧版把侧栏「推荐关注」等非关注列表的行也记了进来，
+     * 112 条实测里 110 条根本不在 followData.following 名单中，于是面板差集
+     * 里几乎找不到对应的人，统计只剩 0~1 位。实测只对我确实F注的人有意义。
+     * 直接拿本次 markRows() 已读到的名单，避免依赖 dataCache 的填充时序。 */
+    var following = followingMap || (dataCache && dataCache.following) || {};
+    var hasTrue = false, batch = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || !r.handle) continue;
+      var h = lower(r.handle);
+      if (!following[h]) continue;         // 不是我F注的人，一律不记
+      if (r.followsYou) { hasTrue = true; sessionSawMutual = true; }
+      batch.push({ handle: h, followsYou: !!r.followsYou });
+    }
+    // hasTrue 在这里表示「本屏或本次会话已确认 X 会渲染互F标识」。
+    // 完全没有该证据时只记正信号，避免 X 懒加载 / DOM 改版把整屏误记成
+    // 「全部未回F」。
+    if (sessionSawMutual) hasTrue = true;
+    if (!hasTrue) batch = batch.filter(function (b) { return b.followsYou; });
+    if (!batch.length) return;
+    lastMarksAt = now;
+    marksChain = marksChain.then(function () {
+      return get([KEY.marks]).then(function (res) {
+        var out = {}, cur = res[KEY.marks] || {};
+        Object.keys(cur).forEach(function (h) { out[h] = cur[h]; });
+        batch.forEach(function (b) { out[b.handle] = { followsYou: b.followsYou, at: now }; });
+        var hs = Object.keys(out);
+        if (hs.length > MARKS_MAX) {
+          hs.sort(function (a, b) { return (out[a].at || 0) - (out[b].at || 0); });
+          for (var j = 0; j < hs.length - MARKS_MAX; j++) delete out[hs[j]];
+        }
+        return set(wrap(KEY.marks, out));
+      });
+    }).catch(swallow);
+  }
+
   async function markRows() {
     if (!ui.markEnabled || !source()) return;
     // 「未回F」只对「F注中」列表有意义；粉丝页上全员都关注了你，不标
-    if (source() !== 'following') { clearMarks(); return; }
+    if (source() !== 'following') { sessionSawMutual = false; clearMarks(); return; }
     var d = await getData();
     var f = d.following || {}, fr = d.followers || {};
     var cells = findUserCells();
@@ -612,8 +680,11 @@
     for (var i = 0; i < cells.length; i++) {
       var hit = cellHandle(cells[i]);
       if (!hit) continue;
+      var followsYou = rowFollowsYou(cells[i]);
+      // 1.5.35：只把「我确实F注的人」身上的互F标识当作会话级证据
+      if (followsYou && f[lower(hit.handle)]) sessionSawMutual = true;
       rows.push({ handle: hit.handle, anchor: hit.anchor,
-        cell: cells[i], followsYou: rowFollowsYou(cells[i]) });
+        cell: cells[i], followsYou: followsYou });
     }
     if (!Pure.shouldMark(f, fr, rows)) {
       for (var j = 0; j < rows.length; j++) addBadge(rows[j].cell, rows[j].anchor, false);
@@ -624,6 +695,8 @@
       addBadge(rows[k].cell, rows[k].anchor,
         verdict.confident && !!verdict.notBack[rows[k].handle]);
     }
+    // 1.5.34：只有判定有把握时，才把这批页面实测结果交给面板做权威修正
+    if (verdict.confident) recordPageMarks(rows, f);
   }
 
   async function pickVisible() {
@@ -695,7 +768,9 @@
   }).catch(swallow);
 
   if (chrome.storage.onChanged) {
+    // 1.5.35：同步异常会直接进 chrome://extensions 错误面板，整段包起来
     chrome.storage.onChanged.addListener(function (changes, area) {
+      try {
       if (area !== 'local') return;
       if (changes[KEY.data]) dataCache = changes[KEY.data].newValue || {};
       if (changes[KEY.data] || changes[KEY.capture] || changes[KEY.anchor]) {
@@ -709,6 +784,7 @@
         if (root) root.className = 'tpf-overlay' + (ui.collapsed ? ' tpf-collapsed' : '');
         if (ui.markEnabled) markRows().catch(swallow); else clearMarks();
       }
+      } catch (e) {}
     });
   }
 })();

@@ -14,7 +14,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.28';
+  return 'v1.5.51';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================
@@ -226,13 +226,21 @@ const SETTINGS_DEFAULT = {
   // 1.4.8：回复框右侧只有一个 T 按钮（与 AI 评论无关，自己写完评论也能点）
   promoQuickButtons: true,
   promoQuickCount: 4,            // 兼容旧配置；1.4.8 起固定一个按钮，不再读取
-  // 1.4.11：安全模式 —— T 只复制推广句、绝不碰 X 编辑器（100% 不会弄乱正文）
-  promoCopyOnly: false,
+  // 1.5.49：蓝V新人合规回复术语 —— 回复框右侧的「蓝V」按钮，随机带入一句
+  bluevQuickButtons: true,
+  bluevCustom: '',               // 每行一句；留空用 bluev.js 内置语料
+  // 1.5.51：安全模式默认开启 —— X 编辑器拒绝外部写入，T / 蓝V一律只复制、绝不碰编辑器
+  // （1.4.11 起就有的开关；老配置里显式 false 的由 migrateCopyOnly151 一次性翻成 true）
+  promoCopyOnly: true,
   // 1.4.11：AI 评论快速模式（不思考、不并排对比、流式拿到答案就收尾）
   grokFastMode: true,
   // 1.5.15：候选条数与当前 AI 运行模式（等待浮层也要知道是 DeepSeek 还是 Grok）
   commentCount: 5,
-  grokMode: 'auto'
+  grokMode: 'auto',
+  // 1.5.39 / V2.0 功能集：上下文采集开关、工作模式、采集超时（完整配置在后台）
+  ctxEnabled: true,
+  ctxMode: 'fast',
+  ctxCaptureTimeoutMs: 900
 };
 let settings = Object.assign({}, SETTINGS_DEFAULT);
 
@@ -283,7 +291,9 @@ try {
       if (area !== 'sync' || !changes) return;
       ['promoEnabled', 'promoTarget', 'promoCustomTapeOut', 'promoCustomBEM',
         'promoQuickButtons', 'promoQuickCount', 'promoCopyOnly', 'grokFastMode',
-        'commentCount', 'grokMode'].forEach((k) => {
+        'bluevQuickButtons', 'bluevCustom',
+        'commentCount', 'grokMode',
+        'ctxEnabled', 'ctxMode', 'ctxCaptureTimeoutMs'].forEach((k) => {
         if (changes[k]) settings[k] = changes[k].newValue;
       });
     });
@@ -311,6 +321,29 @@ function migrateGrokMode141() {
           });
         } catch (e) {}
       });
+  } catch (e) {}
+}
+
+/* 1.5.51：X 编辑器拒绝外部写入，安全模式（只复制、不碰编辑器）改为默认开启。
+ * 老用户 storage 里显式存过 promoCopyOnly:false，Object.assign 会用旧值盖掉新默认，
+ * 所以这里一次性把它翻成 true；迁移标记保证用户之后主动关掉不会被再次覆盖。 */
+function migrateCopyOnly151() {
+  try {
+    chrome.storage.sync.get(['promoCopyOnly', 'copyOnlyMigrated151'], (m) => {
+      try {
+        void (chrome.runtime && chrome.runtime.lastError);
+        if (!m || m.copyOnlyMigrated151 === true) return;   // 只迁移一次
+        if (m.promoCopyOnly !== false) {                    // 没显式关过，只需打标记
+          chrome.storage.sync.set({ copyOnlyMigrated151: true }, () => {
+            void (chrome.runtime && chrome.runtime.lastError);
+          });
+          return;
+        }
+        chrome.storage.sync.set({ promoCopyOnly: true, copyOnlyMigrated151: true }, () => {
+          void (chrome.runtime && chrome.runtime.lastError);
+        });
+      } catch (e) {}
+    });
   } catch (e) {}
 }
 
@@ -370,6 +403,22 @@ function injectStyle() {
     user-select:none !important;-webkit-user-select:none !important;
   }
   .wbx-promo-btn.wbx-promo-single:hover{background:#ff8c1a;}
+  /* 1.5.49：蓝V新人合规回复按钮，排在 T 按钮左侧。
+   * promo bar 从 right:76px 往左排（版本号 + T），蓝V bar 再往左一个身位，
+   * 三个按钮从右到左：AI 评论 → 版本/T → 蓝V，互不遮挡。 */
+  .wbx-bluev-bar{
+    position:absolute !important;top:-26px !important;right:166px !important;z-index:30 !important;
+    display:inline-flex !important;align-items:center;gap:2px;
+  }
+  .wbx-bluev-btn{
+    display:inline-flex !important;align-items:center;justify-content:center;
+    min-width:34px;height:20px;padding:0 8px;box-sizing:border-box;
+    border:none;border-radius:6px;cursor:pointer;
+    background:#1d9bf0;color:#fff;font-size:11px;font-weight:700;line-height:20px;
+    box-shadow:0 1px 3px rgba(29,155,240,.45);white-space:nowrap;
+    user-select:none !important;-webkit-user-select:none !important;
+  }
+  .wbx-bluev-btn:hover{background:#1a8cd8;}
   /* 1.4.19：版本号常驻可见，贴在 T 按钮左侧（bar 从 right:76px 往左排，
    * 不会撞到 right:6px 的 AI 评论按钮）。橙色品牌色，X 浅/深色主题都能看清。 */
   .wbx-ver{
@@ -407,6 +456,28 @@ function injectStyle() {
   .wbx-c-count{border:1px solid #d9cff2;background:#fff;color:#5b3b9e;border-radius:6px;
     font-size:11px;padding:3px 5px;cursor:pointer;}
   .wbx-c-tip{padding:6px 12px;color:#666;font-size:11px;border-bottom:1px solid #eee;}
+  /* 1.5.39 / V2.0：模式切换、上下文预览、检索来源、耗时与 Token */
+  .wbx-c-v2{padding:7px 12px;background:#f7f4ff;border-bottom:1px solid #eee;font-size:11px;color:#4b3a6b;}
+  .wbx-c-modes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;}
+  .wbx-c-modes > span{color:#6b6b7a;margin-right:2px;}
+  .wbx-c-mode{border:1px solid #d9cff2;background:#fff;color:#5b3b9e;border-radius:999px;
+    font-size:11px;padding:3px 10px;cursor:pointer;}
+  .wbx-c-mode.on{background:#6b46c1;color:#fff;border-color:#6b46c1;font-weight:700;}
+  .wbx-c-digest{color:#555;line-height:1.6;}
+  .wbx-c-warn{color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:5px 8px;margin-top:5px;}
+  .wbx-c-meta{color:#8b7aa8;font-size:10px;margin-top:5px;}
+  .wbx-c-v2 details{margin-top:5px;}
+  .wbx-c-v2 summary{cursor:pointer;color:#5b3b9e;font-weight:600;}
+  .wbx-c-sources{margin:5px 0 0;padding-left:16px;max-height:120px;overflow:auto;}
+  .wbx-c-sources li{margin-bottom:3px;word-break:break-all;}
+  .wbx-c-sources a{color:#6b46c1;text-decoration:none;}
+  .wbx-c-preview-body{max-height:190px;overflow:auto;margin-top:5px;padding:6px 8px;
+    background:#fff;border:1px solid #e6dcf8;border-radius:6px;color:#4b3a6b;line-height:1.65;}
+  .wbx-c-pv-row{padding:2px 0;border-bottom:1px dashed #f0ebfa;word-break:break-word;white-space:pre-wrap;}
+  .wbx-c-pv-row:last-child{border-bottom:0;}
+  .wbx-c-pv-title{font-weight:700;color:#5b3b9e;margin-top:4px;}
+  .wbx-c-copyall{border:1px solid #d9cff2;background:#fff;color:#6b46c1;border-radius:6px;
+    font-size:10px;padding:3px 8px;cursor:pointer;margin-left:auto;}
   /* 4 条起两列紧凑网格，10 条也能一屏看完；正文完整不截断 */
   .wbx-c-grid{display:grid;grid-template-columns:1fr;gap:8px;padding:9px 10px;}
   .wbx-c-grid.dense{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -840,7 +911,8 @@ function cleanText(s) {
  * 于是页面报「没读到 Grok 的回答块」。所有取正文的路径都必须先过这一层。 */
 const WBX_UI_WORDS = [
   '⏳ 生成中', '⏳ 处理中', '处理中…', 'AI 评论', '一键转发', '视频剪辑',
-  '再来 3 条', '复制提示词', '读取 Grok 回答', '请生成英文回复', '✦AI 生成'
+  '再来 3 条', '复制提示词', '读取 Grok 回答', '请生成英文回复', '✦AI 生成',
+  '蓝V'   // 1.5.49：蓝V合规回复按钮文字，别被当成推文正文
 ];
 function stripInjectedUi(raw) {
   let s = String(raw || '');
@@ -865,7 +937,7 @@ function textOfNode(el) {
   try {
     // 「一键转发」和 X 上的「AI 评论」都挂在正文节点里，两个都要剔除，
     // 否则按钮文字会被当成正文转发，内容指纹也会随按钮状态抖动。
-    const btns = el.querySelectorAll ? el.querySelectorAll('.wbx-repost-btn, .wbx-comment-btn') : [];
+    const btns = el.querySelectorAll ? el.querySelectorAll('.wbx-repost-btn, .wbx-comment-btn, .wbx-bluev-btn') : [];
     for (const b of btns) {
       const t = String((b.innerText || b.textContent || '')).trim();
       if (t) raw = raw.split(t).join('');
@@ -1096,7 +1168,7 @@ function findTextNode(card) {
       // 排除嵌套卡片/原生按钮，但忽略插件自己注入的「一键转发」按钮
       if (el.querySelector) {
         const blockers = Array.from(el.querySelectorAll('article, button'));
-        const isOurs = (n) => /\bwbx-(?:repost|comment)-btn\b/.test(String((n && n.className) || ''));
+        const isOurs = (n) => /\bwbx-(?:repost|comment|bluev)-btn\b/.test(String((n && n.className) || ''));
         if (blockers.some((n) => !isOurs(n))) return;
       }
       const raw = textOfNode(el);
@@ -1521,7 +1593,7 @@ function injectIntoCard(card) {
   btn.className = 'wbx-repost-btn';
   btn.type = 'button';
   btn.textContent = '一键转发';
-  btn.title = 'TapePost · 整理正文与配图，手动发送到 X · ' + WBX_VERSION;
+  btn.title = 'TapeOut 涨粉神器 · 整理正文与配图，手动发送到 X · ' + WBX_VERSION;
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1568,11 +1640,16 @@ function injectIntoCard(card) {
  * 选中候选后直接写回这个框，不再另开 intent 发推页。
  */
 const REPLY_CFG = (SITE && SITE.reply) || {
-  inputSelectors: ['div[aria-label="Post text"][role="textbox"]'],
-  scopeSelectors: ['[role="dialog"]'],
-  sendSelectors: ['[data-testid="tweetButtonInline"]'],
-  replyHints: ['Replying to', 'Post your reply'],
-  postHints: ["What's happening"]
+  inputSelectors: [
+    'div[aria-label="Post text"][role="textbox"]',
+    '[data-testid^="tweetTextarea"][contenteditable="true"]',
+    'div[role="textbox"][contenteditable="true"]'
+  ],
+  scopeSelectors: ['[data-testid="inlineReplyComposer"]', '[role="dialog"]'],
+  sendSelectors: ['[data-testid="tweetButtonInline"]', '[data-testid^="tweetButton"]'],
+  replyHints: ['Replying to', 'Post your reply', 'Reply to', '回复'],
+  postHints: ["What's happening", 'What is happening'],
+  sendTexts: ['Reply', '回复', '发布', '回覆', '发送']
 };
 
 function replyInputSelectors() {
@@ -1622,42 +1699,89 @@ function replyScopeOf(input) {
   return best || (input && input.parentElement);
 }
 
-/* 1.3.4：X 详情页的「内联回复框」刷新后不带「Replying to / Post your reply」
- * 文案，只剩一个文字为 Reply 的发送按钮。只靠文案线索会判定失败，
- * 用户就会看到「AI 评论按钮不见了 / 点了没反应」。 */
+/* 1.5.49：X 改版后发送按钮的 data-testid 会整批换掉，文字 / aria-label
+ * 反而稳定。这里把两种线索都算上，且兼容「Reply / 回复 / 发布 / 回覆」。 */
+function replySendTexts() {
+  const list = REPLY_CFG.sendTexts || ['Reply', '回复', '发布', '回覆'];
+  return list.filter(Boolean).map((s) => String(s).toLowerCase());
+}
+
+function replyButtonMatches(b) {
+  if (!b) return false;
+  const texts = replySendTexts();
+  const label = String(nodeText(b) || '').trim().toLowerCase();
+  const aria = String((b.getAttribute && b.getAttribute('aria-label')) || '').trim().toLowerCase();
+  return texts.some((t) => label === t || label.indexOf(t) === 0 || aria.indexOf(t) >= 0);
+}
+
+/* 1.3.4 / 1.5.49：X 详情页的「内联回复框」刷新后不带
+ * 「Replying to / Post your reply」文案，只剩一个文字为 Reply 的发送按钮；
+ * 改版后连 testid 也可能变了。只靠文案线索会判定失败，用户就会看到
+ * 「AI 评论按钮不见了 / 点了没反应」。 */
 function hasReplySendButton(scope) {
   if (!scope || !scope.querySelectorAll) return false;
   try {
-    const btns = Array.from(scope.querySelectorAll('button, [role="button"]'));
-    return btns.some((b) => /^(?:Reply|回复)$/i.test(String(nodeText(b) || '').trim()));
+    const btns = Array.from(scope.querySelectorAll('button, [role="button"], input[type="submit"]'));
+    if (btns.some(replyButtonMatches)) return true;
+    // 再退一步：testid 仍是 tweetButton* 的（X 新旧版都用这个前缀）
+    return btns.some((b) => /^tweetbutton/i.test(
+      String((b.getAttribute && b.getAttribute('data-testid')) || '')));
   } catch (e) { return false; }
 }
 
-function isReplyInput(input, scope) {
+/* 1.5.49 relaxed：X 把回复框做成内联、且没有 Replying to / 发送按钮文字时，
+ * 只要它明显「不是主发推框」（不在首页主列、没有 What's happening 线索、
+ * 又挨着某条推文 article / 处在弹层里）就当作回复框。只在严格第一轮
+ * 一个都没找到时才启用，宁可少挂也不把按钮写进主发推框。 */
+function isReplyInput(input, scope, relaxed) {
   if (!input) return false;
   // 插件自己的候选面板里也可能有 textbox，别把它当回复框
   if (input.closest && input.closest('[id="wbx-comments"]')) return false;
-  const blob = nodeText(scope) + ' ' + nodeText(input) + ' ' +
-    String((input.getAttribute && input.getAttribute('aria-label')) || '') + ' ' +
-    String((input.getAttribute && input.getAttribute('data-placeholder')) || '');
+  const aria = String((input.getAttribute && input.getAttribute('aria-label')) || '');
+  const placeholder = String((input.getAttribute && input.getAttribute('data-placeholder')) ||
+    (input.getAttribute && input.getAttribute('placeholder')) || '');
+  const testid = String((input.getAttribute && input.getAttribute('data-testid')) || '');
+  const blob = nodeText(scope) + ' ' + nodeText(input) + ' ' + aria + ' ' + placeholder;
   const hints = REPLY_CFG.replyHints || [];
   const postHints = REPLY_CFG.postHints || [];
   const hasReply = hints.some((h) => blob.indexOf(h) !== -1);
   const hasMain = postHints.some((h) => blob.indexOf(h) !== -1);
-  const inDialog = !!(input.closest && input.closest('[role="dialog"],[aria-modal="true"]'));
+  // 主发推框的强特征：testid 明确是主 composer，即使文案被改了也排除
+  const isMainById = /^tweetTextarea_(main|compose)/i.test(testid) ||
+    !!(input.closest && input.closest('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"]'));
+  const inDialog = !!(input.closest && input.closest('[role="dialog"],[aria-modal="true"],[data-testid*="ReplyComposer"]'));
   const inlineSend = !!(scope && scope.querySelector &&
     scope.querySelector((REPLY_CFG.sendSelectors || []).join(',')));
-  return (hasReply || inlineSend || hasReplySendButton(scope) || (inDialog && !hasMain)) && !hasMain;
+  const bySendText = hasReplySendButton(scope);
+  if (hasMain || isMainById) return false;
+  if (relaxed !== true) {
+    return (hasReply || inlineSend || bySendText || (inDialog && !hasMain)) && !hasMain;
+  }
+  // relaxed：必须挨着推文或在弹层里，且输入框自身带可编辑 / textbox 特征
+  const editable = /^(?:textarea)$/i.test(String(input.tagName || '')) ||
+    /true/i.test(String((input.getAttribute && input.getAttribute('contenteditable')) || '')) ||
+    String((input.getAttribute && input.getAttribute('role')) || '') === 'textbox';
+  if (!editable) return false;
+  const nearTweet = !!(input.closest && input.closest('article,[data-testid="tweet"]'));
+  return inDialog || nearTweet || inlineSend || bySendText || /tweettextarea/i.test(testid);
 }
 
 function findReplyComposers() {
   const out = [];
-  for (const input of queryReplyNodes(replyInputSelectors())) {
-    const scope = replyScopeOf(input);
-    if (!isReplyInput(input, scope)) continue;
-    const host = (input.parentElement && input.parentElement.appendChild) ? input.parentElement : input;
-    out.push({ input: input, scope: scope, host: host });
-  }
+  const seen = new Set();
+  const collect = (relaxed) => {
+    for (const input of queryReplyNodes(replyInputSelectors())) {
+      if (seen.has(input)) continue;
+      const scope = replyScopeOf(input);
+      if (!isReplyInput(input, scope, relaxed)) continue;
+      seen.add(input);
+      const host = (input.parentElement && input.parentElement.appendChild) ? input.parentElement : input;
+      out.push({ input: input, scope: scope, host: host });
+    }
+  };
+  collect(false);
+  // 改版兜底：严格判定一个都没命中时再放宽一层，避免整页按钮消失
+  if (!out.length) collect(true);
   return out;
 }
 
@@ -1710,7 +1834,7 @@ function injectAiButton(c) {
     btn.className = 'wbx-comment-btn wbx-reply-btn';
     btn.type = 'button';
     btn.textContent = 'AI 评论';
-    btn.title = 'TapePost · 生成 3 条回复候选，手动发送';
+    btn.title = 'TapeOut 涨粉神器 · 生成 3 条回复候选，手动发送';
     btn.__wbxReply = true;
     /* 1.4.9：mousedown 默认会把焦点从 contenteditable 抢到按钮上，
      * 之后 execCommand('insertText') 就没有正确的编辑目标 → 文字写不进回复框。 */
@@ -2121,7 +2245,7 @@ function applyQuickPromo(bar, line) {
       copyPromoLine(line || tail || '');
       if (input.focus) input.focus();
       showToast(settings.promoCopyOnly === true
-        ? '安全模式：推广句已复制，光标已回到回复框，按 Cmd/Ctrl+V 粘贴即可（不会改动你写的内容）。'
+        ? '复制模式：推广句已复制，光标已回到回复框，按 Cmd/Ctrl+V 粘贴即可（不会改动你写的内容）。'
         : '回复里有 @ / 表情 / 配图，为避免弄丢它们已停止自动写入；推广句已复制，请自行粘贴。', 6000);
       return;
     }
@@ -2209,7 +2333,7 @@ function injectPromoBar(c) {
     b.type = 'button';
     b.className = 'wbx-promo-btn wbx-promo-single';
     b.textContent = 'T';
-    b.title = 'TapePost ' + WBX_VERSION + ' · 点一下随机带入一句推广，再点换一句（不重复、不动正文）；右键去掉推广句';
+    b.title = 'TapeOut 涨粉神器 ' + WBX_VERSION + ' · 点一下随机带入一句推广，再点换一句（不重复、不动正文）；右键去掉推广句';
     // 保住 contenteditable 的焦点与选区：mousedown 默认行为会让按钮抢焦点，
     // 之后 insertText 就写不进这个回复框了（真机「文字没写对」的根因之一）。
     b.addEventListener('mousedown', (e) => { if (e.preventDefault) e.preventDefault(); });
@@ -2234,11 +2358,151 @@ function injectPromoBar(c) {
   if (!verTag) {
     verTag = document.createElement('span');
     verTag.className = 'wbx-ver';
-    verTag.title = 'TapePost 版本（来自 manifest）';
+    verTag.title = 'TapeOut 涨粉神器 版本（来自 manifest）';
     bar.insertBefore(verTag, bar.firstChild || null);
   }
   verTag.textContent = WBX_VERSION;
   // 每轮扫描刷新绑定：X 复用 DOM 节点时，按钮不会还指向上一个回复框
+  bar.__wbxInput = c.input;
+  bar.__wbxScope = c.scope;
+}
+
+/* =========================================================================
+ * 1.5.49：蓝V新人「合规回复术语」按钮
+ * 点击随机带入一句安全话术（正文用 \n\n 单独成段），再点换一句（排除当前
+ * 末尾那句）；右键只去掉末尾那句蓝V话术，用户自己写的正文一个字不动。
+ * 写回严格复用 T 按钮的同源通道：rewriteReplyOnce 一次全量替换 + 写后校验，
+ * 异常立即恢复原文并复制到剪贴板，绝不重试（重试正是重复的来源）。
+ * ========================================================================= */
+function injectedBluevBars() {
+  try { return Array.from(document.querySelectorAll('.wbx-bluev-bar')); }
+  catch (e) { return []; }
+}
+
+function bluevPool() {
+  if (typeof TapeBlueV === 'undefined') return [];
+  return TapeBlueV.pool({ bluevCustom: settings.bluevCustom || '' }).filter(Boolean);
+}
+
+/* 找出末尾那句蓝V话术。用户手工改过就不认，绝不乱删正文。 */
+function findTrailingBluev(full) {
+  if (!full || typeof TapePromo === 'undefined') return '';
+  const t = TapePromo.rtrim(full);
+  const lines = bluevPool();
+  let best = '';
+  lines.forEach((l) => {
+    if (l.length > best.length && t.slice(-l.length) === l) best = l;
+  });
+  return best;
+}
+
+function nextBluevLine(prev, extra) {
+  const pool = bluevPool();
+  if (typeof TapeBlueV === 'undefined' || !pool.length) return '';
+  const excluded = [prev, extra].filter(Boolean);
+  const usable = pool.filter((x) => excluded.indexOf(x) < 0);
+  const src = usable.length ? usable : pool.filter((x) => x !== extra);
+  if (!src.length) return '';
+  return TapeBlueV.pick({ bluevCustom: settings.bluevCustom || '' }, excluded);
+}
+
+function applyQuickBluev(bar, line) {
+  if (!bar || bar.__wbxBusy) return;
+  bar.__wbxBusy = true;
+  try {
+    if (typeof TapeBlueV === 'undefined') return;
+    const input = promoInputFor(bar);
+    if (!input) {
+      showToast('没找到当前回复框：请先点开「回复」，或刷新 X 页面后重试。', 6000);
+      return;
+    }
+    const full = TapePromo.rtrim(replyPlainText(input));
+    const tail = findTrailingBluev(full);
+    const body = TapePromo.rtrim(tail ? full.slice(0, full.length - tail.length) : full);
+
+    if (settings.promoCopyOnly === true || replyHasRichContent(input)) {
+      copyPromoLine(line || tail || '');
+      if (input.focus) input.focus();
+      showToast(settings.promoCopyOnly === true
+        ? '复制模式：合规话术已复制，光标已回到回复框，按 Cmd/Ctrl+V 粘贴即可。'
+        : '回复里有 @ / 表情 / 配图，为避免弄丢它们已停止自动写入；话术已复制，请自行粘贴。', 6000);
+      return;
+    }
+
+    if (!line && !tail) { showToast('当前回复框末尾没有可去掉的合规话术。', 3000); return; }
+
+    if (line && tail && tail === line) {
+      const alt = nextBluevLine(tail, tail);
+      if (!alt || alt === tail) {
+        showToast('话术池里只有这一句，暂时换不了；可以在设置里补充自定义话术。', 3500);
+        return;
+      }
+      line = alt;
+    }
+
+    const finalText = line ? (body ? body + '\n\n' + line : line) : body;
+    if (normReplyText(finalText) === normReplyText(full)) {
+      showToast('内容没有变化，未写入。', 2500);
+      return;
+    }
+
+    if (!rewriteReplyOnce(input, finalText)) {
+      rewriteReplyOnce(input, full);
+      copyPromoLine(line);
+      showToast('X 编辑器拒绝了写入，已恢复原文；话术已复制，请手动粘贴。', 7000);
+      return;
+    }
+
+    const after = TapePromo.rtrim(replyPlainText(input));
+    const prefixOk = !body || normReplyText(after).indexOf(normReplyText(body)) === 0;
+    const once = !line || after.split(line).length - 1 === 1;
+    const sane = prefixOk && once && normReplyText(after) === normReplyText(finalText);
+    if (!sane) {
+      rewriteReplyOnce(input, full);
+      copyPromoLine(line);
+      showToast('写入结果不对，已恢复原文；话术已复制到剪贴板，请手动粘贴。', 7000);
+      return;
+    }
+    bar.__wbxBluevLine = line;
+    showToast(line ? '已带入蓝V合规回复话术；再点一次换一句，右键可去掉。'
+      : '已去掉蓝V话术，你写的正文一个字都没动。', 3000);
+  } finally {
+    collapseReplySelection();
+    bar.__wbxBusy = false;
+  }
+}
+
+function injectBluevBar(c) {
+  const host = c.host;
+  if (!host || !host.appendChild) return;
+  let bar = Array.prototype.filter.call(host.children || [],
+    (n) => String(n.className || '').indexOf('wbx-bluev-bar') !== -1)[0];
+  if (!bar || bar.parentElement !== host) {
+    ensureRelative(host);
+    bar = document.createElement('div');
+    bar.className = 'wbx-bluev-bar';
+    bar.__wbxBluevLine = '';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wbx-bluev-btn';
+    b.textContent = '蓝V';
+    b.title = 'TapeOut 涨粉神器 ' + WBX_VERSION + ' · 蓝V新人合规回复术语，点一下随机带入一句安全话术，再点换一句；右键去掉';
+    b.addEventListener('mousedown', (e) => { if (e.preventDefault) e.preventDefault(); });
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const input = promoInputFor(bar);
+      const tail = input ? findTrailingBluev(TapePromo.rtrim(replyPlainText(input))) : '';
+      applyQuickBluev(bar, nextBluevLine(bar.__wbxBluevLine || '', tail));
+    });
+    b.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      applyQuickBluev(bar, '');
+    });
+    bar.appendChild(b);
+    host.appendChild(bar);
+  }
   bar.__wbxInput = c.input;
   bar.__wbxScope = c.scope;
 }
@@ -2278,16 +2542,18 @@ function injectIntoReplyComposers() {
   if (!SITE || SITE.id !== 'x') return;
   const aiOn = settings.enableAiComment !== false;
   const quickOn = settings.promoQuickButtons !== false;
+  const bluevOn = settings.bluevQuickButtons !== false;
   // 关掉开关时只清自己那一类，不动页面上其它插件的按钮
   if (!aiOn) injectedReplyButtons().forEach((n) => { if (n.remove) n.remove(); });
   if (!quickOn) injectedPromoBars().forEach((n) => { if (n.remove) n.remove(); });
-  if (!aiOn && !quickOn) return;
+  if (!bluevOn) injectedBluevBars().forEach((n) => { if (n.remove) n.remove(); });
+  if (!aiOn && !quickOn && !bluevOn) return;
   const composers = findReplyComposers();
   const target = pickActiveComposer(composers);
   const host = target && target.host;
 
   // 凡是没挂在目标 host 上的按钮一律清掉：页面里永远只有一组
-  [injectedReplyButtons(), injectedPromoBars()].forEach((list) => {
+  [injectedReplyButtons(), injectedPromoBars(), injectedBluevBars()].forEach((list) => {
     list.forEach((n) => {
       if (!host || n.parentElement !== host) { if (n.remove) n.remove(); }
     });
@@ -2295,7 +2561,7 @@ function injectIntoReplyComposers() {
   if (!host) return;
   /* 1.3.4 关键修复：host.children 是 HTMLCollection，没有 .filter！
    * 每轮扫描都往回复框里再塞按钮会累积到 33 个，按钮文字还会被当成推文正文。 */
-  ['wbx-reply-btn', 'wbx-promo-bar'].forEach((cls) => {
+  ['wbx-reply-btn', 'wbx-promo-bar', 'wbx-bluev-bar'].forEach((cls) => {
     const mine = Array.prototype.filter.call(host.children || [],
       (x) => String(x.className || '').indexOf(cls) !== -1);
     for (let i = 1; i < mine.length; i++) { if (mine[i].remove) mine[i].remove(); }
@@ -2303,6 +2569,7 @@ function injectIntoReplyComposers() {
   allowReplyToolsOutside(host);        // 只在宿主裁剪溢出时放开，避免上移后的按钮被裁掉
   if (aiOn) injectAiButton(target);
   if (quickOn) injectPromoBar(target);
+  if (bluevOn) injectBluevBar(target);
 }
 
 /* 回复弹窗里被回复的推文正文：优先弹窗内的 article，其次按钮所在 article，
@@ -2463,7 +2730,7 @@ function makeVideoBar(card) {
   fwd.type = 'button';
   fwd.className = 'wbx-fwd-btn';
   fwd.textContent = '一键转发';
-  fwd.title = 'TapePost · 视频一键转发（剪接 + 逐帧去水印后发到 X）· ' + WBX_VERSION;
+  fwd.title = 'TapeOut 涨粉神器 · 视频一键转发（剪接 + 逐帧去水印后发到 X）· ' + WBX_VERSION;
   fwd.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
     // 固定条挂在 body 下，按钮 closest() 找不到卡片，必须直接用关联的 card
@@ -2747,12 +3014,16 @@ async function copyTextFallback(text) {
  * 网页版 Grok 会先输出思考过程，经常十几秒无反馈，之前只有一个 6 秒 toast，
  * 用户根本看不出「到底有没有在跑」。 */
 let aiBusyTimer = null;
+let aiBusyOverride = '';
 
 function hideAiBusy() {
+  aiBusyOverride = '';
   if (aiBusyTimer) { try { clearInterval(aiBusyTimer); } catch (e) {} aiBusyTimer = null; }
   const n = document.getElementById('wbx-ai-busy');
   if (n && n.remove) n.remove();
 }
+/* 1.5.39：把「正在采集推文 / 分析评论区 / 检索资料」这些阶段压过默认计时文案。 */
+function setAiBusyStage(s) { aiBusyOverride = String(s || ''); }
 
 function showAiBusy(label, provider, count) {
   hideAiBusy();
@@ -2806,9 +3077,57 @@ function showAiBusy(label, provider, count) {
     time.textContent = '已等待 ' + sec.toFixed(1) + ' 秒';
     let s = stages[0][1];
     for (const st of stages) if (sec * 1000 >= st[0]) s = st[1];
-    stage.textContent = s;
+    stage.textContent = aiBusyOverride || s;
   }, 400);
   return box;
+}
+
+/* ==================================================================
+ * 1.5.39 / V2.0 功能集：向 context-capture.js 请求本机上下文
+ * ------------------------------------------------------------------
+ * 同一 isolated world 有同步采集函数时直接调用（最快）；否则派发自定义事件
+ * 并等 TAPEOUT_CTX_RESULT。超时 / 异常 / 采集脚本未注入一律返回 null，
+ * 由后台降级为纯 {POST}，绝不阻塞或报错。
+ * ================================================================== */
+function requestPageContext(statusId, url, targetText, timeoutMs) {
+  return new Promise((resolve) => {
+    const id = 'ctx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    let done = false, timer = 0;
+    const finish = (ctx) => {
+      if (done) return;
+      done = true;
+      try { clearTimeout(timer); } catch (e) {}
+      try { window.removeEventListener('TAPEOUT_CTX_RESULT', onResult); } catch (e) {}
+      resolve(ctx || null);
+    };
+    const onResult = (e) => {
+      const d = e && e.detail;
+      if (!d || d.requestId !== id) return;
+      finish(d.ctx);
+    };
+    try { window.addEventListener('TAPEOUT_CTX_RESULT', onResult); }
+    catch (e) { resolve(null); return; }
+    timer = setTimeout(() => finish(null), Math.max(200, Math.min(5000, parseInt(timeoutMs, 10) || 900)));
+    try {
+      if (typeof window.__tapeCtxCollect === 'function') {
+        finish(window.__tapeCtxCollect({ requestId: id, statusId: statusId, url: url, targetText: targetText }));
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('TAPEOUT_CTX_REQUEST', {
+        detail: { requestId: id, statusId: statusId, url: url, targetText: targetText }
+      }));
+    } catch (e) { finish(null); }
+  });
+}
+
+function contextTargetText(card, fallback) {
+  try {
+    if (!card || !card.querySelector) return '';
+    const n = card.querySelector('[data-testid="tweetText"]');
+    const t = sanitizePostText(n ? (n.innerText || n.textContent || '') : '');
+    if (t && t !== fallback) return t.slice(0, 600);
+  } catch (e) {}
+  return '';
 }
 
 async function onAiComment(card, btn) {
@@ -2837,10 +3156,21 @@ async function onAiComment(card, btn) {
   try { permalink = card ? extractPermalink(card) : ''; } catch (e) {}
   if (btn) { btn.disabled = true; btn.textContent = '⏳ 生成中'; }
   showAiBusy(who + ' 正在生成 ' + wantCount + ' 条回复候选', who, wantCount);
+  /* 1.5.39：先在本机采集评论区 / 作者 / 引用 / 长帖 / 媒体，失败即降级。 */
+  let pageCtx = null;
+  if (settings.ctxEnabled !== false) {
+    setAiBusyStage('正在采集推文与评论区…');
+    pageCtx = await requestPageContext(statusId, permalink,
+      contextTargetText(card, text), settings.ctxCaptureTimeoutMs);
+    setAiBusyStage(pageCtx && pageCtx.ok
+      ? '正在分析评论区与作者信息…'
+      : '上下文没采到，已自动降级为纯推文正文…');
+  }
   try {
+    setAiBusyStage('正在检索资料 / 生成 ' + wantCount + ' 条评论（深度模式可能多等几秒）…');
     const resp = await bgSend({
       type: 'GROK_COMMENTS',
-      payload: { text, statusId, url: permalink, count: wantCount }
+      payload: { text, statusId, url: permalink, count: wantCount, context: pageCtx }
     });
     if (resp && resp.prepared) {
       showNotice('提示词已填好', '请到 Grok 里手动发送，再点「读取 Grok 回答」。',
@@ -2967,6 +3297,138 @@ function showCommentPicker(comments, statusId, card, btn, postText, mode, diag, 
     if (diag.strict === false) bits.push('网页 ' + shortWho + ' 未按 JSON 输出，按原文解析');
     if (diag.stable) bits.push('等待状态 ' + diag.stable);
     panel.appendChild(makeCommentEl('div', 'wbx-c-diag', bits.join(' · ')));
+  }
+
+  /* 1.5.39 / V2.0：模式切换、上下文采集预览、检索来源、耗时 / Token、一键复制全部。
+   * 只在后台回传了 V2 诊断时显示；关闭 V2 后候选面板与 1.5.38 完全一致。 */
+  if (diag && diag.ctxEnabled) {
+    const box = makeCommentEl('div', 'wbx-c-v2');
+    const modes = makeCommentEl('div', 'wbx-c-modes');
+    modes.appendChild(makeCommentEl('span', '', '工作模式'));
+    const curMode = String(settings.ctxMode || 'fast');
+    [['fast', '快速'], ['deep', '深度'], ['auto', '自动']].forEach((pair) => {
+      const m = pair[0], label = pair[1];
+      const b = makeCommentEl('button', 'wbx-c-mode' + (m === curMode ? ' on' : ''), label);
+      b.type = 'button';
+      b.title = m === 'fast' ? '不联网检索，优先速度与 Token 消耗（默认）'
+        : m === 'deep' ? '提取关键词并联网检索背景资料，失败自动降级快速'
+          : '按推文主题、时效性与事实核实需求自动选择，可随时手动覆盖';
+      b.addEventListener('click', () => {
+        settings.ctxMode = m;
+        try {
+          chrome.storage.sync.set({ ctxMode: m }, function () {
+            void (chrome.runtime && chrome.runtime.lastError);
+          });
+        } catch (e) {}
+        if (panel.remove) panel.remove();
+        const liveCard = (btn && btn.__wbxReply)
+          ? resolveReplyContext(btn, btn.__wbxScope)
+          : ((btn && btn.closest && btn.closest(CARD_SELECTORS.join(','))) || card);
+        showToast('已切换为' + label + '模式，正在重新生成…', 2600);
+        return onAiComment(liveCard, btn);
+      });
+      modes.appendChild(b);
+    });
+    const copyAll = makeCommentEl('button', 'wbx-c-copyall', '复制全部');
+    copyAll.type = 'button';
+    copyAll.addEventListener('click', async () => {
+      const ok = await copyTextFallback(comments.join('\n\n'));
+      copyAll.textContent = ok ? '已复制 ✓' : '复制失败';
+      setTimeout(() => { copyAll.textContent = '复制全部'; }, 1500);
+    });
+    modes.appendChild(copyAll);
+    box.appendChild(modes);
+
+    const d = diag.ctxDigest || {};
+    const cap = [
+      '本次：' + (diag.ctxMode === 'deep' ? '深度模式' : '快速模式'),
+      '评论 ' + (d.comments || 0) + ' 条',
+      '作者回复 ' + (d.authorReplies || 0) + ' 条',
+      '过滤 ' + (d.dropped || 0) + ' 条'
+    ];
+    if (d.author) cap.push('作者 ' + d.author);
+    if (d.hasBio) cap.push('简介 ✓');
+    if (d.hasQuoted) cap.push('引用 ✓');
+    if (d.thread) cap.push('长帖 ' + d.thread);
+    if (d.media) cap.push('媒体 ' + d.media);
+    box.appendChild(makeCommentEl('div', 'wbx-c-digest', cap.join(' · ')));
+    /* 1.5.39：可折叠的「上下文采集结果预览」，逐项展示本次真正用于生成的公开文本。
+     * 全部用 textContent 渲染，绝不把不可信页面文本拼进 innerHTML。 */
+    const pv = diag.ctxPreview || null;
+    if (pv) {
+      const pvDetails = document.createElement('details');
+      pvDetails.className = 'wbx-c-preview';
+      pvDetails.appendChild(makeCommentEl('summary', '', '查看本次采集的上下文（本机，未上传）'));
+      const pvBody = makeCommentEl('div', 'wbx-c-preview-body');
+      const pvRow = (label, value) => {
+        if (!value) return;
+        pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-row', label + '：' + value));
+      };
+      pvRow('原推文', pv.post);
+      pvRow('作者', pv.author && ((pv.author.name || '') +
+        (pv.author.handle ? ' @' + pv.author.handle : '')));
+      pvRow('简介', pv.author && pv.author.bio);
+      pvRow('当前查看的评论', pv.targetComment);
+      if (pv.comments && pv.comments.length) {
+        pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-title',
+          '评论区有效内容（前 ' + pv.comments.length + ' 条，已过滤与排序）'));
+        pv.comments.forEach((c, i) => {
+          if (!c) return;
+          const who = c.handle ? '@' + c.handle : (c.author || '未知用户');
+          pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-row',
+            '[' + (i + 1) + '] ' + who + (c.isAuthor ? ' [原作者回复]' : '') +
+            '（赞 ' + (Number(c.likes) || 0) + ' / 回复 ' + (Number(c.replies) || 0) + '）：' + (c.text || '')));
+        });
+      }
+      if (pv.authorReplies && pv.authorReplies.length) {
+        pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-title', '作者在本页的可见回复'));
+        pv.authorReplies.forEach((c) => {
+          if (c) pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-row', '· ' + (c.text || '')));
+        });
+      }
+      (pv.thread || []).forEach((t, i) => pvRow('长帖 ' + (i + 1), t));
+      (pv.media || []).forEach((m, i) => pvRow('媒体 ' + (i + 1), m));
+      pvRow('引用推文', pv.quotedPost);
+      if (!pvBody.childNodes.length) pvBody.appendChild(makeCommentEl('div', 'wbx-c-pv-row', '本次未采集到额外上下文'));
+      pvDetails.appendChild(pvBody);
+      box.appendChild(pvDetails);
+    }
+    if (diag.ctxDegraded) {
+      box.appendChild(makeCommentEl('div', 'wbx-c-warn', '⚠ ' + diag.ctxDegradeReason));
+    }
+    const usage = diag.tokenUsage || null;
+    const tokens = usage
+      ? (usage.total_tokens || usage.totalTokens ||
+        ((Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0)) || '—')
+      : '接口未提供';
+    const meta = [
+      '耗时 ' + ((Number(diag.latencyMs) || 0) / 1000).toFixed(1) + ' 秒',
+      '上下文准备 ' + (Number(diag.ctxPrepareMs) || 0) + ' ms',
+      'Token ' + tokens
+    ];
+    if (diag.ctxSearch) meta.push('检索 ' + (diag.ctxSearch.count || 0) + ' 条 / ' + diag.ctxSearch.provider);
+    box.appendChild(makeCommentEl('div', 'wbx-c-meta', meta.join(' · ')));
+
+    if (diag.ctxSources && diag.ctxSources.length) {
+      const det = document.createElement('details');
+      det.appendChild(makeCommentEl('summary', '',
+        '深度模式检索来源（' + diag.ctxSources.length + ' 条，均未核实）'));
+      const ul = makeCommentEl('ul', 'wbx-c-sources');
+      diag.ctxSources.forEach((s) => {
+        const li = document.createElement('li');
+        if (s.url) {
+          const a = document.createElement('a');
+          a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.textContent = s.title || s.url;
+          li.appendChild(a);
+        } else li.textContent = s.title || '';
+        if (s.snippet) li.appendChild(makeCommentEl('span', '', ' — ' + s.snippet));
+        ul.appendChild(li);
+      });
+      det.appendChild(ul);
+      box.appendChild(det);
+    }
+    panel.appendChild(box);
   }
 
   // 1.5.15：4 条起两列紧凑网格，10 条也能在一屏里浏览完
@@ -4482,7 +4944,24 @@ function showVideoStudio(opts) {
 /* 离屏文档 → background 转发的导出进度；按 requestId 只喂给当前工作台 */
 try {
   chrome.runtime.onMessage.addListener((msg) => {
-    if (!msg || msg.type !== 'VIDEO_PROGRESS_UI' || !wbxVideoStudio) return false;
+    if (!msg) return false;
+    // 1.5.41：多站视频下载面板把本机 daemon 的文件送进现有工作台。
+    // fileUrl 指向 127.0.0.1 的只读 /file（远端页面直连会被混合内容拦截），
+    // 由离屏文档取流；这里只传引用与文案，不读文件、不改页面 DOM 结构。
+    if (msg.type === 'VDL_OPEN_STUDIO') {
+      const p = msg.payload || {};
+      const urls = Array.isArray(p.videoUrls) ? p.videoUrls.filter((u) => /^http:\/\/127\.0\.0\.1:\d+\/file\?name=/.test(String(u))) : [];
+      if (!urls.length) return false;
+      try {
+        showVideoStudio({
+          url: urls[0], source: '本机下载', text: String(p.text || ''),
+          videoUrls: urls, bid: '', preferHD: false,
+          daemonFile: true
+        });
+      } catch (e) {}
+      return false;
+    }
+    if (msg.type !== 'VIDEO_PROGRESS_UI' || !wbxVideoStudio) return false;
     const s = wbxVideoStudio;
     if (msg.requestId && s.requestId && msg.requestId !== s.requestId) return false;
     if (s.onProgress) { try { s.onProgress(msg); } catch (e) {} }
@@ -4495,6 +4974,7 @@ function init() {
   // 未适配的站点不注入任何按钮；已适配但在设置里被关掉也不注入
   if (!SITE) return;
   migrateGrokMode141();   // 一次性把老设置 grokMode="page" 升级为 auto（刷新页面即生效）
+  migrateCopyOnly151();   // 1.5.51：一次性把老设置 promoCopyOnly=false 翻成默认只复制
   injectStyle();
   loadSettings().then(() => {
     if (settings.enabledSites && settings.enabledSites[SITE.id] === false) return;
@@ -4521,7 +5001,7 @@ function init() {
     try { document.addEventListener('scroll', updateVideoBars, { passive: true, capture: true }); } catch (e) {}
     try { window.addEventListener('resize', updateVideoBars, { passive: true }); } catch (e) {}
     setInterval(scanAndInject, 2500);
-  });
+  }).catch(() => {});  // 1.5.35：初始化链不留未处理 rejection
 }
 
 if (document.readyState === 'loading') {

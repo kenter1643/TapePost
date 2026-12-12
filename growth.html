@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>TapePost信仰者工具 · X 增长计划</title>
+  <title>TapeOut 涨粉神器 · X 增长计划</title>
   <style>
     /* ===== TapePost Design System · 1.5.10 / X 增长计划 1.5.26 ===== */
     :root {
@@ -150,6 +150,8 @@
     .pill.good { color:var(--green-soft); border-color:rgba(52,211,153,.45); background:var(--green-bg); }
     .pill.fire { color:#ffd34d; border-color:rgba(255,138,61,.5); background:rgba(255,138,61,.16); font-weight:700; }
     .card .sent { font-size:var(--fs-micro); color:var(--text-2); margin-top:2px; }
+    /* 1.5.37：跨天后昨日 / 近 7 天摘要，避免历史计数看起来凭空消失 */
+    .card .prev { font-size:var(--fs-micro); color:var(--cyan-soft); margin-top:3px; font-weight:700; }
     .chart { display:grid; grid-template-columns:repeat(14,1fr); gap:6px; align-items:end; height:150px;
       padding:var(--sp-3) var(--sp-2) 0; border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-1); }
     .chart .col { display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end; min-width:0; }
@@ -181,7 +183,7 @@
   <header>
     <div class="brandline">
       <div class="logo">T</div>
-      <h1><span class="brand-word">TapePost</span><span class="brand-cn">信仰者工具</span>
+      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span>
         <span class="h1-sep">/</span><span class="h1-page">X 增长计划</span></h1>
       <span class="ver" id="growthVer">v1.5.26</span>
     </div>
@@ -189,7 +191,7 @@
     <div class="privacy">
       <b>计数口径与隐私边界</b>
       <ul>
-        <li><b>发送成功才 +1</b>：你在 x.com 点 X 自己的「发布 / 回复」按钮（或 Ctrl/⌘+Enter）后，扩展看 X 给出的结果——出现「已发送」提示、输入框清空或发送窗关闭（且不是你手动删字）才算成功并计数；X 报错或 15 秒没结果只记日志、不计数。刚用 TapePost「打开发推 / 写入回复框」准备过的那条只会被确认、不重复算，你自己手写发的也会 +1。评论对象是清单里的大 V 时自动记进度。手动删字、手动关窗、关标签都不会误算成功。</li>
+        <li><b>发送成功才 +1</b>：你在 x.com 点 X 自己的「发布 / 回复」按钮（或 Ctrl/⌘+Enter）后，扩展看 X 给出的结果——出现「已发送」提示、输入框清空或发送窗关闭（且不是你手动删字）才算成功并计数；X 报错或 15 秒没结果只记日志、不计数。刚用 TapeOut 涨粉神器「打开发推 / 写入回复框」准备过的那条只会被确认、不重复算，你自己手写发的也会 +1。评论对象是清单里的大 V 时自动记进度。手动删字、手动关窗、关标签都不会误算成功。</li>
         <li><b>数据与隐私</b>：统计、明细与清单存在本机 <code>chrome.storage.local</code>；发送日志（时间、类型、对象、结果与最多 280 字正文）存在扩展自己的本地数据库（IndexedDB），保留 90 天，可在本页查看 / 导出 / 清空。扩展<b>不代点、不阻止、不发请求、不读登录凭证</b>；不新增权限、域名或第三方接收方。</li>
         <li>推荐清单只读你本机「互F管理」已采到的公开主页资料（用户名、昵称、粉丝数、认证标记），<b>不发请求、不读登录凭证、不调用任何私有接口</b>。</li>
         <li>监督提醒按北京时间在你设定的时间点（可设多个）检查，未达标发系统通知；若明显落后节奏也会穿插提醒。都可在下方关闭或改时间。</li>

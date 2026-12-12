@@ -274,8 +274,8 @@ vm.runInContext(helpers + '\n' + busyBody + '\n' + pickerBody, uiCtx, { filename
   ok('候选面板 CSS 有两列网格与紧凑卡片',
     /\.wbx-c-grid\.dense\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\}/.test(contentJs) &&
     /#wbx-comments\{[\s\S]{0,300}width:440px/.test(contentJs));
-  ok('内容脚本监听条数与模式变化',
-    /'commentCount', 'grokMode'\]/.test(contentJs));
+  ok('内容脚本监听条数、AI 模式与 V2 工作模式变化',
+    /'commentCount', 'grokMode',\s*'ctxEnabled', 'ctxMode', 'ctxCaptureTimeoutMs'\]/.test(contentJs));
 
   console.log('\n结果：' + pass + '/' + (pass + fail) + (fail ? '，' + fail + ' 条失败 ❌' : '  全部通过 ✓'));
   process.exitCode = fail ? 1 : 0;

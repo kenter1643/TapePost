@@ -409,15 +409,28 @@
     return out;
   }
 
+  /* 1.5.35：异步 sendResponse 必须在同一个同步上下文里读 runtime.lastError，
+   * 否则调用方端口已关闭时 Chrome 会在 chrome://extensions 错误面板记
+   * "Unchecked runtime.lastError"。reply 带 once 保护，避免 then/catch 双发。 */
+  function bridgeReply(sendResponse) {
+    var done = false;
+    return function (payload) {
+      if (done) return;
+      done = true;
+      try { sendResponse(payload); } catch (e) {}
+      try { void (chrome.runtime && chrome.runtime.lastError); } catch (e) {}
+    };
+  }
+
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (!msg || msg.type !== 'GROK_PAGE_BRIDGE') return false;
+      var reply = bridgeReply(sendResponse);
       Promise.resolve()
         .then(function () { return handle(msg); })
-        .then(function (out) { try { sendResponse(out); } catch (e) {} })
-        .catch(function (e) {
-          try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
-        });
+        .then(function (out) { reply(out); },
+          function (e) { reply({ ok: false, error: String(e && e.message || e) }); })
+        .catch(function () { reply({ ok: false, error: 'unexpected bridge failure' }); });
       return true;
     });
   }

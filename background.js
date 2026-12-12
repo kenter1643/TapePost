@@ -109,7 +109,7 @@ async function installRefererRules() {
       return true;
     } catch (e) {
       lastError = 'DNR 规则注册失败: ' + String(e && e.message || e);
-      console.warn('[bg] ' + lastError, e);
+      console.log('[bg] ' + lastError, e);
       return false;
     } finally {
       refererRulesPromise = null;
@@ -144,7 +144,7 @@ async function ensureOffscreen() {
     } catch (e) {
       const why = String(e && e.message || e);
       lastError = '离屏文档创建失败: ' + why;
-      console.warn('[bg] ' + lastError, e);
+      console.log('[bg] ' + lastError, e);
       // 不要把错误吞掉：否则后面只会报一句笼统的 "Could not establish connection"，
       // 看不到真正原因（如非法 Reason、重复创建、权限被禁用）。
       throw new Error(lastError);
@@ -180,6 +180,26 @@ async function ensureOffscreen() {
 try {
   if (typeof TapeAI === 'undefined' && typeof importScripts === 'function') importScripts('grok.js');
 } catch (e) { /* 独立测试环境无 importScripts，Grok 分支会给出明确提示 */ }
+/* 1.5.39 / V2.0 功能集：上下文纯逻辑 + 可插拔检索服务（静态文件，无远程代码）。
+ * 分开 try，任一模块缺失都只让 V2 增强安静降级，不影响原有评论链路。 */
+try {
+  if (typeof CtxCore === 'undefined' && typeof importScripts === 'function') importScripts('context-core.js');
+} catch (e) {}
+try {
+  if (typeof SearchService === 'undefined' && typeof importScripts === 'function') importScripts('search-service.js');
+} catch (e) {}
+/* 1.5.45 修复：视频下载的两个共享模块必须在顶层同步导入。
+ * Chrome 71+ / MV3 service worker 只允许在顶层同步执行期间（或 install 处理程序）
+ * 调用 importScripts，放在 onMessage 回调里「按需加载」会直接抛运行时异常；
+ * 旧写法被空 catch 吞掉后 VdlCore 永远是 undefined，悬停按钮点击便提示
+ * 「下载模块不可用」。两个模块都是 UMD 纯定义，顶层执行不触碰
+ * window / document / chrome，静态导入无副作用、不新增 listener、不改权限。 */
+try {
+  if (typeof VdlCore === 'undefined' && typeof importScripts === 'function') importScripts('video-dl-core.js');
+} catch (e) {}
+try {
+  if (typeof VdlCapture === 'undefined' && typeof importScripts === 'function') importScripts('video-dl-capture.js');
+} catch (e) {}
 
 const GROK_DEFAULTS = {
   grokProtocol: 'chat',              // chat = /chat/completions（OpenAI 兼容）；responses = /responses
@@ -206,7 +226,10 @@ let lastGrokError = null;
 function storageGet(area, keys) {
   return new Promise((resolve) => {
     let settled = false;
-    const done = (v) => { if (!settled) { settled = true; resolve(v || {}); } };
+    const done = (v) => {
+      try { void (chrome.runtime && chrome.runtime.lastError); } catch (e) {} // 1.5.29：同步读取，避免 Unchecked lastError
+      if (!settled) { settled = true; resolve(v || {}); }
+    };
     try {
       const r = chrome.storage[area].get(keys, done);
       // Chrome 95+ 同时支持 Promise 形式；两种环境都兼容
@@ -222,8 +245,12 @@ const PAGE_CFG_KEYS = (typeof TapeAI !== 'undefined' && TapeAI.PAGE_MODE_DEFAULT
 async function getGrokConfig() {
   const [secret, pref] = await Promise.all([
     storageGet('local', ['grokApiKey', 'grokBaseUrl', 'grokModel', 'grokProtocol', 'grokTemperature',
-      'deepseekApiKey', 'deepseekBaseUrl', 'deepseekModel', 'deepseekTemperature', 'deepseekJsonMode']),
-    storageGet('sync', ['commentPrompt', 'verifyPrompt', 'commentCount'].concat(PAGE_CFG_KEYS))
+      'deepseekApiKey', 'deepseekBaseUrl', 'deepseekModel', 'deepseekTemperature', 'deepseekJsonMode',
+      'ctxSearchApiKey']),
+    storageGet('sync', ['commentPrompt', 'verifyPrompt', 'hotPrompt', 'commentCount',
+      'ctxEnabled', 'ctxMode', 'ctxCommentLimit', 'ctxWeights', 'ctxMaxChars',
+      'ctxIncludeStyles', 'ctxIncludeStrategy', 'ctxNativeCompact',
+      'ctxCaptureTimeoutMs', 'ctxContextBudget', 'ctxSearch'].concat(PAGE_CFG_KEYS))
   ]);
   const page = {};
   PAGE_CFG_KEYS.forEach((k) => {
@@ -243,13 +270,42 @@ async function getGrokConfig() {
   return Object.assign({}, GROK_DEFAULTS, DEEPSEEK_DEFAULTS, page, secret, {
     commentPrompt: pref.commentPrompt || '',
     verifyPrompt: pref.verifyPrompt || '',
+    // 1.5.38：今日热点改写提示词（与评论 / 核验提示词一样可在 AI 设置里改）
+    hotPrompt: pref.hotPrompt || '',
     // 1.5.15：候选条数是用户设置（默认 5、最多 10），三条生成链路统一读取
     commentCount: (typeof TapeAI !== 'undefined' && TapeAI.normalizeCommentCount)
       ? TapeAI.normalizeCommentCount(pref.commentCount, TapeAI.COMMENT_COUNT_DEFAULT || 5) : 5,
     // 1.5.3：只有显式选了 DeepSeek 模式才把供应商切过去；其它模式一律保持 xAI 口径，
     // 这样用户既有的 xAI Key / 网关设置与 1.5.2 的行为完全一致。
-    aiProvider: String(page.grokMode || '').toLowerCase() === 'deepseek' ? 'deepseek' : 'xai'
+    aiProvider: String(page.grokMode || '').toLowerCase() === 'deepseek' ? 'deepseek' : 'xai',
+    /* 1.5.39 / V2.0 功能集：上下文与策略配置。API Key 单独存 storage.local，
+     * 不进 sync、不进日志、不回给页面诊断；V2 关闭时上层完全走旧链路。 */
+    ctxEnabled: pref.ctxEnabled !== false,
+    ctxConfig: ctxConfigOf(pref, secret)
   });
+}
+
+/* 把扁平的 storage 键归一化成 CtxCore 配置对象；没有 CtxCore 时返回原样，
+ * 让 prepareV2Context 安静降级，绝不因为纯逻辑模块缺失而中断评论生成。 */
+function ctxConfigOf(pref, secret) {
+  const rawSearch = Object.assign({},
+    (pref.ctxSearch && typeof pref.ctxSearch === 'object') ? pref.ctxSearch : {},
+    { apiKey: String((secret && secret.ctxSearchApiKey) || '') });
+  const raw = {
+    enabled: pref.ctxEnabled !== false,
+    mode: pref.ctxMode,
+    commentLimit: pref.ctxCommentLimit,
+    weights: pref.ctxWeights,
+    maxChars: pref.ctxMaxChars,
+    includeStyles: pref.ctxIncludeStyles,
+    includeStrategy: pref.ctxIncludeStrategy,
+    nativeCompact: pref.ctxNativeCompact,
+    captureTimeoutMs: pref.ctxCaptureTimeoutMs,
+    contextBudget: pref.ctxContextBudget,
+    search: rawSearch
+  };
+  return (typeof CtxCore !== 'undefined' && CtxCore && CtxCore.normalizeConfig)
+    ? CtxCore.normalizeConfig(raw) : raw;
 }
 
 function grokEndpoint(cfg) {
@@ -371,7 +427,9 @@ async function callGrok(messages, maxTokens, cfgIn) {
   return {
     text,
     model: ds ? String(cfg.deepseekModel || DEEPSEEK_DEFAULTS.deepseekModel) : cfg.grokModel,
-    protocol, endpoint
+    protocol, endpoint,
+    // 1.5.39：API 支持时把 token 用量回传，供候选面板展示；不支持则 null。
+    usage: (data && data.usage) || null
   };
 }
 
@@ -494,7 +552,7 @@ async function callGrokPage(prompt, cfg, action) {
     if (!e.tabUnreachable) throw e;
     // 标签脚本在 ensurePageTab 之后才失效（例如用户刚好刷新/关闭了它）：
     // 先刷新同一个标签等新脚本注入，救不回来再强制新建标签重试一次。
-    console.warn('[bg][grok] 标签脚本失效，尝试刷新恢复：' + t.tabId);
+    console.log('[bg][grok] 标签脚本失效，尝试刷新恢复：' + t.tabId);
     await reloadTab(t.tabId);
     let healed = false;
     for (let i = 0; i < 16; i++) {
@@ -680,6 +738,151 @@ function localOut(local) {
   };
 }
 
+/* =====================================================================
+ * 1.5.39 / V2.0 功能集：生成前的上下文准备
+ * ---------------------------------------------------------------------
+ * - 只在用户点「AI 评论」时执行；上下文由 content.js 采集后随消息带来，
+ *   后台不读页面、不主动向 X 发请求；
+ * - Auto 模式按推文内容判定 fast / deep；深度模式检索失败一律降级 fast 并给原因；
+ * - 检索用到的端点与 Key 只在这里使用，绝不进入 diagnostics 或后台日志。
+ * ===================================================================== */
+async function prepareV2Context(rawCtx, cfg, postText) {
+  const Core = (typeof CtxCore !== 'undefined' && CtxCore) ? CtxCore : null;
+  const off = {
+    enabled: false, mode: 'fast', ctx: null, ctxCfg: null, digest: null,
+    search: null, degradeReason: '', modeNote: '', compact: '', latencyMs: 0
+  };
+  if (!Core || !cfg || cfg.ctxEnabled === false || !cfg.ctxConfig) return off;
+  const started = Date.now();
+  let c;
+  try { c = Core.normalizeConfig(cfg.ctxConfig); } catch (e) { return off; }
+  const ctx = Object.assign({ post: String(postText || '') },
+    (rawCtx && typeof rawCtx === 'object') ? rawCtx : {});
+  if (!ctx.post) ctx.post = String(postText || '');
+
+  const decision = Core.detectMode(ctx, c);
+  let workMode = decision.mode;
+  let degradeReason = '';
+  let search = null;
+
+  if (workMode === 'deep') {
+    const SS = (typeof SearchService !== 'undefined' && SearchService) ? SearchService : null;
+    if (!SS || c.search.provider === 'none') {
+      workMode = 'fast';
+      degradeReason = '深度模式需要联网检索，但尚未配置检索服务，已自动降级为快速模式';
+    } else {
+      const query = Core.buildQuery(ctx);
+      const ds = cfg.aiProvider === 'deepseek';
+      const ai = c.search.provider === 'aiBrowse' ? {
+        aiEndpoint: ds ? deepseekEndpoint(cfg) : grokEndpoint(cfg),
+        aiKey: ds ? String(cfg.deepseekApiKey || '') : String(cfg.grokApiKey || ''),
+        aiModel: ds ? String(cfg.deepseekModel || '') : String(cfg.grokModel || '')
+      } : {};
+      let r = null;
+      try { r = await SS.search(query, Object.assign({}, c.search, ai), {}); }
+      catch (e) {
+        r = { ok: false, provider: c.search.provider, items: [],
+          error: String(e && e.message || e), note: '检索异常，已降级为快速模式' };
+      }
+      if (r && r.ok && r.items && r.items.length) {
+        search = {
+          provider: r.provider, items: r.items, note: r.note || '',
+          latencyMs: r.latencyMs || 0, endpoint: r.endpoint || '', error: '',
+          sources: SS.publicSources(r)
+        };
+        ctx.search = { provider: r.provider, items: r.items };
+      } else {
+        workMode = 'fast';
+        degradeReason = (r && (r.note || r.error)) || '检索失败，已自动降级为快速模式';
+        search = {
+          provider: (r && r.provider) || c.search.provider, items: [], note: degradeReason,
+          latencyMs: (r && r.latencyMs) || 0, endpoint: '',
+          error: (r && r.error) || '', sources: []
+        };
+      }
+    }
+  }
+
+  const modeNote = workMode === 'deep'
+    ? '深度模式：已附检索背景线索（未经核实，只能作为待核实线索，不得写成确定事实）'
+    : (degradeReason ? '快速模式（原选深度）：' + degradeReason : '快速模式：不联网检索，优先速度与 Token 消耗');
+
+  let compact = '';
+  try {
+    compact = c.nativeCompact && typeof TapeAI.compactContextText === 'function'
+      ? TapeAI.compactContextText(ctx, c) : '';
+  } catch (e) {}
+  let digest = null;
+  try { digest = Core.captureDigest(ctx, c); } catch (e) {}
+
+  return {
+    enabled: true, mode: workMode, ctx: ctx, ctxCfg: c, digest: digest,
+    search: search, degradeReason: degradeReason, modeNote: modeNote,
+    compact: compact, latencyMs: Date.now() - started
+  };
+}
+
+/* 采集结果预览：把「本次真正用于生成的上下文」按字段截断后回给候选面板，
+ * 全部是页面自己已渲染的公开文本，不含 Key / 请求头 / 端点凭据；
+ * 只做展示，不落盘、不上传。放在后台组装可保证预览与本次生成严格一致。 */
+function ctxPreviewOf(ctx) {
+  const C = (typeof CtxCore !== 'undefined' && CtxCore) ? CtxCore : null;
+  if (!C || !ctx) return null;
+  const cleaned = C.cleanComments(ctx.comments, { commentLimit: 8 });
+  const one = (x) => ({
+    author: C.text(x && x.author, 40), handle: C.text(x && x.handle, 20),
+    text: C.text(x && x.text, 200), likes: Number(x && x.likes) || 0,
+    replies: Number(x && x.replies) || 0, isAuthor: !!(x && x.isAuthor)
+  });
+  const a = (ctx.author && typeof ctx.author === 'object') ? ctx.author : {};
+  return {
+    post: C.text(ctx.post, 400),
+    author: { name: C.text(a.name, 40), handle: C.text(a.handle, 20), bio: C.text(a.bio, 200) },
+    comments: cleaned.items.map(one),
+    authorReplies: cleaned.authorReplies.slice(0, 4).map(one),
+    quotedPost: C.text(ctx.quotedPost, 300),
+    thread: (Array.isArray(ctx.thread) ? ctx.thread.slice(0, 4) : [])
+      .map((t) => C.text(typeof t === 'string' ? t : (t && t.text), 200)).filter(Boolean),
+    media: (Array.isArray(ctx.media) ? ctx.media.slice(0, 4) : [])
+      .map((m) => C.text(typeof m === 'string' ? m : (m && m.text), 160)).filter(Boolean),
+    targetComment: C.text(ctx.targetComment, 200)
+  };
+}
+
+/* 回给候选面板的诊断：只含模式、采集计数、采集预览、来源标题与 URL、耗时、
+ * Token 用量，不含任何 Key、请求头或端点凭据。 */
+function v2Info(v2, startedAt, r) {
+  return {
+    ctxEnabled: !!(v2 && v2.enabled),
+    ctxMode: (v2 && v2.mode) || 'fast',
+    ctxModeNote: (v2 && v2.modeNote) || '',
+    ctxDegraded: !!(v2 && v2.degradeReason),
+    ctxDegradeReason: (v2 && v2.degradeReason) || '',
+    ctxDigest: (v2 && v2.digest) || null,
+    ctxPreview: ctxPreviewOf(v2 && v2.ctx),
+    ctxSearch: v2 && v2.search ? {
+      provider: v2.search.provider, count: v2.search.items.length,
+      note: v2.search.note, error: v2.search.error, latencyMs: v2.search.latencyMs
+    } : null,
+    ctxSources: (v2 && v2.search && v2.search.sources) || [],
+    ctxPrepareMs: (v2 && v2.latencyMs) || 0,
+    latencyMs: Date.now() - startedAt,
+    tokenUsage: (r && r.usage) || null
+  };
+}
+
+/* 设置页写配置：Key 只进 local，其余进 sync；失败也不抛到 UI 之外。 */
+function ctxStoreSet(area, obj) {
+  return new Promise(function (resolve) {
+    try {
+      chrome.storage[area].set(obj, function () {
+        void (chrome.runtime && chrome.runtime.lastError);
+        resolve(true);
+      });
+    } catch (e) { resolve(false); }
+  });
+}
+
 async function handleGrokMessage(msg, sender) {
   const payload = msg.payload || {};
   if (typeof TapeAI === 'undefined') throw new Error('grok.js 未加载，请重新加载扩展。');
@@ -770,7 +973,19 @@ async function handleGrokMessage(msg, sender) {
 
   if (msg.type === 'GROK_COMMENTS') {
     const count = cfg.commentCount;
-    const messages = TapeAI.buildCommentMessages(payload.text || '', cfg.commentPrompt, count);
+    const startedAt = Date.now();
+    /* 1.5.39：先按工作模式准备上下文与检索。V2 关闭 / 模块缺失 / 采集失败时
+     * prepareV2Context 返回 enabled:false，下面逐字节走 1.5.38 的旧链路。 */
+    const v2 = await prepareV2Context(payload.context, cfg, payload.text || '');
+    if (v2.enabled && v2.compact) {
+      // 站内直连 / 网页 Grok 会拒答复杂格式指令，只把精简上下文追加到附加要求里
+      cfg.pagePromptExtra = String(cfg.pagePromptExtra || '') + '\n\n' + v2.compact;
+    }
+    const apiMode = (mode === 'api' || mode === 'deepseek');
+    const messages = (v2.enabled && apiMode)
+      ? TapeAI.buildRichCommentMessages(payload.text || '', cfg.commentPrompt, count,
+          v2.ctx, v2.ctxCfg, { modeNote: v2.modeNote })
+      : TapeAI.buildCommentMessages(payload.text || '', cfg.commentPrompt, count);
     let nativeFailure = null;
 
     // 1.4.0 主路径：直接调 X 自带 Grok 接口，不依赖 /i/grok 标签与 DOM 文本读取
@@ -790,12 +1005,12 @@ async function handleGrokMessage(msg, sender) {
             ok: true, comments: r.comments.slice(0, count), model: 'X 站内 Grok（直连）', mode: 'native', strict: true,
             provider: aiProviderLabel('native'), count: count,
             raw: String(r.raw || '').slice(0, 1200),
-            diagnostics: {
+            diagnostics: Object.assign({
               transport: '站内直连 · X 自带 Grok 接口',
               signature: r.via || '',
               endpoint: 'grok.x.com/2/grok/add_response.json',
               tabId: r.tabId || null
-            }
+            }, v2Info(v2, startedAt, r))
           };
         }
         if (r) nativeFailure = '直连已返回但没解析出候选';
@@ -812,7 +1027,7 @@ async function handleGrokMessage(msg, sender) {
                 : '。请刷新 X 页面后重试；也可到 x.com/i/grok 发一条消息让扩展捕获有效签名，' +
                   '或点插件图标 → Grok 设置 → 「测试当前模式」看诊断。'));
         }
-        console.warn('[bg][grok] 站内直连失败，降级页面模式：' + nativeFailure);
+        console.log('[bg][grok] 站内直连失败，降级页面模式：' + nativeFailure);
       }
       actualMode = 'page';
     }
@@ -858,7 +1073,8 @@ async function handleGrokMessage(msg, sender) {
       provider: aiProviderLabel(r.mode), count: count,
       raw: String(p.text || r.text || '').slice(0, 1200),
       diagnostics: Object.assign(pageDiagnostics(r),
-        nativeFailure ? { nativeFallback: nativeFailure } : {})
+        nativeFailure ? { nativeFallback: nativeFailure } : {},
+        v2Info(v2, startedAt, r))
     };
   }
 
@@ -1089,7 +1305,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
       } catch (e) {
         lastError = '转发处理失败: ' + String(e && e.message || e);
-        console.warn('[bg] ' + lastError, e);
+        console.log('[bg] ' + lastError, e);
         sendResponse({
           type: 'RESULT',
           results: [],
@@ -1194,6 +1410,261 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  /* ==================================================================
+   * 1.5.44：页面内悬停下载按钮的提交路由。
+   * 页面（HTTPS）直连 127.0.0.1 会被混合内容拦截，所以按钮只把公开页面
+   * 地址交给后台，由后台代发本机 daemon 请求。复用主 listener（不新增）、
+   * 复用 1.5.41 的 /download 与 /download-direct 协议与令牌，不改 34 条
+   * 固定权限、不改 VIDEO_EDIT 链路。direct 站点（小红书/抖音）用按需注入
+   * 的采集函数抠真链，函数与 video-dl-capture.js 同源、只读、自包含。
+   * ================================================================== */
+  if (msg.type === 'VDL_HOVER_DOWNLOAD') {
+    (async () => {
+      /* 1.5.46：真机「提交中→没反应」的完整兜底。
+       * ① 先确认可选的 127.0.0.1 授权；② direct 采集失败不再静默抛错，
+       *    降级为页面模式让请求至少到达本机服务；③ fetch 带超时；
+       *    ④ 每一步写进本机诊断 vdlLastTrace，错误原因原样回传给浮层。 */
+      const trace = [];
+      let ok = false, error = '', fallback = false, note = '';
+      let hostHint = '';
+      let fileForUi = '';   // 1.5.47：回传给悬停结果条，必须在 try 外声明
+      try {
+        // 1.5.45：模块由文件顶层 importScripts 静态载入（MV3 禁止回调里动态导入）。
+        const C = (typeof VdlCore !== 'undefined' && VdlCore) ? VdlCore : null;
+        if (!C) throw new Error('下载模块不可用');
+
+        const cfg = await chrome.storage.local.get(['vdlConfig']);
+        const vc = (cfg && cfg.vdlConfig) || {};
+        const port = C.portOf(vc.port);
+        const token = C.text(vc.token);
+
+        const p = msg.payload || {};
+        const pageUrl = C.text(p.pageUrl);
+        hostHint = C.text(p.host, 30);
+        // 1.5.48：悬停层回传「当前视频所属笔记 id」，注入时只在该笔记里找真链，
+        // 避免 SPA 累积的 noteDetailMap 把上一条笔记的视频又下一次。
+        const rawNote = String(p.noteId == null ? '' : p.noteId);
+        const noteId = /^[0-9a-zA-Z]{16,32}$/.test(rawNote) ? rawNote : '';
+        if (noteId) trace.push('当前笔记：' + noteId);
+        // 1.5.47：文件名必须取真实笔记标题；站点通用名（小红书_沪ICP备…）一律剔除。
+        let fileTitle = C.cleanTitle(p.title, 80);
+        if (!C.isPublicHttpUrl(pageUrl)) throw new Error('页面地址不可用');
+
+        // 无 host 权限时 fetch 会被浏览器拦下，且错误只是一句 Failed to fetch。
+        try {
+          if (chrome.permissions && chrome.permissions.contains) {
+            const has = await chrome.permissions.contains({ origins: [C.needOrigin(port)] });
+            if (!has) throw new Error('尚未授权本机地址：请打开「视频下载」页点一次「授权本机地址」');
+            trace.push('本机地址已授权');
+          }
+        } catch (permErr) {
+          if (/尚未授权本机地址/.test(String(permErr && permErr.message || permErr))) throw permErr;
+          trace.push('权限检查不可用，继续');
+        }
+
+        let path = '/download';
+        let body = { url: pageUrl, title: fileTitle, dest: 'downloads' };
+
+        if (p.direct) {
+          // 只读抠页面已渲染的真链；函数自包含，通过 executeScript 注入 MAIN world。
+          const Cap = (typeof VdlCapture !== 'undefined' && VdlCapture) ? VdlCapture : null;
+          const tabId = sender && sender.tab && sender.tab.id;
+          const isDouyin = p.host === 'douyin';
+          // 1.5.46：小红书用同步采集函数，由后台逐次注入重试（约 3.2 秒）。
+          // 不依赖浏览器是否等待注入函数返回的 Promise，避免真机拿到 undefined。
+          const grabFn = Cap && (isDouyin ? Cap.grabDouyinStreamAsync : Cap.grabXhsStream);
+          let r = null, grabErr = '';
+          if (!grabFn || !tabId) {
+            grabErr = '后台未拿到标签页或采集函数';
+          } else {
+            const rounds = isDouyin ? 1 : 8;
+            for (let round = 0; round < rounds; round++) {
+              try {
+                const inj = await chrome.scripting.executeScript({
+                  target: { tabId: tabId }, world: 'MAIN', func: grabFn,
+                  args: isDouyin ? [] : [noteId]
+                });
+                const one = inj && inj[0];
+                r = one && one.result;
+                if (r && r.url) break;
+                if (one && one.exceptionDetails) {
+                  grabErr = '页面读取异常：' + C.text(one.exceptionDetails.text, 90);
+                  break;
+                }
+              } catch (e2) { grabErr = String(e2 && e2.message || e2); break; }
+              if (round < rounds - 1) await new Promise((res) => setTimeout(res, 400));
+            }
+          }
+          if (r && r.url && C.isPublicHttpUrl(r.url)) {
+            const site = C.siteOf(pageUrl);
+            fileTitle = C.cleanTitle(r.title, 80) || fileTitle;
+            path = '/download-direct';
+            body = {
+              url: r.url, pageUrl: pageUrl,
+              referer: site ? site.referer : '',
+              filename: C.safeName((fileTitle || 'video') + '.mp4'),
+              dest: 'downloads'
+            };
+            trace.push('直链命中：' + C.text(r.source || 'page', 20));
+          } else {
+            // 1.5.46：不再直接抛错。改把页面地址交给本机 yt-dlp，至少让请求
+            // 真正发出去、在下载页留下记录，并给出可执行的下一步提示。
+            fallback = true;
+            note = '没读到原片直链，已改把页面地址交给本机服务；若仍失败，请在「视频下载」页点「读取当前页面」手动抓取。';
+            trace.push('直链未命中' + (grabErr ? '（' + C.text(grabErr, 110) + '）' : '') + '，降级页面模式');
+          }
+        }
+
+        /* 1.5.47：悬停层给的标题若被判为站点通用名，再向 MAIN world 注入一次
+         * 自包含的标题读取函数（只读 meta / 已渲染标题元素 / 状态树，不发请求）。
+         * 最终文件名只来自真实标题；仍取不到时空着，交给 daemon 用平台名 + 时间兜底。 */
+        if (!fileTitle) {
+          const tabId2 = sender && sender.tab && sender.tab.id;
+          const Cap2 = (typeof VdlCapture !== 'undefined' && VdlCapture) ? VdlCapture : null;
+          if (Cap2 && Cap2.grabPageTitle && tabId2) {
+            try {
+              const inj2 = await chrome.scripting.executeScript({
+                target: { tabId: tabId2 }, world: 'MAIN', func: Cap2.grabPageTitle,
+                args: [noteId]
+              });
+              fileTitle = C.cleanTitle(inj2 && inj2[0] && inj2[0].result, 80);
+              if (fileTitle) trace.push('页面标题命中');
+            } catch (e3) { trace.push('页面标题读取失败，交给本机服务兜底'); }
+          }
+        }
+        if (path === '/download-direct') body.filename = C.safeName((fileTitle || 'video') + '.mp4');
+        else body.title = fileTitle;
+        fileForUi = fileTitle ? C.safeName(fileTitle + '.mp4') : '';
+        if (fileTitle) trace.push('文件名：' + C.text(fileTitle, 40));
+        trace.push('提交 ' + path);
+        const resp = await fetch(C.apiBase(port) + path, {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, C.authHeaders(token)),
+          body: JSON.stringify(body), cache: 'no-store',
+          signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+            ? AbortSignal.timeout(12000) : undefined
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (resp.status !== 202 || !j.queued) {
+          throw new Error((j && j.error) || ('本机服务返回 HTTP ' + resp.status + '（请确认 daemon 已启动、端口 ' + port + ' 一致）'));
+        }
+        trace.push('本机服务已排队');
+        ok = true;
+      } catch (e) {
+        error = String(e && e.message || e);
+        if (/Failed to fetch|fetch failed|network/i.test(error)) {
+          error = '连不上本机服务：请确认 daemon 已启动、端口一致，并在下载页点「检测服务」（' + error + '）';
+        }
+        trace.push('失败：' + error);
+      }
+      try {
+        await chrome.storage.local.set({
+          vdlLastTrace: { at: Date.now(), host: hostHint, ok: ok, fallback: fallback, error: error, trace: trace }
+        });
+      } catch (e) {}
+      try { sendResponse({ ok: ok, queued: ok, error: error, fallback: fallback,
+        note: note, filename: ok ? fileForUi : '', trace: trace }); } catch (e) {}
+    })();
+    return true;
+  }
+
+  /* ==================================================================
+   * 1.5.39 / V2.0 功能集：智能互动设置页路由
+   * 配置存 storage.sync（不含 Key），检索 Key 单独存 storage.local；
+   * 新增域名通过 optional_host_permissions 请求可选授权，不改 34 条基线。
+   * 不新增 message listener，全部走主 listener，保持 7 个监听器不变。
+   * ================================================================== */
+  if (msg.type === 'CTX_CONFIG_GET' || msg.type === 'CTX_CONFIG_SET' ||
+      msg.type === 'CTX_SEARCH_TEST' || msg.type === 'CTX_PERMISSION_REQUEST' ||
+      msg.type === 'CTX_PERMISSION_CHECK') {
+    (async () => {
+      try {
+        const SS = (typeof SearchService !== 'undefined' && SearchService) ? SearchService : null;
+        const Core = (typeof CtxCore !== 'undefined' && CtxCore) ? CtxCore : null;
+        const c = await getGrokConfig();
+        const cur = c.ctxConfig || {};
+
+        if (msg.type === 'CTX_CONFIG_GET') {
+          const s = Object.assign({}, cur.search || {});
+          const hasKey = !!String(s.apiKey || '');
+          delete s.apiKey;
+          sendResponse({ ok: true, enabled: c.ctxEnabled,
+            config: Object.assign({}, cur, { search: Object.assign({}, s, { hasKey: hasKey }) }),
+            variables: Core ? Core.VARIABLES : [], weights: Core ? Core.WEIGHT_DIMS : [],
+            providers: SS ? Object.keys(SS.PROVIDERS) : [], styles: Core ? Core.STYLES : [] });
+          return;
+        }
+
+        if (msg.type === 'CTX_CONFIG_SET') {
+          const input = msg.config || {};
+          const s = Object.assign({}, input.search || {});
+          delete s.apiKey;                       // Key 绝不进 sync
+          const syncObj = {
+            ctxEnabled: input.enabled !== false,
+            ctxMode: input.mode,
+            ctxCommentLimit: input.commentLimit,
+            ctxWeights: input.weights,
+            ctxMaxChars: input.maxChars,
+            ctxIncludeStyles: input.includeStyles,
+            ctxIncludeStrategy: input.includeStrategy,
+            ctxNativeCompact: input.nativeCompact,
+            ctxCaptureTimeoutMs: input.captureTimeoutMs,
+            ctxContextBudget: input.contextBudget,
+            ctxSearch: s
+          };
+          await ctxStoreSet('sync', syncObj);
+          if (typeof msg.apiKey === 'string' && msg.apiKey) {
+            await ctxStoreSet('local', { ctxSearchApiKey: msg.apiKey });
+          } else if (msg.clearKey === true) {
+            await ctxStoreSet('local', { ctxSearchApiKey: '' });
+          }
+          const fresh = await getGrokConfig();
+          const s2 = Object.assign({}, (fresh.ctxConfig && fresh.ctxConfig.search) || {});
+          const hasKey = !!String(s2.apiKey || '');
+          delete s2.apiKey;
+          sendResponse({ ok: true, enabled: fresh.ctxEnabled,
+            config: Object.assign({}, fresh.ctxConfig, { search: Object.assign({}, s2, { hasKey: hasKey }) }) });
+          return;
+        }
+
+        if (msg.type === 'CTX_SEARCH_TEST') {
+          if (!SS) { sendResponse({ ok: false, error: '检索服务模块未加载，请重新加载扩展' }); return; }
+          const input = msg.config || {};
+          const search = Object.assign({}, cur.search || {}, input.search || {}, {
+            apiKey: typeof input.apiKey === 'string' && input.apiKey ? input.apiKey : (cur.search && cur.search.apiKey) || ''
+          });
+          const ds = c.aiProvider === 'deepseek';
+          const ai = search.provider === 'aiBrowse' ? {
+            aiEndpoint: ds ? deepseekEndpoint(c) : grokEndpoint(c),
+            aiKey: ds ? String(c.deepseekApiKey || '') : String(c.grokApiKey || ''),
+            aiModel: ds ? String(c.deepseekModel || '') : String(c.grokModel || '')
+          } : {};
+          const r = await SS.search(String(msg.query || 'TapeOut 生态 最新进展'), Object.assign({}, search, ai), {});
+          sendResponse({ ok: r.ok, provider: r.provider, items: SS.publicSources(r),
+            error: r.error || '', note: r.note || '', latencyMs: r.latencyMs || 0,
+            endpoint: r.endpoint || '' });
+          return;
+        }
+
+        // 可选主机权限：只在用户主动配置检索服务时请求，不预先索权
+        const origin = (SS && SS.needOrigin({ provider: (msg.config && msg.config.provider) || msg.provider,
+          endpoint: (msg.config && msg.config.endpoint) || msg.endpoint })) || '';
+        if (!origin) { sendResponse({ ok: true, granted: true, note: '该模式不需要额外主机权限' }); return; }
+        if (msg.type === 'CTX_PERMISSION_CHECK') {
+          const has = await chrome.permissions.contains({ origins: [origin] });
+          sendResponse({ ok: true, granted: !!has, origin: origin });
+          return;
+        }
+        const granted = await chrome.permissions.request({ origins: [origin] });
+        sendResponse({ ok: true, granted: !!granted, origin: origin,
+          note: granted ? '已授权该检索域名' : '未授权，深度模式会自动降级为快速模式' });
+      } catch (e) {
+        try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
+      }
+    })();
+    return true;
+  }
+
   // Grok：AI 评论候选 / 链接真伪查询 / 连接测试。
   // 单次 await + sendResponse，与其它消息一样保持通道打开；失败也一定回包，
   // 避免 content script / 面板那边一直转圈等不到结果。
@@ -1204,7 +1675,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try { sendResponse(Object.assign({ type: 'GROK_RESULT' }, out)); } catch (e) {}
     }).catch((e) => {
       lastGrokError = String(e && e.message || e);
-      console.warn('[bg][grok] ' + lastGrokError);
+      console.log('[bg][grok] ' + lastGrokError);
       try { sendResponse({ type: 'GROK_RESULT', ok: false, error: lastGrokError }); } catch (e2) {}
     });
     return true;
@@ -1213,9 +1684,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return false;
 });
 
-chrome.runtime.onInstalled.addListener(() => { installRefererRules(); purgeTmp(false).catch(() => {}); });
-chrome.runtime.onStartup.addListener(() => { installRefererRules(); purgeTmp(false).catch(() => {}); });
-installRefererRules();
+// 1.5.35：async 初始化一律接住 rejection，否则 Service Worker 唤醒时会
+// 在 chrome://extensions 错误面板留下 "Uncaught (in promise)"。
+chrome.runtime.onInstalled.addListener(() => { installRefererRules().catch(() => {}); purgeTmp(false).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { installRefererRules().catch(() => {}); purgeTmp(false).catch(() => {}); });
+installRefererRules().catch(() => {});
 purgeTmp(false).catch(() => {});   // Service Worker 每次唤醒也顺带清一次过期临时文件
 
 /* =====================================================================
@@ -1308,7 +1781,7 @@ function guardedResponse(sendResponse) {
       if (ev.alerts.length) await fire(ev.alerts, cfg);
       return snap;
     })().catch(function (e) {
-      console.warn('[bg][price] 刷新失败: ' + String(e && e.message || e));
+      console.log('[bg][price] 刷新失败: ' + String(e && e.message || e));
       return null;
     }).then(function (v) {
       busy = null;
@@ -1330,7 +1803,7 @@ function guardedResponse(sendResponse) {
           chrome.notifications.create(id, {
             type: 'basic', iconUrl: 'icons/icon128.png',
             title: a.title, message: a.message,
-            contextMessage: '点击打开 Firsto 交易所 · TapePost',
+            contextMessage: '点击打开 Firsto 交易所 · TapeOut 涨粉神器',
             priority: 2
           }, function () { void (chrome.runtime && chrome.runtime.lastError); });
         } catch (e) {}
@@ -1372,7 +1845,7 @@ function guardedResponse(sendResponse) {
         openLink(map[id]);
         try { chrome.notifications.clear(id, function () { void (chrome.runtime && chrome.runtime.lastError); }); }
         catch (e) {}
-      });
+      }).catch(function () {}); // 1.5.29：通知点击回调不能留未处理的 rejection
     });
   }
 
@@ -1483,7 +1956,7 @@ function guardedResponse(sendResponse) {
       if (typeof Vote === 'undefined') importScripts('vote.js');
       if (typeof BemQuotes === 'undefined') importScripts('bem-quotes.js');
     }
-  } catch (e) { console.warn('[bg][1.5.6] 模块加载失败: ' + String(e && e.message || e)); }
+  } catch (e) { console.log('[bg][1.5.6] 模块加载失败: ' + String(e && e.message || e)); }
   if (typeof Wallet === 'undefined' || typeof TapeOutAPI === 'undefined' ||
       typeof Vote === 'undefined' || typeof BemQuotes === 'undefined') return;
 
@@ -1757,9 +2230,9 @@ function guardedResponse(sendResponse) {
     try {
       chrome.notifications.create('bemvote-' + day, {
         type: 'basic', iconUrl: 'icons/icon128.png',
-        title: 'TapePost · $BEM 信仰者今天还没打卡',
+        title: 'TapeOut 涨粉神器 · $BEM 信仰者今天还没打卡',
         message: '连接钱包后为 $BEM 打卡：昵称、头像与一句随机激励话语会记入全网账本，按天累计。',
-        contextMessage: '点击查看全网账本 · TapePost', priority: 1
+        contextMessage: '点击查看全网账本 · TapeOut 涨粉神器', priority: 1
       }, function () { void (chrome.runtime && chrome.runtime.lastError); });
     } catch (e) {}
   }
@@ -1784,7 +2257,7 @@ function guardedResponse(sendResponse) {
           });
         } catch (e) {}
         try { chrome.notifications.clear(id, function () { void (chrome.runtime && chrome.runtime.lastError); }); } catch (e) {}
-      });
+      }).catch(function () {}); // 1.5.29：解密失败等 rejection 不能变成 SW 未处理错误
     });
   }
   chrome.runtime.onInstalled.addListener(ensureVoteAlarm);
@@ -2236,6 +2709,276 @@ function guardedResponse(sendResponse) {
         const s = await growthState();
         const summary = await saveState(GrowthCore.clearTargets(s, Date.now()));
         sendResponse({ ok: true, summary: summary });
+      } else {
+        sendResponse({ ok: false, error: '未知消息类型' });
+      }
+    }).catch(function (e) {
+      try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
+    });
+    return true;
+  });
+})();
+
+/* =====================================================================
+ * 1.5.38：今日热点（定时检索 + 按题材改写）独立模块
+ * ---------------------------------------------------------------------
+ * 「定时检索」= chrome.alarms 每 N 分钟让已打开的 X 标签读一次页面上 X
+ * 自己已渲染的帖子，加上 MAIN world 被动旁听到的 X 自己加载的响应，合并
+ * 去重、算热度、打题材标签，全部落本机 chrome.storage.local。
+ * 不主动向 X 发请求、不重放请求、不改参数、不读凭证、不自动发帖评论。
+ * 只有用户点「生成改写」才会把选中的那条公开帖子正文 + 用户自己设置的
+ * 提示词发给他自己选定的 AI 服务（优先 DeepSeek），Key 不出设置页。
+ * 独立 IIFE + 独立 listener，不与 GROWTH_ / GROK_ / WALLET_ 路由耦合。
+ * ===================================================================== */
+(function hotModule() {
+  if (typeof HotCore === 'undefined') {
+    try { if (typeof importScripts === 'function') importScripts('hot-core.js'); } catch (e) {}
+  }
+  if (typeof HotCore === 'undefined') return;
+
+  const K_HOT = 'tapeHotStateV1';
+  const HOT_ALARM = 'tapeHotScan';
+  let hotChain = Promise.resolve();
+  let lastIngestWrite = 0;
+  let manualScanUntil = 0;   // 「立即检索」后 30 秒内允许补采，关闭定时时也尊重用户主动操作
+
+  function hotSerial(fn) {
+    const next = hotChain.then(fn, fn);
+    hotChain = next.catch(function () {});
+    return next;
+  }
+  function hget(keys) {
+    return new Promise(function (resolve) {
+      try { chrome.storage.local.get(keys, function (o) {
+        void (chrome.runtime && chrome.runtime.lastError);
+        resolve(o || {});
+      }); } catch (e) { resolve({}); }
+    });
+  }
+  function hset(obj) {
+    return new Promise(function (resolve) {
+      try { chrome.storage.local.set(obj, function () {
+        void (chrome.runtime && chrome.runtime.lastError);
+        resolve(true);
+      }); } catch (e) { resolve(false); }
+    });
+  }
+  async function hotState() {
+    const r = await hget([K_HOT]);
+    return HotCore.normalizeState(r[K_HOT], Date.now());
+  }
+  async function saveHot(s) {
+    s.updatedAt = Date.now();
+    await hset({ [K_HOT]: s });
+    return HotCore.summary(s, Date.now());
+  }
+  function hotNotify(txt) {
+    try {
+      chrome.notifications.create('tapehot-' + Date.now(), {
+        type: 'basic', iconUrl: 'icons/icon128.png',
+        title: txt.title, message: txt.message, contextMessage: txt.contextMessage, priority: 0
+      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
+    } catch (e) {}
+  }
+
+  /* 定时检索：只向已经打开的 X 标签发一条「读本页已渲染帖子」的内部消息。
+   * 浏览器没开 X 时不新建标签、不打扰用户，保留上次榜单并标注时间。 */
+  async function scanTabs() {
+    let tabs = [];
+    try {
+      tabs = (await chrome.tabs.query({ url: ['https://x.com/*', 'https://twitter.com/*'] })) || [];
+    } catch (e) { tabs = []; }
+    let scanned = 0, alive = 0;
+    for (const t of tabs.slice(0, 4)) {
+      if (!t || typeof t.id !== 'number') continue;
+      try {
+        const r = await new Promise(function (resolve) {
+          try {
+            chrome.tabs.sendMessage(t.id, { type: 'HOT_SCAN' }, function (resp) {
+              void (chrome.runtime && chrome.runtime.lastError);
+              resolve(resp || null);
+            });
+          } catch (e) { resolve(null); }
+          setTimeout(function () { resolve(null); }, 3000);
+        });
+        if (r && r.ok) { alive++; scanned += Number(r.scanned) || 0; }
+      } catch (e) {}
+    }
+    const s = await hotState();
+    s.lastScanAt = Date.now();
+    await hset({ [K_HOT]: s });
+    return { tabs: alive, scanned: scanned, noTab: tabs.length === 0, lastScanAt: s.lastScanAt };
+  }
+  /* 只读写 alarm，不进 hotSerial：HOT_CONFIG / HOT_CLEAR 会 await 它，
+   * 保证回包前新频率的闹钟已经建好，也不会和消息串行链互相等待。 */
+  async function ensureHotAlarm(forceConfig) {
+    let cfg = forceConfig;
+    if (!cfg) {
+      try { cfg = (await hotState()).config; } catch (e) { cfg = HotCore.DEFAULTS; }
+    }
+    try {
+      if (!cfg.enabled) {
+        chrome.alarms.clear(HOT_ALARM, function () { void (chrome.runtime && chrome.runtime.lastError); });
+        return;
+      }
+      const p = chrome.alarms.create(HOT_ALARM, {
+        delayInMinutes: 1, periodInMinutes: cfg.intervalMinutes
+      });
+      if (p && typeof p.catch === 'function') await p.catch(function () {});
+    } catch (e) {}
+  }
+  if (chrome.alarms && chrome.alarms.onAlarm) {
+    chrome.alarms.onAlarm.addListener(function (a) {
+      if (!a || a.name !== HOT_ALARM) return;
+      hotSerial(async function () {
+        const s = await hotState();
+        if (!s.config.enabled) return;
+        const r = await scanTabs();
+        if (s.config.notify && r.scanned > 0) {
+          const sum = HotCore.summary(s, Date.now());
+          hotNotify(HotCore.notifyText(sum, sum.top && sum.top[0]));
+        }
+      }).catch(function () {});
+    });
+  }
+  if (chrome.notifications && chrome.notifications.onClicked) {
+    chrome.notifications.onClicked.addListener(function (id) {
+      if (!/^tapehot-/.test(String(id || ''))) return;
+      try { chrome.tabs.create({ url: chrome.runtime.getURL('hot.html'), active: true }, function () {
+        void (chrome.runtime && chrome.runtime.lastError);
+      }); } catch (e) {}
+      try { chrome.notifications.clear(id, function () { void (chrome.runtime && chrome.runtime.lastError); }); } catch (e) {}
+    });
+  }
+  if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(function () { ensureHotAlarm().catch(function () {}); });
+  if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(function () { ensureHotAlarm().catch(function () {}); });
+  ensureHotAlarm().catch(function () {});
+
+  /* 改写用的供应商：热点模块优先 DeepSeek（用户可在 AI 设置里自定义提示词），
+   * 只有显式选了 xAI API 且填了 xAI Key 才走 xAI；没 Key 一律不调用。 */
+  function pickRewriteProvider(cfg) {
+    const mode = String(cfg.grokMode || 'auto').toLowerCase();
+    const ds = String(cfg.deepseekApiKey || '').trim();
+    const xa = String(cfg.grokApiKey || '').trim();
+    if (mode === 'api' && xa) return 'xai';
+    if (ds) return 'deepseek';
+    if (xa) return 'xai';
+    return '';
+  }
+  async function rewriteHot(msg) {
+    const cfg = await getGrokConfig();
+    const provider = pickRewriteProvider(cfg);
+    if (!provider) {
+      throw new Error('还没有填 AI API Key。请点插件图标 →「AI 设置」把运行模式切到 DeepSeek API（或 xAI API）并填入 Key，提示词也在那里改。');
+    }
+    const s = await hotState();
+    const id = String(msg.id || '');
+    let item = s.items[id] || null;
+    if (!item && msg.item && typeof msg.item === 'object') item = HotCore.cleanTweet(msg.item, Date.now());
+    if (!item) throw new Error('这条热点已经不在本机缓存里了，请重新检索后再改写。');
+    const style = HotCore.isStyle(msg.style) ? msg.style : 'opinion';
+    const src = {
+      id: item.id, author: item.author, text: item.text,
+      topic: item.topic || HotCore.classify(item.text),
+      topicLabel: HotCore.topicLabel(item.topic)
+    };
+    const prompt = HotCore.buildPrompt(cfg.hotPrompt || HotCore.DEFAULT_HOT_PROMPT, {
+      post: src.text, topic: src.topic, topicLabel: src.topicLabel,
+      style: style, styleLabel: HotCore.styleLabel(style),
+      author: src.author, extra: String(msg.extra || '').slice(0, 300)
+    });
+    const messages = [
+      { role: 'system', content: '你是中文 X 内容改写助手。只输出 JSON（JSON only），不解释过程，不编造事实。' },
+      { role: 'user', content: prompt }
+    ];
+    const aiCfg = Object.assign({}, cfg, { aiProvider: provider });
+    const r = await callGrok(messages, 900, aiCfg);
+    const variants = HotCore.parseRewrite(r.text);
+    if (!variants.length) throw new Error('AI 没返回可用的改写文案，可换一个题材风格或在提示词里明确要求输出 3 条。');
+    const entry = HotCore.rewriteEntry(src, style, variants, Date.now());
+    entry.provider = provider;
+    entry.model = r.model || '';
+    const next = HotCore.withRewrite(s, entry, Date.now());
+    return { variants: variants, entry: entry, provider: provider, model: r.model || '',
+      summary: await saveHot(next) };
+  }
+
+  /* ---------- 消息路由 ---------- */
+  chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || !/^HOT_/.test(String(msg.type || ''))) return false;
+    sendResponse = guardedResponse(sendResponse);
+    hotSerial(async function () {
+      const t = String(msg.type || '');
+      if (t === 'HOT_STATE') {
+        const s = await hotState();
+        const cfg = await getGrokConfig();
+        sendResponse({ ok: true, summary: HotCore.summary(s, Date.now()),
+          provider: pickRewriteProvider(cfg),
+          hasPrompt: !!String(cfg.hotPrompt || '').trim() });
+      } else if (t === 'HOT_LIST') {
+        const s = await hotState();
+        const items = HotCore.rank(s, Date.now(), {
+          topic: msg.topic || 'all', sort: msg.sort || 'hot',
+          limit: msg.limit || 40, hours: msg.hours || s.config.windowHours,
+          minScore: msg.minScore == null ? s.config.minScore : msg.minScore
+        });
+        sendResponse({ ok: true, items: items, day: s.day,
+          lastScanAt: s.lastScanAt, history: s.history, rewrites: s.rewrites.slice(-30),
+          trends: HotCore.trendsOf(s, Date.now(), { limit: msg.trendLimit || 30 }),
+          trendSummary: HotCore.trendSummary(s, Date.now()) });
+      } else if (t === 'HOT_INGEST') {
+        const s = await hotState();
+        // 关掉定时检索后，页面被动旁听不再写本机榜单；只有用户点了「立即检索」的 30 秒窗口才补采
+        if (s.config.enabled === false && Date.now() > manualScanUntil) {
+          sendResponse({ ok: true, skipped: true, total: Object.keys(s.items).length,
+            summary: HotCore.summary(s, Date.now()) });
+          return;
+        }
+        const r = HotCore.ingest(s, msg.items, Date.now());
+        // 页面每 20 秒会补扫一次，纯 seenAt 更新节流写盘，避免无意义的存储抖动
+        if (r.added || Date.now() - lastIngestWrite > 15000) {
+          lastIngestWrite = Date.now();
+          await hset({ [K_HOT]: r.state });
+        }
+        sendResponse({ ok: true, added: r.added, updated: r.updated, total: r.total,
+          summary: HotCore.summary(r.state, Date.now()) });
+      } else if (t === 'HOT_TRENDS') {
+        // 1.5.40：Explore 页趋势词快照，同样遵守「关闭定时后不落盘」的口径
+        const s = await hotState();
+        if (s.config.enabled === false && Date.now() > manualScanUntil) {
+          sendResponse({ ok: true, skipped: true, summary: HotCore.summary(s, Date.now()) });
+          return;
+        }
+        const r = HotCore.ingestTrends(s, msg.items, Date.now());
+        await hset({ [K_HOT]: r.state });
+        sendResponse({ ok: true, added: r.added, snapshots: r.total,
+          trends: HotCore.trendsOf(r.state, Date.now(), { limit: 30 }),
+          summary: HotCore.summary(r.state, Date.now()) });
+      } else if (t === 'HOT_SCAN') {
+        manualScanUntil = Date.now() + 30000;
+        const r = await scanTabs();
+        const s = await hotState();
+        sendResponse({ ok: true, tabs: r.tabs, scanned: r.scanned, noTab: r.noTab,
+          lastScanAt: r.lastScanAt, summary: HotCore.summary(s, Date.now()) });
+      } else if (t === 'HOT_CONFIG') {
+        const s = await hotState();
+        s.config = HotCore.normalizeConfig(Object.assign({}, s.config, msg.config || {}));
+        if (s.config.enabled === false) manualScanUntil = 0;   // 关掉定时即撤销之前的手动补采窗口
+        const summary = await saveHot(s);
+        await ensureHotAlarm(s.config);
+        sendResponse({ ok: true, summary: summary });
+      } else if (t === 'HOT_REWRITE') {
+        const r = await rewriteHot(msg);
+        sendResponse({ ok: true, variants: r.variants, entry: r.entry,
+          provider: r.provider, model: r.model, summary: r.summary });
+      } else if (t === 'HOT_REWRITES') {
+        const s = await hotState();
+        sendResponse({ ok: true, entries: s.rewrites.slice(-30).reverse() });
+      } else if (t === 'HOT_CLEAR') {
+        const s = HotCore.emptyState(Date.now());
+        s.config = (await hotState()).config;
+        await ensureHotAlarm(s.config);
+        sendResponse({ ok: true, summary: await saveHot(s) });
       } else {
         sendResponse({ ok: false, error: '未知消息类型' });
       }

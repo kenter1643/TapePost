@@ -64,6 +64,8 @@ const tutorial = fs.existsSync(tutorialPath) ? fs.readFileSync(tutorialPath, 'ut
 const NEW_FILES = ['follow-core.js', 'follow-capture.js', 'follow-bridge.js', 'follow.html', 'follow.js'];
 const OVERLAY_FILES = ['follow-overlay.js', 'follow-overlay.css'];
 const GROWTH_FILES = ['growth-core.js', 'growth.html', 'growth.js', 'growth-watch.js'];
+const HOT_FILES = ['hot-core.js', 'hot-capture.js', 'hot-watch.js', 'hot.html', 'hot.js'];
+const CTX_FILES = ['context-core.js', 'context-capture.js', 'context-api-capture.js', 'search-service.js', 'context.html', 'context.js'];
 
 // ---------------------------------------------------------------- 1. 版本与接线
 console.log('== 1. 版本与接线 ==');
@@ -99,7 +101,7 @@ ok('新增段以 follow-core.js 打头再注入 follow-bridge.js', (() => {
   const js = manifest.content_scripts[2].js;
   return js[0] === 'follow-core.js' && js[1] === 'follow-bridge.js';
 })());
-NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES).forEach((f) => ok('新运行时文件存在 ' + f, exists(f)));
+NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).forEach((f) => ok('新运行时文件存在 ' + f, exists(f)));
 ok('第三段注入 follow-overlay.js 与 follow-overlay.css', (() => {
   const c = manifest.content_scripts[2];
   return c.js.includes('follow-overlay.js') && (c.css || []).includes('follow-overlay.css');
@@ -173,8 +175,8 @@ ok('credential_handling_note 说明 follow-capture / follow-overlay 不读凭证
   /follow-overlay\.js/.test(listing.credential_handling_note) &&
   /不读取任何请求头/.test(listing.credential_handling_note));
 ok('data_usage_form_answers 以 1.5.26 补充开头', listing.data_usage_form_answers.startsWith('【' + CUR + ' 补充】'));
-ok('发布清单指向 1.5.26 包 / 35 文件', listing.pre_submit_checklist.some((x) =>
-  vRe('TapePost_', '_store\\.zip（39 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 57 文件', listing.pre_submit_checklist.some((x) =>
+  vRe('TapePost_', '_store\\.zip（57 文件').test(x)));
 ok('发布清单新增页面扫描浮层核对项', listing.pre_submit_checklist.some((x) =>
   /页面内扫描浮层/.test(x) && /绝不自动取F/.test(x)));
 ok('发布清单新增F注分析核对项', listing.pre_submit_checklist.some((x) =>
@@ -192,9 +194,14 @@ ok('上架资料保留 1.5.26 增长计划段，以及高亮 / DOM 兼容 / ERRO
   /MutationObserver/.test(D('1.5.25')) &&
   /findUserCells\(\)/.test(D('1.5.24')) &&
   /Unchecked runtime\.lastError/.test(D('1.5.23')));
-ok('上架资料首条为 ' + CUR + ' 误判修复说明，并保留 1.5.27 互F / 增长计划特性',
-  /误判/.test(D(CUR)) && /IndexedDB/.test(D(CUR)) && /3000 条/.test(D(CUR)) &&
-  /发送成功才 \+1/.test(D(CUR)) && /不代点/.test(D(CUR)) &&
+ok('上架资料首条为 ' + CUR + ' 多站视频下载说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
+  /蓝V/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
+  /上下文评论/.test(D('1.5.39')) && /三模式/.test(D('1.5.39')) && /五维策略/.test(D('1.5.39')) &&
+  /不新增固定权限/.test(D('1.5.39')) && /题材/.test(D('1.5.38')) &&
+  /产品更名为/.test(D('1.5.36')) &&
+  /假 ERROR/.test(D('1.5.30')) && /console\.warn/.test(D('1.5.30')) &&
+  /误判/.test(D('1.5.28')) && /IndexedDB/.test(D('1.5.28')) && /3000 条/.test(D('1.5.28')) &&
+  /发送成功才 \+1/.test(D('1.5.28')) && /不代点/.test(D('1.5.28')) &&
   /逐屏往下查找/.test(D('1.5.27')) && /谁取F了你|取F了你的人/.test(D('1.5.27')) &&
   /growth-watch\.js/.test(D('1.5.27')) && /确认发送成功才 \+1/.test(D('1.5.27')) &&
   /发送日志/.test(D('1.5.27')) && /不代点、不读未发送的草稿、不发请求/.test(D('1.5.27')));
@@ -462,13 +469,13 @@ ok('粉丝量区间显示中文，筛选内部 id 仍稳定',
 ok('明细行的粉丝量走中文映射', /BAND_LABELS\[u\.band\]/.test(followJs) && /粉丝量 '/.test(followJs));
 ok('分类标签由内核中文映射渲染', /Core\.tagLabel\(t\)/.test(followJs));
 ok('导出表格表头不再是英文字段名', !/'handle', 'name', 'followers'/.test(coreSrc));
-ok('导出文件名为中文', /TapePostF注F系名单-/.test(followJs));
+ok('导出文件名为中文', /TapeOut涨粉神器F注F系名单-/.test(followJs));
 ok('预演节奏用「毫秒」而非 ms', /毫秒；预计耗时约/.test(followJs) && !/ ms；预计耗时约/.test(followJs));
 ok('任务状态兜底不会露出英文 phase', /\|\| '任务状态'/.test(followJs));
 ok('采集完成提示用中文，不再直接输出 following / followers',
   /'采集完成：' \+ \(src === 'followers' \? '粉丝' : 'F注中'\)/.test(bridge) &&
   !/'采集完成：' \+ src/.test(bridge));
-ok('品牌名与版本号作为专有名词保留', vRe('v').test(followHtml) && /TapePost信仰者工具/.test(followHtml));
+ok('品牌名与版本号作为专有名词保留', vRe('v').test(followHtml) && /TapeOut 涨粉神器/.test(followHtml));
 
 // ---------------------------------------------------------------- 7. 商店包
 console.log('== 7. 商店包 ==');
@@ -489,8 +496,8 @@ if (fs.existsSync(zipPath)) {
     off = start + csize;
   }
   const names = Object.keys(entries);
-  eq('商店包 39 文件（1.5.28 新增 growth-watch.js）', names.length, 39);
-  ok('十一个新运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES).every((f) => names.includes(f)));
+  eq('商店包 57 文件（1.5.49 新增 bluev.js，1.5.51 改默认行为不增文件）', names.length, 57);
+  ok('全部新增运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => names.includes(f)));
   ok('测试脚本不进包', names.every((n) => !n.startsWith('test-')));
   ok('根目录即 manifest.json', names.includes('manifest.json'));
   const manEntry = entries['manifest.json'];
@@ -500,7 +507,7 @@ if (fs.existsSync(zipPath)) {
       : manEntry.data.toString('utf8');
     eq('包内 manifest 版本', JSON.parse(text).version, CUR);
   }
-  ok('包内文件与工作区逐字节一致', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES).every((f) => {
+  ok('包内文件与工作区逐字节一致', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => {
     const e = entries[f];
     if (!e) return false;
     const data = e.method === 8 ? zlib.inflateRawSync(e.data) : e.data;
@@ -1155,8 +1162,8 @@ function errorGuardChecks() {
   ok('保护函数定义在 harness 价格源码截取范围内（防回归）',
     bgSrc.indexOf(harnessMarker) >= 0 &&
     bgSrc.indexOf('function guardedResponse(sendResponse)') > bgSrc.indexOf(harnessMarker));
-  ok('后台 6 个消息监听器全部套上保护（1.5.26 新增 GROWTH_ 路由）',
-    (bgSrc.match(/sendResponse = guardedResponse\(sendResponse\)/g) || []).length === 6);
+  ok('后台 7 个消息监听器全部套上保护（1.5.39 保持 7 个，CTX_ 路由复用主监听器）',
+    (bgSrc.match(/sendResponse = guardedResponse\(sendResponse\)/g) || []).length === 7);
   ok('桥接层也有自己的保护函数（ISOLATED world 不共享后台作用域）',
     /function guardedResponse\(sendResponse\)/.test(bridge) &&
     /lastError/.test(bridge));
@@ -1846,11 +1853,284 @@ async function reviewFixChecks() {
   ok('全量清理写入放进 serial()，基于最新数据重算', /pruneWrite = serial\(function \(\) \{[\s\S]{0,200}Core\.finishFullScan\(latest/.test(bridge));
   ok('浮层名单走内存缓存，storage 变化时更新', /var dataCache = null;/.test(overlayJs) &&
     /if \(changes\[KEY\.data\]\) dataCache = /.test(overlayJs));
-  ok('浮层只在「F注中」页标未回F', /if \(source\(\) !== 'following'\) \{ clearMarks\(\); return; \}/.test(overlayJs));
+  ok('浮层只在「F注中」页标未回F', /if \(source\(\) !== 'following'\) \{ sessionSawMutual = false; clearMarks\(\); return; \}/.test(overlayJs));
 }
 
 
-persistenceChecks().then(overlayChecks).then(scanChecks).then(visualChecks).then(newDomChecks).then(autoMarkChecks).then(errorGuardChecks).then(sweepChecks).then(freshnessChecks).then(reviewFixChecks).then(function () {
+// 1.5.32 静默关系旁听：三态提取 / 信号归集 / 疑似判定 / 通道隔离
+async function quietSignalChecks() {
+  const sigPayload = { data: { timeline: [
+    { rest_id: '1', legacy: { screen_name: 'alice', followed_by: true, following: true } },
+    { rest_id: '2', legacy: { screen_name: 'bob', followed_by: false } },
+    { rest_id: '3', legacy: { screen_name: 'carol' } },
+    { rest_id: '4', legacy: { screen_name: 'dave', followed_by: 1 } }
+  ] } };
+  const sig = Core.pickRelationSignals(sigPayload);
+  ok('三态提取：明确 true/false 才记，字段缺失与数字都不产生信号',
+    sig.length === 2 && sig.some((x) => x.handle === 'alice' && x.followedBy === true) &&
+    sig.some((x) => x.handle === 'bob' && x.followedBy === false));
+
+  let lib = Core.mergeSignals({}, sig, 1000);
+  ok('信号归集：true 记录 trueAt，false 不记 trueAt',
+    lib.alice.trueAt === 1000 && lib.bob.trueAt === 0 && lib.bob.followedBy === false);
+  lib = Core.mergeSignals(lib, [{ handle: 'alice', followedBy: false }], 90000);
+  ok('由 true 转 false 时保留 trueAt 作为线索起点',
+    lib.alice.followedBy === false && lib.alice.trueAt === 1000 && lib.alice.lastAt === 90000);
+  ok('疑似取关只报「曾 true 后 false 且我仍关注」的人',
+    Core.suspectUnfollow(lib, { alice: {}, bob: {} }, 100000, 30).map((x) => x.handle).join(',') === 'alice');
+  ok('未关注的人不报疑似（不能据此触发任何取F）',
+    Core.suspectUnfollow(lib, {}, 100000, 30).length === 0);
+  ok('超过 30 天窗口的旧线索不再报',
+    Core.suspectUnfollow(lib, { alice: {} }, 1000 + 31 * 86400000, 30).length === 0);
+
+  ok('通道隔离：MAIN 信号走独立类型，不混进名单快照',
+    /type: 'TAPEFOLLOW_SIGNAL'/.test(capture) && /Core\.pickRelationSignals/.test(capture) &&
+    !/TAPEFOLLOW_DATA[\s\S]{0,120}signals/.test(capture));
+  ok('静默旁听在页面路径 / 采集开关判断之前执行（全站常开）',
+    capture.indexOf('observeSignals(text, url)') < capture.indexOf('if (!info.source || !apiUrl(url)) return;'));
+  ok('桥接层独立 key + 独立串行链，疑似判定只读不写',
+    /var KEY_SIGNALS = 'followSignals'/.test(bridge) && /var signalChain = Promise\.resolve\(\)/.test(bridge) &&
+    /type === 'FOLLOW_SUSPECTS'/.test(bridge) && /Core\.suspectUnfollow/.test(bridge));
+  ok('面板疑似列表仅展示线索并提示需核实，无任何取F入口',
+    /id="suspectList"/.test(followHtml) && /疑似 · 待核实/.test(followJs) &&
+    /这只是线索，不是结论/.test(followHtml) && !/suspectBadge[\s\S]{0,80}取F按钮/.test(followJs));
+}
+
+async function recheckChecks() {
+  const now = Date.now();
+  const f = Core.mergeSnapshot({}, [
+    { handle: 'alice', followedBy: true },   // 粉丝快照里也有：本来就是互F
+    { handle: 'bob', followedBy: true },     // 粉丝快照没更新，但快照/信号都显示已回F
+    { handle: 'carol' },                     // 无任何关系标志：保持未回F
+    { handle: 'dave', followedBy: true }     // 快照旧 true，但信号明确已取关
+  ]);
+  const r = Core.mergeSnapshot({}, [{ handle: 'alice' }]);
+  const base = Core.relationSets(f, r);
+  ok('修正前：粉丝快照过期导致 bob/carol/dave 全被误列未回F',
+    base.notBack.map((x) => x.handle).join(',') === 'bob,carol,dave');
+
+  const signals = {
+    bob: { followedBy: true, lastAt: now - 1000 },
+    carol: { followedBy: false, lastAt: now - 2000 },
+    dave: { followedBy: false, lastAt: now - 3000 }
+  };
+  const out = Core.reconcileSets(base, signals, f, now, 30);
+  ok('实时信号把已回F的人从未回F清单救回',
+    out.sets.notBack.map((x) => x.handle).join(',') === 'carol,dave');
+  ok('信号明确 false 时不修正（可能已取关）',
+    !out.corrected.some((x) => x.handle === 'carol' || x.handle === 'dave'));
+  ok('修正明细带来源，供界面说明',
+    out.corrected.length === 1 && out.corrected[0].handle === 'bob' && out.corrected[0].source === 'signal');
+  ok('修正后互F率随之更新，但基数仍是我F注的人数',
+    out.sets.mutualRate === Math.round(2 / 4 * 1000) / 10);
+
+  const out2 = Core.reconcileSets(base, {}, f, now, 30);
+  ok('信号库无数据时用关注名单自带的 followedBy 兜底',
+    out2.sets.notBack.map((x) => x.handle).join(',') === 'carol' && out2.corrected.length === 2 &&
+    out2.corrected.every((x) => x.source === 'snapshot'));
+
+  const old = Core.mergeSignals({}, [{ handle: 'bob', followedBy: true }], now - 40 * 86400000);
+  const out3 = Core.reconcileSets(base, old, { carol: {}, dave: {} }, now, 30);
+  ok('超出窗口的旧信号不单独救回（仍可由快照标志兜底）',
+    !out3.corrected.some((x) => x.handle === 'bob'));
+
+  ok('核心不变量未改：relationSets 仍不信 followed_by 字段',
+    Core.relationSets(Core.mergeSnapshot({}, [{ handle: 'x', followedBy: true }]), {}).notBack.length === 1);
+  ok('面板 sets() 走展示层修正且保留原有核心调用',
+    /Core\.relationSets\(state\.data\.following, state\.data\.followers\)/.test(followJs) &&
+    /Core\.reconcileSets\(base, state\.signals, state\.data\.following/.test(followJs));
+  ok('界面明确标注修正人数与需重扫粉丝页',
+    /已按 X 页面公开关系标志修正/.test(followJs) && /重新全量扫描粉丝页/.test(followJs) &&
+    /id="recheckLine"/.test(followHtml));
+  ok('信号变化时立即重算清单（不等刷新面板）',
+    /changes\.followSignals[\s\S]{0,220}renderCards\(\); renderList\(\)/.test(followJs));
+
+  // 面板真实渲染：粉丝快照为空导致 bob 误列未回F，静默信号证明对方已回F
+  const ts = Date.now();
+  const db = {
+    followData: { me: 'alice', following: { bob: { handle: 'bob', name: 'B', followers: 10, followedBy: true } },
+      followers: {}, updatedAt: { following: ts, followers: 0 } },
+    followSignals: { bob: { followedBy: true, lastAt: ts - 1000 } }
+  };
+  const chromeMock = {
+    runtime: { lastError: null, getManifest: () => ({ version: '1.5.33' }), onMessage: { addListener() {} } },
+    storage: { local: {
+      get(keys, cb) { const o = {}; (Array.isArray(keys) ? keys : [keys]).forEach((k) => { if (k in db) o[k] = db[k]; }); setTimeout(() => cb(o), 0); },
+      set(obj, cb) { Object.keys(obj).forEach((k) => { db[k] = obj[k]; }); if (cb) setTimeout(() => cb(), 0); },
+      onChanged: { addListener() {} }
+    } },
+    tabs: { query(q, cb) { setTimeout(() => cb([]), 0); }, sendMessage(t, m, cb) { if (cb) cb(null); }, create() {} }
+  };
+  const els = {};
+  const mk = (id) => ({
+    id: id, textContent: '', innerHTML: '', value: '', checked: false, disabled: false,
+    className: '', style: {}, classList: { add() {}, remove() {}, contains() { return false; } },
+    addEventListener() {}, removeEventListener() {}, querySelectorAll() { return []; },
+    querySelector() { return null; }, appendChild() {}, remove() {}, click() {}
+  });
+  const sb = {
+    console: console, Promise: Promise, Date: Date, Math: Math, Object: Object,
+    Array: Array, String: String, Number: Number, RegExp: RegExp, JSON: JSON,
+    setTimeout: setTimeout, clearTimeout: clearTimeout,
+    chrome: chromeMock, document: { getElementById: (id) => els[id] || (els[id] = mk(id)),
+      addEventListener() {}, createElement: () => mk('a'), body: { appendChild() {} }, hidden: false },
+    window: { FollowCore: Core }, Blob: function () {},
+    URL: { createObjectURL: () => '', revokeObjectURL() {} }
+  };
+  vm.createContext(sb);
+  vm.runInContext(read('follow.js'), sb);
+  await new Promise((r) => setTimeout(r, 150));
+  ok('面板实际渲染：信号把误报的未回F救回并标注修正人数',
+    /修正 1 位/.test(els.recheckLine.textContent) && !/@bob/.test(els.list.innerHTML));
+}
+
+/* 1.5.34：X 页面实测「Follows you」落盘 + 未回F分层（不再拿未采全的差集当结论） */
+function pageMarkChecks() {
+  const now = Date.now();
+  const f = Core.mergeSnapshot({}, [
+    { handle: 'alice', followedBy: false },
+    { handle: 'bob', followedBy: true },    // 快照里 sticky true，模拟误导
+    { handle: 'carol', followedBy: false },
+    { handle: 'dave', followedBy: false }
+  ]);
+  const r = Core.mergeSnapshot({}, [{ handle: 'alice' }]); // 粉丝快照严重不全
+  const base = Core.relationSets(f, r);
+  ok('粉丝快照没采全时差集会虚高（复现 4116 现象）', base.notBack.length === 3);
+
+  const pm = {
+    bob: { followsYou: true, at: now - 1000 },   // X 页面显示已回F
+    carol: { followsYou: false, at: now - 1000 } // X 页面确实没回F
+  };
+  const out = Core.reconcileSets(base, {}, f, now, 30, pm, { verifiedOnly: true });
+  ok('页面实测 Follows you 优先把已回F的人救回',
+    !out.sets.notBack.some((x) => x.handle === 'bob') &&
+    out.corrected.some((x) => x.handle === 'bob' && x.source === 'page'));
+  ok('页面实测 false 不被快照 sticky true 救回',
+    !out.corrected.some((x) => x.handle === 'carol'));
+  ok('无实测的人标为待核实而非已核实未回F',
+    out.pending.indexOf('dave') !== -1 && !out.verified.dave);
+  ok('已核实清单只含有明确负证据的人',
+    Object.keys(out.verified).join(',') === 'carol');
+  ok('页面实测 true 优先级高于信号库 false', (() => {
+    const o = Core.reconcileSets(base, { bob: { followedBy: false, lastAt: now - 500 } },
+      f, now, 30, pm, { verifiedOnly: true });
+    return o.corrected.some((x) => x.handle === 'bob' && x.source === 'page');
+  })());
+  ok('旧行为不变：不传 pageMarks 时仍按信号/快照修正',
+    (() => {
+      const o = Core.reconcileSets(base, {}, f, now, 30);
+      return o.corrected.some((x) => x.handle === 'bob' && x.source === 'snapshot') &&
+        Object.keys(o.verified).length === 0;
+    })());
+  ok('真机数据回放：6359 关注 / 2554 粉丝（交集 2243）→ 差集 4116 全部降级为待核实',
+    (() => {
+      const F = {}, R = {};
+      for (let i = 0; i < 6359; i++) F['u' + i] = { handle: 'u' + i, followedBy: false };
+      for (let i = 0; i < 2243; i++) R['u' + i] = { handle: 'u' + i };
+      for (let i = 0; i < 311; i++) R['x' + i] = { handle: 'x' + i };
+      const b = Core.relationSets(F, R);
+      const o = Core.reconcileSets(b, {}, F, now, 30, {}, { verifiedOnly: true });
+      return b.notBack.length === 4116 && o.pendingCount === 4116 &&
+        Object.keys(o.verified).length === 0;
+    })());
+  ok('统计卡数字只取已核实，并把待核实人数明确写出来',
+    /notBack: verifiedNotBack\(s\)\.length/.test(followJs) &&
+    /fmt\(state\.pendingCount\)/.test(followJs) && /未实测/.test(followJs));
+  ok('关注页把行内实测结果持久化到独立 key',
+    /marks: 'followPageMarks'/.test(overlayJs) &&
+    /function recordPageMarks\(/.test(overlayJs) &&
+    /if \(verdict\.confident\) recordPageMarks\(rows, f\)/.test(overlayJs));
+  ok('页面没渲染互F标识时不误记整屏 negative',
+    /if \(!hasTrue\) batch = batch\.filter/.test(overlayJs));
+  ok('待核实默认不出现在清单且无取F入口',
+    /return state\.showPending \? s\.notBack : verifiedNotBack\(s\)/.test(followJs) &&
+    /if \(state\.verified\[h\]\) nbSet\[h\] = true/.test(followJs));
+  ok('界面提供显式开关并说明数据来源',
+    /id="showPending"/.test(followHtml) && /待核实/.test(followHtml) &&
+    /未覆盖全部粉丝/.test(followJs));
+  ok('页面实测变化即时重算清单',
+    /changes\[K\.marks\][\s\S]{0,160}renderCards\(\); renderList\(\)/.test(followJs));
+}
+
+/* 1.5.35：真机 LevelDB 复核（following 6359 / followers 3127 未采全）后，
+ * 废弃恒为 false 的 followedBy 假负证据；只认 X 关注页实测；并清除残留 ERROR 源头。 */
+function realDataChecks() {
+  const now = Date.now();
+  const f = Core.mergeSnapshot({}, [
+    { handle: 'alice', followedBy: false },
+    { handle: 'bob', followedBy: false },
+    { handle: 'carol', followedBy: false }
+  ]);
+  const base = Core.relationSets(f, {});   // 粉丝快照全空 = 最坏情况
+  const sigFalse = {
+    alice: { followedBy: false, lastAt: now - 100 },
+    bob: { followedBy: false, lastAt: now - 100 }
+  };
+  const o = Core.reconcileSets(base, sigFalse, f, now, 30, {}, { verifiedOnly: true });
+  ok('1.5.35：X 列表恒 false 的 followedBy 不再冒充「对方没回F」',
+    Object.keys(o.verified).length === 0 && o.pendingCount === 3);
+  ok('1.5.35：信号库 false 也不会把人从清单里移出', o.correctedCount === 0);
+
+  const pm = {
+    alice: { followsYou: false, at: now - 100 },  // 页面确实没有 Follows you
+    bob: { followsYou: true, at: now - 100 }      // 页面显示 Follows you
+  };
+  const o2 = Core.reconcileSets(base, sigFalse, f, now, 30, pm, { verifiedOnly: true });
+  ok('1.5.35：只有页面实测 false 才算已核实，页面 true 优先级最高',
+    Object.keys(o2.verified).join(',') === 'alice' &&
+    o2.corrected.some((x) => x.handle === 'bob' && x.source === 'page'));
+  ok('1.5.35：pageChecked 只统计差集里真正被页面实测过的人',
+    o2.pageChecked === 2 && o.pageChecked === 0);
+  const stale = { alice: { followsYou: false, at: now - 40 * 86400000 } };
+  const o3 = Core.reconcileSets(base, {}, f, now, 30, stale, { verifiedOnly: true });
+  ok('1.5.35：超过复核期的页面实测不再算已核实',
+    Object.keys(o3.verified).length === 0 && o3.pageChecked === 0);
+  const pm2 = { stranger: { followsYou: false, at: now - 100 } };
+  const o4 = Core.reconcileSets(base, {}, f, now, 30, pm2, { verifiedOnly: true });
+  ok('1.5.35：非本人关注名单的页面标记不影响统计',
+    Object.keys(o4.verified).length === 0 && o4.pageChecked === 0);
+
+  ok('1.5.35：页面标记只写我确实F注的人，排除侧栏推荐关注',
+    /var following = followingMap \|\| \(dataCache && dataCache\.following\)/.test(overlayJs) &&
+    /if \(!following\[h\]\) continue;/.test(overlayJs) &&
+    /recordPageMarks\(rows, f\)/.test(overlayJs));
+  ok('1.5.35：会话级互F证据避免懒加载把整屏误记成未回F',
+    /sessionSawMutual/.test(overlayJs) && /if \(sessionSawMutual\) hasTrue = true/.test(overlayJs));
+  ok('1.5.35：互F文案被拆成多个子元素也能识别',
+    /txt\.length <= 24 && Pure\.mutualLabel\(txt\)/.test(overlayJs));
+  ok('1.5.35：面板分层写明「已实测 / 未实测」并给出核实指引',
+    /state\.pageChecked = out\.pageChecked/.test(followJs) &&
+    /关注页实测/.test(followJs) && /尚未实测/.test(followJs) &&
+    /打开 X 关注页滚动一遍/.test(followJs));
+  ok('1.5.35：空态不再拿未采全的差集当结论',
+    /还没有在 X 关注页实测过/.test(followJs));
+
+  const grokPageJs = read('grok-page.js');
+  const growthWatchJs = read('growth-watch.js');
+  const growthPageJs = read('growth.js');
+  ok('1.5.35：站内 Grok 桥异步响应只回一次并同步读 lastError',
+    /function bridgeReply\(/.test(grokPageJs) && /done = true/.test(grokPageJs) &&
+    /chrome\.runtime && chrome\.runtime\.lastError/.test(grokPageJs));
+  ok('1.5.35：生命周期 / 初始化 Promise 不留未处理 rejection',
+    /installRefererRules\(\)\.catch/.test(bgSrc) &&
+    /初始化链不留未处理 rejection/.test(contentJs));
+  ok('1.5.35：后台 warn 全部降级，不污染扩展错误面板',
+    !/console\.warn/.test(bgSrc) && /console\.log/.test(bgSrc));
+  ok('1.5.35：requestAnimationFrame 修正 this 绑定（Illegal invocation）',
+    /requestAnimationFrame\.call\(root, layout\)/.test(growthWatchJs));
+  ok('1.5.35：头像改用符合 MV3 CSP 的捕获阶段事件委托',
+    !/onerror=/.test(followJs) && /data-av="1"/.test(followJs) &&
+    /addEventListener\('error'/.test(followJs));
+  ok('1.5.35：4 个 storage.onChanged 监听器全部包异常防护',
+    /addListener\(safe\(function \(changes, area\)/.test(followJs) &&
+    /addListener\(safe\(function \(changes, area\)/.test(growthPageJs) &&
+    /1\.5\.35：同步异常会直接进/.test(overlayJs) &&
+    /1\.5\.35：包住同步异常/.test(bridge));
+  ok('1.5.35：tabs.sendMessage 回调读 lastError 也带运行时保护',
+    /void \(chrome\.runtime && chrome\.runtime\.lastError\)/.test(followJs));
+}
+
+persistenceChecks().then(overlayChecks).then(scanChecks).then(visualChecks).then(newDomChecks).then(autoMarkChecks).then(errorGuardChecks).then(sweepChecks).then(freshnessChecks).then(reviewFixChecks).then(quietSignalChecks).then(recheckChecks).then(pageMarkChecks).then(realDataChecks).then(function () {
   console.log('\n结果：' + passed + '/' + (passed + failed) +
     (failed ? ' 通过，' + failed + ' 条失败' : ' 全部通过 ✓'));
   process.exit(failed ? 1 : 0);

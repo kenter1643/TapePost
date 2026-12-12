@@ -1,0 +1,493 @@
+/*
+ * TapePost 1.5.38 · 今日热点专项自检（纯离线，不进 Chrome Web Store 商店包）
+ *
+ * 覆盖：UMD 纯逻辑（题材 / 热度 / 跨天 / 提示词 / 解析）、接线与版本、
+ * 合规资料、MAIN world 被动采集、后台消息路由与 AI 改写的离线模拟。
+ * 运行：node test-hot.js
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const DIR = __dirname;
+const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
+const exists = (f) => fs.existsSync(path.join(DIR, f));
+const Core = require('./hot-core.js');
+const manifest = JSON.parse(read('manifest.json'));
+const CUR = manifest.version;
+let passed = 0, failed = 0;
+function ok(name, cond) { if (cond) passed++; else { failed++; console.log('  FAIL  ' + name); } }
+function eq(name, a, b) { ok(name + '（期望 ' + JSON.stringify(b) + '，实际 ' + JSON.stringify(a) + '）', a === b); }
+
+const NOW = Date.UTC(2026, 10, 29, 4, 0, 0);   // 北京时间 2026-11-29 12:00
+const HOUR = 3600000;
+function item(id, over) {
+  return Object.assign({
+    id: String(id), text: 'AI 大模型 发布 新版本，开发者都在讨论',
+    author: 'tester', name: 'Tester', createdAt: NOW - 2 * HOUR,
+    likes: 100, replies: 20, reposts: 30, views: 5000, source: 'api'
+  }, over || {});
+}
+
+// ---------------------------------------------------------------- 1. UMD 与工具
+console.log('== 1. UMD 与时间 / 计数工具 ==');
+const sandbox = {};
+vm.createContext(sandbox);
+vm.runInContext(read('hot-core.js'), sandbox);
+ok('hot-core.js 在浏览器 world 里挂载 HotCore', !!sandbox.HotCore && typeof sandbox.HotCore.rank === 'function');
+ok('模块同时支持 CommonJS require', typeof Core.ingest === 'function' && typeof Core.classify === 'function');
+eq('dayKey 按北京时间切天（UTC 16:00 = 次日）', Core.dayKey(Date.UTC(2026, 10, 28, 16, 30, 0)), '2026-11-29');
+eq('dayKey 上午 8 点前仍算前一天', Core.dayKey(Date.UTC(2026, 10, 28, 15, 59, 0)), '2026-11-28');
+eq('toCount 纯数字', Core.toCount(1234), 1234);
+eq('toCount 千分位', Core.toCount('1,234'), 1234);
+eq('toCount 中文万', Core.toCount('3.4万'), 34000);
+eq('toCount 中文亿', Core.toCount('1.2亿'), 120000000);
+eq('toCount 英文 K', Core.toCount('12K'), 12000);
+eq('toCount 英文 M', Core.toCount('1.5M'), 1500000);
+eq('toCount 无数字返回 0', Core.toCount('Like'), 0);
+eq('toTime ISO 字符串', Core.toTime('2026-11-29T02:00:00.000Z'), Date.UTC(2026, 10, 29, 2, 0, 0));
+eq('toTime 秒级数字按秒解释', Core.toTime(1700000000), 1700000000 * 1000);
+ok('toTime 兼容 X legacy created_at', Core.toTime('Wed Oct 10 20:19:24 +0000 2018') > 0);
+eq('toTime 空值返回 0', Core.toTime(''), 0);
+
+// ---------------------------------------------------------------- 2. 题材 / 风格 / 提示词
+console.log('== 2. 题材分类 / 改写风格 / 提示词 ==');
+eq('classify 识别 AI 科技', Core.classify('OpenAI 发布新模型，开发者怎么看'), 'ai');
+eq('classify 识别加密 Web3', Core.classify('比特币 ETF 与链上钱包'), 'crypto');
+eq('classify 识别财经市场', Core.classify('A股涨停与纳指行情'), 'finance');
+eq('classify 识别时事', Core.classify('官方发布新规与通报'), 'news');
+eq('classify 识别体育', Core.classify('世界杯冠军比赛'), 'sports');
+eq('classify 识别娱乐', Core.classify('新电影上映票房'), 'ent');
+eq('classify 识别生活职场', Core.classify('职场面试与自律习惯'), 'life');
+eq('classify 空 / 未命中归其他', Core.classify(''), 'other');
+eq('题材共 8 类', Core.TOPICS.length, 8);
+eq('改写风格共 7 种', Core.STYLES.length, 7);
+eq('topicLabel 未知回落', Core.topicLabel('nope'), '其他');
+eq('styleLabel 未知回落', Core.styleLabel('nope'), '观点锐评');
+ok('isStyle 只认真实风格', Core.isStyle('opinion') && Core.isStyle('contrarian') && !Core.isStyle('nope'));
+const p1 = Core.buildPrompt(Core.DEFAULT_HOT_PROMPT, {
+  post: '原帖正文样例', topic: 'ai', style: 'question', author: '@tester', extra: '口语化'
+});
+ok('buildPrompt 替换全部占位符', p1.indexOf('原帖正文样例') !== -1 && p1.indexOf('AI / 科技') !== -1 &&
+  p1.indexOf('提问互动') !== -1 && p1.indexOf('tester') !== -1 && p1.indexOf('口语化') !== -1 &&
+  !/\{(POST|TOPIC|STYLE|AUTHOR|EXTRA)\}/.test(p1));
+const p2 = Core.buildPrompt('只写一句话。', { post: '补进来的正文', topic: 'other', style: 'opinion', author: 'a' });
+ok('模板删掉 {POST} 时自动补原帖正文', p2.indexOf('补进来的正文') !== -1 && /【原帖正文】/.test(p2));
+ok('空模板回落到内置默认', Core.buildPrompt('', { post: 'x' }).indexOf('【热点题材】') !== -1);
+ok('默认提示词要求 JSON 与 3 条候选', /JSON/.test(Core.DEFAULT_HOT_PROMPT) && /3 条/.test(Core.DEFAULT_HOT_PROMPT));
+ok('默认提示词带 5 个占位符', ['POST', 'TOPIC', 'STYLE', 'AUTHOR', 'EXTRA'].every((k) => Core.DEFAULT_HOT_PROMPT.indexOf('{' + k + '}') !== -1));
+
+console.log('== 3. AI 回答解析 ==');
+eq('解析标准 JSON variants', Core.parseRewrite('{"variants":["第一条","第二条","第三条"]}').length, 3);
+eq('解析 code fence 包裹的 JSON', Core.parseRewrite('```json\n{"variants":["甲","乙"]}\n```')[0], '甲');
+eq('解析 posts / texts 等别名', Core.parseRewrite('{"posts":["A","B"]}').length, 2);
+eq('解析单字符串对象', Core.parseRewrite('{"text":"只有一条"}').length, 1);
+ok('解析纯文本按行切分', Core.parseRewrite('第一条观点。\n\n第二条观点。\n\n第三条观点。').length >= 2);
+ok('解析结果去重', Core.parseRewrite('{"variants":["同","同","另一条"]}').length === 2);
+ok('解析结果最多 5 条', Core.parseRewrite('{"variants":["1","2","3","4","5","6","7"]}').length === 5);
+eq('空回答返回空数组', Core.parseRewrite('').length, 0);
+eq('空数组不抛错', Core.parseRewrite('{"variants":[]}').length, 0);
+ok('候选超长会截断', Core.parseRewrite('{"variants":["' + '字'.repeat(900) + '"]}')[0].length <= 700);
+
+// ---------------------------------------------------------------- 4. 状态 / 榜单
+console.log('== 4. 清洗 / 去重 / 热度 / 跨天 / 榜单 ==');
+const c1 = Core.cleanTweet(item(111), NOW);
+ok('cleanTweet 归一字段并打题材', c1 && c1.id === '111' && c1.topic === 'ai' && c1.topicLabel === 'AI / 科技');
+ok('cleanTweet 补出安全原帖链接', /^https:\/\/x\.com\/tester\/status\/111$/.test(c1.url));
+ok('cleanTweet 拒绝外链 url', Core.cleanTweet(item(112, { url: 'https://evil.example/x' }), NOW).url.indexOf('x.com/tester/status/112') !== -1);
+eq('cleanTweet 无正文返回 null', Core.cleanTweet({ id: '1' }, NOW), null);
+eq('cleanTweet 无 id 返回 null', Core.cleanTweet({ text: 'hello' }, NOW), null);
+ok('cleanTweet 未来时间回落 0', Core.cleanTweet(item(113, { createdAt: NOW + 10 * HOUR }), NOW).createdAt === 0);
+ok('cleanTweet 兼容 legacy 字段名', (() => {
+  const x = Core.cleanTweet({ idStr: '114', fullText: 'BTC 涨了', screenName: 'abc', favorite_count: 10, retweet_count: 2, reply_count: 3 }, NOW);
+  return x && x.id === '114' && x.likes === 10 && x.author === 'abc';
+})());
+const merged = Core.mergeItem(c1, Core.cleanTweet(item(111, { likes: 500, text: '更长的正文内容补充'.repeat(4) }), NOW));
+ok('mergeItem 取较大互动数与较长正文', merged.likes === 500 && merged.text.indexOf('更长的正文内容补充') !== -1);
+ok('mergeItem 保留原始发布时间', merged.createdAt === c1.createdAt);
+ok('score 新帖高于三天前同互动的旧帖', Core.score(item(1), NOW) > Core.score(item(2, { createdAt: NOW - 72 * HOUR }), NOW));
+ok('score 互动量越高分越高', Core.score(item(3, { likes: 100000 }), NOW) > Core.score(item(4, { likes: 10 }), NOW));
+const cfg = Core.normalizeConfig({ intervalMinutes: 7, windowHours: 9999, maxItems: 1, minScore: -5 });
+eq('normalizeConfig 非法间隔回落 30', cfg.intervalMinutes, 30);
+eq('normalizeConfig 时间窗夹到 168', cfg.windowHours, 168);
+eq('normalizeConfig 上限夹到 20', cfg.maxItems, 20);
+eq('normalizeConfig 最低分不为负', cfg.minScore, 0);
+ok('normalizeConfig 默认开启 / 默认静默', Core.normalizeConfig(null).enabled === true && Core.normalizeConfig(null).notify === false);
+const empty = Core.emptyState(NOW);
+eq('emptyState 日期为北京时间今天', empty.day, '2026-11-29');
+eq('emptyState 无榜单', Object.keys(empty.items).length, 0);
+const ing1 = Core.ingest(null, [item(1), item(2, { id: '2' }), item(3, { id: '3' })], NOW);
+eq('ingest 新增 3 条', ing1.added, 3);
+eq('ingest 无重复更新', ing1.updated, 0);
+const ing2 = Core.ingest(ing1.state, [item(1), item(4, { id: '4' })], NOW);
+eq('ingest 同 id 只更新', ing2.added, 1);
+eq('ingest 更新计数', ing2.updated, 1);
+eq('ingest 总数 4', ing2.total, 4);
+eq('ingest 忽略空列表', Core.ingest(ing2.state, [], NOW).added, 0);
+ok('ingest 写入 lastItemAt', ing2.state.lastItemAt === NOW);
+const rankHot = Core.rank(ing2.state, NOW, { limit: 10, hours: 48 });
+ok('rank 默认按热度降序', rankHot.length === 4 && rankHot.every((x, i) => i === 0 || rankHot[i - 1].score >= x.score));
+eq('rank 题材筛选只留 ai', Core.rank(ing2.state, NOW, { topic: 'ai', limit: 20 }).length, 4);
+eq('rank 不存在的题材为空', Core.rank(ing2.state, NOW, { topic: 'sports', limit: 20 }).length, 0);
+eq('rank limit 生效', Core.rank(ing2.state, NOW, { limit: 2 }).length, 2);
+eq('rank 时间窗过滤 72 小时前的帖子', Core.rank(Core.ingest(null, [item(9, { createdAt: NOW - 100 * HOUR })], NOW).state, NOW, { hours: 72 }).length, 0);
+ok('rank 按最新排序', (() => {
+  const s = Core.ingest(null, [item(1, { createdAt: NOW - 5 * HOUR }), item(2, { createdAt: NOW - HOUR })], NOW).state;
+  return Core.rank(s, NOW, { sort: 'new', limit: 2 })[0].id === '2';
+})());
+const sum = Core.summary(ing2.state, NOW);
+eq('summary 总数', sum.total, 4);
+eq('summary 今日新收', sum.today, 4);
+eq('summary 题材计数 ai', sum.topics.ai, 4);
+eq('summary 前三名', sum.top.length, 3);
+eq('summary 改写数 0', sum.rewritten, 0);
+ok('summary 带配置', sum.config.intervalMinutes === 30);
+const yesterday = NOW - 24 * HOUR;
+const cross = Core.normalizeState(Core.ingest({ day: '2026-11-28', items: {}, config: Core.DEFAULTS },
+  [item(21), item(22, { id: '22' })], yesterday).state, NOW);
+eq('跨天把日期切到今天', cross.day, '2026-11-29');
+ok('跨天归档昨天最热的帖子', !!cross.history['2026-11-28'] && cross.history['2026-11-28'].top.length === 2);
+ok('跨天不清空历史里的正文', /AI|大模型/.test(cross.history['2026-11-28'].top[0].text));
+ok('跨天后榜单仍保留时间窗内帖子', Object.keys(cross.items).length === 2);
+ok('normalizeState 裁掉超上限的旧帖', (() => {
+  const many = {};
+  for (let i = 0; i < 30; i++) many['id' + i] = Object.assign({}, Core.cleanTweet(item(1000 + i), NOW), { id: 'id' + i, likes: i });
+  const s = Core.normalizeState({ day: '2026-11-29', items: many, config: { maxItems: 20 } }, NOW);
+  return Object.keys(s.items).length === 20;
+})());
+ok('normalizeState 只留最近 7 天归档', (() => {
+  const h = {};
+  for (let i = 0; i < 12; i++) h['2026-10-' + String(i + 1).padStart(2, '0')] = { day: 'x', top: [] };
+  return Object.keys(Core.normalizeState({ day: '2026-11-29', items: {}, history: h }, NOW).history).length === 7;
+})());
+
+// ---------------------------------------------------------------- 4b. 1.5.40 趋势词 / 浏览增速
+console.log('== 4b. 趋势词快照 / 浏览增速 ==');
+function trend(name, rank) { return { name: name, rank: rank }; }
+const tr0 = Core.ingestTrends(null, [trend('#AI', 1), trend('DeepSeek', 2)], NOW);
+eq('首次趋势词快照 2 条', tr0.added, 2);
+eq('首次快照全部标「首次」', Core.trendsOf(tr0.state, NOW).every((x) => x.change === 'first'), true);
+const tr1 = Core.ingestTrends(tr0.state, [trend('DeepSeek', 1), trend('#AI', 2), trend('新词', 3)], NOW + 10 * 60000);
+const tl = Core.trendsOf(tr1.state, NOW + 10 * 60000);
+eq('趋势词升位标记', tl.find((x) => x.name === 'DeepSeek').change, 'up');
+eq('趋势词升位差值', tl.find((x) => x.name === 'DeepSeek').delta, 1);
+eq('趋势词降位标记', tl.find((x) => x.name === '#AI').change, 'down');
+eq('新上榜标记', tl.find((x) => x.name === '新词').change, 'new');
+ok('趋势词搜索链接限定 x.com', tl.every((x) => /^https:\/\/x\.com\/search\?q=/.test(x.url)));
+eq('趋势词摘要统计升位数', Core.trendSummary(tr1.state, NOW).up, 1);
+const trSame = Core.ingestTrends(tr1.state, [trend('只有一条', 1)], NOW + 10 * 60000 + 10000);
+eq('同分钟重复采集只替换最新快照', Core.trendSummary(trSame.state, NOW).snapshots, 2);
+ok('趋势词外链被换成安全搜索链接', /^https:\/\/x\.com\/search\?q=/.test(Core.cleanTrend({ name: 'X', url: 'https://evil.example/a' }, NOW).url));
+eq('空趋势词列表不新增快照', Core.ingestTrends(tr1.state, [], NOW + 20 * 60000).added, 0);
+ok('趋势词快照上限 24 次', (() => {
+  let s = tr1.state;
+  for (let i = 0; i < 30; i++) s = Core.ingestTrends(s, [trend('词' + i, 1)], NOW + (30 + i) * 60000).state;
+  return Core.trendSummary(s, NOW).snapshots <= 24;
+})());
+function vitem(v, at) {
+  return { id: '700', text: 'AI 大模型 发布 新版本', author: 'tester', views: v, createdAt: NOW - HOUR, seenAt: at || NOW };
+}
+let vs = Core.ingest(null, [vitem(1000)], NOW).state;
+eq('首次采集记录浏览样本', vs.items['700'].viewSamples.length, 1);
+eq('无第二次采样时增速为 0', vs.items['700'].velocity, 0);
+vs = Core.ingest(vs, [vitem(13000, NOW + 3 * HOUR)], NOW + 3 * HOUR).state;
+eq('两次有效采样算出 views/小时', vs.items['700'].velocity, 4000);
+eq('升温档位', vs.items['700'].velocityTier, 'rise');
+const vdup = Core.ingest(vs, [vitem(14000, NOW + 3 * HOUR + 60000)], NOW + 3 * HOUR + 60000).state;
+eq('2 分钟内重复旁听不记新样本', vdup.items['700'].viewSamples.length, 2);
+ok('爆发 / 平缓档位分界', Core.velocityTier(20000) === 'hot' && Core.velocityTier(1000) === 'rise' && Core.velocityTier(100) === 'normal');
+ok('爆发徽标带火标', Core.velocityLabel(20000).indexOf('🔥') === 0);
+ok('有增速的同帖热度更高', Core.score(Object.assign(item(8), { velocity: 5000 }), NOW) > Core.score(item(9), NOW));
+const vr = Core.rank(vs, NOW + 3 * HOUR, { limit: 5 });
+ok('rank 回传增速字段', vr.length === 1 && vr[0].velocity === 4000 && vr[0].velocityTier === 'rise');
+
+console.log('== 5. 改写记录与通知 ==');
+const ent = Core.rewriteEntry(item(1), 'question', ['甲', '乙'], NOW);
+eq('rewriteEntry 记录风格', ent.styleLabel, '提问互动');
+eq('rewriteEntry 保留候选', ent.variants.length, 2);
+ok('rewriteEntry 不存完整提示词 / Key', !/prompt|apiKey|Authorization/i.test(JSON.stringify(ent)));
+const withRw = Core.withRewrite(ing2.state, ent, NOW);
+eq('withRewrite 追加记录', withRw.rewrites.length, 1);
+eq('withRewrite 后 summary 改写数为 1', Core.summary(withRw, NOW).rewritten, 1);
+ok('withRewrite 最多留 60 条', (() => {
+  let s = ing2.state;
+  for (let i = 0; i < 70; i++) s = Core.withRewrite(s, ent, NOW);
+  return s.rewrites.length === 60;
+})());
+const nt = Core.notifyText({ today: 12 }, { text: '最热的一条' });
+ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主动向 X 发请求/.test(nt.contextMessage));
+
+// ---------------------------------------------------------------- 6. 接线与合规
+console.log('== 6. 接线 / 版本 / 合规资料 ==');
+eq('manifest 版本 1.5.51', CUR, '1.5.51');
+eq('permissions 仍 9 项', manifest.permissions.length, 9);
+eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
+eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
+const mainJs = manifest.content_scripts[1].js, isoJs = manifest.content_scripts[2].js;
+ok('MAIN 段注入 hot-core 后再注入 hot-capture', mainJs.includes('hot-core.js') && mainJs.includes('hot-capture.js') &&
+  mainJs.indexOf('hot-core.js') < mainJs.indexOf('hot-capture.js'));
+ok('ISOLATED 段注入 hot-core / hot-watch', isoJs.includes('hot-core.js') && isoJs.includes('hot-watch.js') &&
+  isoJs.indexOf('hot-core.js') < isoJs.indexOf('hot-watch.js'));
+ok('第三段仍 core / bridge 打头、overlay 收尾', isoJs[0] === 'follow-core.js' && isoJs[1] === 'follow-bridge.js' &&
+  isoJs[isoJs.length - 1] === 'follow-overlay.js');
+ok('MAIN 段仍 document_start / MAIN world', manifest.content_scripts[1].run_at === 'document_start' &&
+  manifest.content_scripts[1].world === 'MAIN');
+['hot-core.js', 'hot-capture.js', 'hot-watch.js', 'hot.html', 'hot.js'].forEach((f) => ok('新文件存在 ' + f, exists(f)));
+const popHtml = read('popup.html'), popJs = read('popup.js'), hotHtml = read('hot.html'), hotJs = read('hot.js');
+const bgSrc = read('background.js'), capture = read('hot-capture.js'), watch = read('hot-watch.js');
+const listing = JSON.parse(read('store/listing.json')), readme = read('README.md');
+ok('弹窗有今日热点入口', /id="openHot"/.test(popHtml) && /今日热点/.test(popHtml));
+ok('弹窗入口在增长卡之后、行情之前', popHtml.indexOf('id="openGrowth"') < popHtml.indexOf('id="openHot"') &&
+  popHtml.indexOf('id="openHot"') < popHtml.indexOf('id="pricePanel"'));
+ok('弹窗 AI 设置里有 hotPrompt 输入框与恢复默认', /id="hotPrompt"/.test(popHtml) && /id="resetHot"/.test(popHtml));
+ok('弹窗引用 hot-core.js 且在 popup.js 之前', /<script src="hot-core\.js"><\/script>/.test(popHtml) &&
+  popHtml.indexOf('<script src="hot-core.js"></script>') < popHtml.indexOf('<script src="popup.js"></script>'));
+ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('hotPrompt'\)/.test(popJs) &&
+  /renderPrompt\('hotPrompt', s\.hotPrompt\)/.test(popJs) && /getURL\('hot\.html'\)/.test(popJs) &&
+  /loadHot\(\)/.test(popJs) && /DEFAULT_HOT_PROMPT/.test(popJs));
+ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
+ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
+  /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.51'/.test(hotJs));
+ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
+  !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
+ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
+ok('hot.js 不读取 Key / 不主动请求 X', !/apiKey|Authorization|ct0/.test(hotJs) && !/fetch\(/.test(hotJs));
+ok('后台 getGrokConfig 读 hotPrompt', /\['commentPrompt', 'verifyPrompt', 'hotPrompt', 'commentCount',/.test(bgSrc) &&
+  /hotPrompt: pref\.hotPrompt/.test(bgSrc));
+ok('后台有 HOT_ 路由与定时 alarm', /if \(!msg \|\| !\/\^HOT_\/\.test/.test(bgSrc) && /tapeHotScan/.test(bgSrc));
+ok('后台改写优先 DeepSeek 且没 Key 不调用', /if \(ds\) return 'deepseek'/.test(bgSrc) && /还没有填 AI API Key/.test(bgSrc));
+ok('后台扫描只发内部消息，不 fetch X', !/fetch\(['"]https:\/\/x\.com/.test(bgSrc.slice(bgSrc.indexOf('(function hotModule'))));
+ok('MAIN 采集不发请求 / 不读凭证', /res\.clone\(\)\.text\(\)/.test(capture) &&
+  !/document\.cookie|getResponseHeader|getRequestHeader|headers\.get\(['"](authorization|ct0|cookie)/i.test(capture) && !/fetch\(['"]https:/.test(capture));
+ok('MAIN 采集用 postMessage 且范围限 X GraphQL 响应', /__tapeHot/.test(capture) && /\/i\/api\/graphql\//.test(capture));
+ok('ISOLATED 桥不注入 DOM、不发请求', !/appendChild|insertAdjacentHTML|createElement/.test(watch) && !/fetch\(/.test(watch));
+ok('ISOLATED 桥响应 HOT_SCAN 并节流补扫', /msg\.type !== 'HOT_SCAN'/.test(watch) && /setInterval/.test(watch) &&
+  /scroll/.test(watch) && /sendIngest/.test(watch));
+ok('hot.html 有趋势词区与三档流速徽标样式', /id="secTrends"/.test(hotHtml) && /id="trendList"/.test(hotHtml) &&
+  /vel-hot/.test(hotHtml) && /vel-rise/.test(hotHtml) && /vel-normal/.test(hotHtml));
+ok('hot.js 渲染趋势词升降新与流速徽标', /renderTrends/.test(hotJs) && /x\.change === 'up'/.test(hotJs) &&
+  /velocityLabel/.test(hotJs) && /state\.trends/.test(hotJs));
+ok('趋势词只读采集限定 explore 页且不注入 DOM / 不发请求', /data-testid="trend"/.test(watch) &&
+  /HOT_TRENDS/.test(watch) && /\/explore/.test(watch) &&
+  !/appendChild|insertAdjacentHTML|createElement/.test(watch) && !/fetch\(/.test(watch));
+ok('HOT_SCAN 回包带趋势词条数', /trends: trends\.length/.test(watch));
+eq('listing 版本与 manifest 一致', listing.version, CUR);
+ok('上架详细描述首条为 1.5.51 默认复制模式 + 保留 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.51') &&
+  /复制/.test(listing.detailed_description[0]) && /剪贴板/.test(listing.detailed_description[0]) && /本机/.test(listing.detailed_description[0]) &&
+  /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.39') && /上下文评论/.test(x)) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.38') && /题材/.test(x)));
+
+ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 / 1.5.39 历史条目', listing.host_access_justification.startsWith('【' + CUR + ' 补充') && /【1\.5\.48 补充/.test(listing.host_access_justification) &&
+  /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
+  /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
+  /【1\.5\.40 补充/.test(listing.host_access_justification));
+ok('发布清单指向 1.5.51 包 / 57 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.51_store\.zip（57 文件/.test(x)));
+ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
+const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
+  .filter(exists).map(read);
+privs.forEach((p, i) => {
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.51', /适用版本：1\.5\.51/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
+    /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
+    /手动点发送/.test(p) && /可一键清空/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 保留旧版页脚日期', /Last updated: 2026-11-22/.test(p));
+});
+const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
+if (fs.existsSync(tutPath)) {
+  const tut = fs.readFileSync(tutPath, 'utf8');
+  ok('Obsidian 教程版本与 1.5.51 / V2.0 / 今日热点章节', /version: 1\.5\.51/.test(tut) && /适用版本：\*\*v1\.5\.51\*\*/.test(tut) && /十二·十八、1\.5\.51/.test(tut) &&
+    /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
+}
+
+// ---------------------------------------------------------------- 7. MAIN world 采集模拟
+console.log('== 7. MAIN world 被动采集离线模拟 ==');
+async function captureChecks() {
+  const posted = [];
+  let fakeFetchCalls = 0;
+  const payload = {
+    data: { home: { home_timeline_urt: { instructions: [{ entries: [
+      { content: { itemContent: { tweet_results: { result: {
+        rest_id: '1800000000000000001',
+        legacy: { id_str: '1800000000000000001', full_text: 'AI 大模型今天发布了新版本',
+          created_at: 'Wed Oct 10 20:19:24 +0000 2018', favorite_count: 1200, retweet_count: 300,
+          reply_count: 90, user: { screen_name: 'alice', name: 'Alice' } },
+        core: { user_results: { result: { legacy: { screen_name: 'alice', name: 'Alice' } } } },
+        views: { count: '90000' }
+      } } } } },
+      { content: { itemContent: { tweet_results: { result: {
+        rest_id: '1800000000000000002',
+        legacy: { id_str: '1800000000000000002', full_text: 'BTC 又创新高，链上数据怎么看',
+          favorite_count: 40, retweet_count: 5, reply_count: 2 }
+      } } } } }
+    ] }] } } }
+  };
+  const res = {
+    headers: { get: () => 'application/json' },
+    clone: () => ({ text: () => Promise.resolve(JSON.stringify(payload)) })
+  };
+  const XHR = function () {};
+  XHR.prototype = { open() {}, send() {}, addEventListener() {} };
+  const win = {
+    HotCore: Core,
+    addEventListener() {},
+    postMessage(msg) { posted.push(msg); },
+    fetch: function () { fakeFetchCalls++; return Promise.resolve(res); },
+    XMLHttpRequest: XHR
+  };
+  const ctx = {
+    window: win, document: { addEventListener() {}, hidden: false }, WeakSet, JSON, Object, Array,
+    String, Number, Math, Date, RegExp, Error, Promise,
+    setTimeout, clearTimeout, console
+  };
+  ctx.window.window = win;
+  vm.createContext(ctx);
+  vm.runInContext(read('hot-capture.js'), ctx);
+  ok('采集器挂载去重标记', win.__tapeHotCapture === true);
+  await win.fetch('https://x.com/i/api/graphql/Abc/HomeTimeline', { method: 'GET' });
+  await new Promise((r) => setTimeout(r, 700));
+  eq('采集器没有主动发请求（只是包装原 fetch）', fakeFetchCalls, 1);
+  const data = posted.filter((m) => m && m.type === 'TAPEHOT_DATA');
+  ok('采集器向桥接层送出一批公开帖子', data.length >= 1 && data[0].items.length === 2);
+  const first = data.length ? data[0].items[0] : {};
+  eq('采集到推文 id', first.id, '1800000000000000001');
+  eq('采集到作者', first.author, 'alice');
+  eq('采集到点赞数', first.likes, 1200);
+  eq('采集到浏览量', first.views, 90000);
+  ok('采集数据不含凭证字段', !/authorization|ct0|cookie|bearer/i.test(JSON.stringify(data)));
+  await win.fetch('https://x.com/i/api/1.1/other', {});
+  await new Promise((r) => setTimeout(r, 600));
+  ok('非 GraphQL 响应不采集', posted.filter((m) => m && m.type === 'TAPEHOT_DATA').length === data.length);
+}
+
+// ---------------------------------------------------------------- 8. 后台 HOT 路由离线模拟
+console.log('== 8. 后台消息路由 / 定时 / 改写离线模拟 ==');
+async function bgChecks() {
+  const K = 'tapeHotStateV1';
+  const db = Object.create(null);
+  const alarms = [], notifications = [], onMessage = [], onAlarm = [], created = [];
+  const calls = [];
+  const chrome = {
+    runtime: {
+      lastError: null,
+      getManifest: () => ({ version: CUR }),
+      getURL: (f) => 'chrome-extension://test/' + f,
+      onMessage: { addListener: (f) => onMessage.push(f) },
+      onInstalled: { addListener() {} }, onStartup: { addListener() {} }
+    },
+    storage: { local: {
+      get(keys, cb) {
+        const o = {};
+        (Array.isArray(keys) ? keys : [keys]).forEach((k) => { if (db[k] !== undefined) o[k] = db[k]; });
+        cb(o);
+      },
+      set(obj, cb) { Object.keys(obj).forEach((k) => { db[k] = obj[k]; }); if (cb) cb(); },
+      remove(keys, cb) { (Array.isArray(keys) ? keys : [keys]).forEach((k) => delete db[k]); if (cb) cb(); }
+    }, sync: { get(keys, cb) { cb({}); } } },
+    alarms: {
+      create: (name, info) => { const i = alarms.findIndex((x) => x.name === name); if (i >= 0) alarms.splice(i, 1); alarms.push({ name, info }); return Promise.resolve(); },
+      clear: (name, cb) => { const i = alarms.findIndex((a) => a.name === name); if (i >= 0) alarms.splice(i, 1); if (cb) cb(); },
+      onAlarm: { addListener: (f) => onAlarm.push(f) }
+    },
+    notifications: {
+      create: (id, opts, cb) => { notifications.push({ id, opts }); if (cb) cb(); },
+      clear: (id, cb) => { if (cb) cb(); },
+      onClicked: { addListener() {} }
+    },
+    tabs: {
+      query: () => Promise.resolve([{ id: 7 }, { id: 8 }]),
+      sendMessage: (id, msg, cb) => { calls.push({ id, msg }); cb({ ok: true, scanned: 3 }); },
+      create: (opt, cb) => { created.push(opt); if (cb) cb(); }
+    }
+  };
+  const ctx = {
+    chrome, HotCore: Core, importScripts() {}, Promise, Object, Array, String, Number, Math,
+    Date, JSON, RegExp, Error, WeakSet, setTimeout, clearTimeout, console,
+    guardedResponse(raw) {
+      let done = false;
+      return function (p) { if (done) return; done = true; raw(p); };
+    },
+    getGrokConfig: () => Promise.resolve({
+      grokMode: 'deepseek', deepseekApiKey: 'sk-test', grokApiKey: '',
+      hotPrompt: '', aiProvider: 'deepseek', deepseekModel: 'deepseek-v4-flash', deepseekJsonMode: true
+    }),
+    callGrok: (messages, max, cfg) => {
+      ctx.__ai = { messages, max, cfg };
+      return Promise.resolve({ text: '{"variants":["改写一","改写二","改写三"]}', model: 'deepseek-v4-flash' });
+    }
+  };
+  vm.createContext(ctx);
+  const src = read('background.js');
+  const start = src.indexOf('/* =====================================================================\n * 1.5.38：今日热点');
+  ok('后台 hotModule 片段可定位', start > 0);
+  vm.runInContext(src.slice(start), ctx);
+  await new Promise((r) => setTimeout(r, 40));   // 等启动时的 ensureHotAlarm 落地
+  function call(type, extra) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('HOT 消息超时: ' + type)), 3000);
+      let replied = false;
+      const sendResponse = (r) => { if (replied) return; replied = true; clearTimeout(timer); resolve(r); };
+      onMessage.forEach((f) => f(Object.assign({ type }, extra || {}), {}, sendResponse));
+    });
+  }
+  ok('hotModule 注册独立 onMessage 监听器', onMessage.length === 1);
+  ok('启动时创建定时 alarm（默认 30 分钟）', alarms.some((a) => a.name === 'tapeHotScan' && a.info.periodInMinutes === 30));
+  const s0 = await call('HOT_STATE');
+  ok('HOT_STATE 返回摘要与供应商', s0.ok && s0.summary.total === 0 && s0.provider === 'deepseek' && s0.hasPrompt === false);
+  const ing = await call('HOT_INGEST', { items: [item(1), item(2, { id: '2', text: 'BTC 突破新高，链上数据', topic: 'crypto' })] });
+  ok('HOT_INGEST 新增并落盘', ing.ok && ing.added === 2 && db[K] && Object.keys(db[K].items).length === 2);
+  const list = await call('HOT_LIST', { topic: 'all', sort: 'hot', limit: 20 });
+  ok('HOT_LIST 返回榜单与题材', list.ok && list.items.length === 2 && list.items.some((x) => x.topic === 'crypto'));
+  const filtered = await call('HOT_LIST', { topic: 'crypto', limit: 20 });
+  eq('HOT_LIST 题材筛选生效', filtered.items.length, 1);
+  const trMsg = await call('HOT_TRENDS', { items: [{ name: '#AI', rank: 1 }, { name: 'DeepSeek', rank: 2 }] });
+  ok('HOT_TRENDS 只读采集后落本机快照', trMsg.ok && trMsg.added === 2 && db[K].trends.snapshots.length === 1);
+  const lTrend = await call('HOT_LIST', { topic: 'all', limit: 20 });
+  ok('HOT_LIST 回传趋势词与摘要', lTrend.ok && lTrend.trends.length === 2 && lTrend.trendSummary.count === 2);
+  const scan = await call('HOT_SCAN');
+  ok('HOT_SCAN 只向 X 标签发内部消息', scan.ok && scan.tabs === 2 && scan.scanned === 6 &&
+    calls.length === 2 && calls.every((c) => c.msg.type === 'HOT_SCAN'));
+  ok('HOT_SCAN 更新 lastScanAt', db[K].lastScanAt > 0);
+  const conf = await call('HOT_CONFIG', { config: { intervalMinutes: 60, enabled: true, notify: true } });
+  ok('HOT_CONFIG 保存并重建 alarm', conf.ok && conf.summary.config.intervalMinutes === 60 &&
+    alarms.some((a) => a.name === 'tapeHotScan' && a.info.periodInMinutes === 60));
+  const rw = await call('HOT_REWRITE', { id: '1', style: 'question', extra: '口语化一点' });
+  ok('HOT_REWRITE 用 DeepSeek 返回 3 条候选', rw.ok && rw.provider === 'deepseek' && rw.variants.length === 3 && rw.variants[0] === '改写一');
+  ok('改写提示词替换占位符并带上附加要求', /提问互动/.test(ctx.__ai.messages[1].content) &&
+    /口语化一点/.test(ctx.__ai.messages[1].content) && /AI 大模型/.test(ctx.__ai.messages[1].content) &&
+    ctx.__ai.cfg.aiProvider === 'deepseek');
+  ok('改写记录落本机且不存 Key', db[K].rewrites.length === 1 && !/sk-test/.test(JSON.stringify(db[K].rewrites)));
+  const rws = await call('HOT_REWRITES');
+  ok('HOT_REWRITES 返回记录', rws.ok && rws.entries.length === 1);
+  const off = await call('HOT_CONFIG', { config: { enabled: false } });
+  ok('关闭定时后移除 alarm', off.ok && !alarms.some((a) => a.name === 'tapeHotScan'));
+  const skipped = await call('HOT_INGEST', { items: [item(3, { id: '3' })] });
+  ok('关闭定时后被动旁听不再写本机榜单', skipped.skipped === true && Object.keys(db[K].items).length === 2);
+  const skippedTrend = await call('HOT_TRENDS', { items: [{ name: '不该落盘', rank: 1 }] });
+  ok('关闭定时后趋势词也不落盘', skippedTrend.skipped === true && db[K].trends.snapshots.length === 1);
+  await call('HOT_SCAN');
+  const allowed = await call('HOT_INGEST', { items: [item(4, { id: '4' })] });
+  ok('用户点立即检索后的 30 秒窗口允许补采', allowed.added === 1 && Object.keys(db[K].items).length === 3);
+  const cleared = await call('HOT_CLEAR');
+  ok('HOT_CLEAR 清空榜单与改写记录但保留配置', cleared.ok && cleared.summary.total === 0 &&
+    cleared.summary.rewritten === 0 && db[K].config.intervalMinutes === 60);
+  onAlarm.forEach((f) => f({ name: 'tapeHotScan' }));
+  await new Promise((r) => setTimeout(r, 60));
+  ok('alarm 到点走扫描逻辑（关闭时不再新建 alarm）', !alarms.some((a) => a.name === 'tapeHotScan'));
+  ctx.getGrokConfig = () => Promise.resolve({ grokMode: 'auto', deepseekApiKey: '', grokApiKey: '', hotPrompt: '' });
+  const noKey = await call('HOT_REWRITE', { id: '1', style: 'opinion' });
+  ok('无 Key 时直接报错、不发起 AI 请求', noKey.ok === false && /还没有填 AI API Key/.test(noKey.error || ''));
+  ok('无 Key 时 HOT_STATE 回报 provider 为空', (await call('HOT_STATE')).provider === '');
+}
+
+(async function () {
+  await captureChecks().catch((e) => { failed++; console.log('  FAIL  采集模拟抛错 ' + e.message); });
+  await bgChecks().catch((e) => { failed++; console.log('  FAIL  后台模拟抛错 ' + e.message); });
+  console.log('\n== 结果 ==');
+  console.log('PASS ' + passed + ' / ' + (passed + failed) + '，FAIL ' + failed);
+  if (failed) process.exitCode = 1;
+})();

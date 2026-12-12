@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>TapePost信仰者工具 · X F注F系分析</title>
+  <title>TapeOut 涨粉神器 · X F注F系分析</title>
   <style>
     /* ===== TapePost Design System · 1.5.10 / F注分析面板 1.5.26 ===== */
     :root {
@@ -248,9 +248,9 @@
   <header>
     <div class="brandline">
       <div class="logo">T</div>
-      <h1><span class="brand-word">TapePost</span><span class="brand-cn">信仰者工具</span>
+      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span>
         <span class="h1-sep">/</span><span class="h1-page">X F注F系分析</span></h1>
-      <span class="ver" id="followVer">v1.5.28</span>
+      <span class="ver" id="followVer">v1.5.51</span>
     </div>
     <p class="sub">分析你在 X（x.com）上的F注与粉丝：谁没回F、谁等你回F、谁已互F；
       点统计卡或分类看明细，勾选后可限速批量取F。全程只在本机计算，不上传任何数据。</p>
@@ -258,7 +258,7 @@
       <b>隐私与边界</b>
       <ul>
         <li>名单来自 <b>X 网页客户端自己加载出来的</b>「F注中 / 粉丝」分页数据，扩展只被动读取，<b>不额外发请求、不读取登录凭证、不调用任何私有写接口</b>。</li>
-        <li>公开主页资料（用户名、昵称、粉丝数等）只存在本机 <code>chrome.storage.local</code>，不经过 TapePost 服务器或任何第三方；<b>每批数据立即写盘</b>，关闭面板 / 中途停止都不丢，重新打开自动恢复并可断点续采。</li>
+        <li>公开主页资料（用户名、昵称、粉丝数等）只存在本机 <code>chrome.storage.local</code>，不经过任何服务器或第三方；<b>每批数据立即写盘</b>，关闭面板 / 中途停止都不丢，重新打开自动恢复并可断点续采。</li>
         <li>批量取F是唯一写操作：只点击 X 页面上该账号那一行的原生「正在F注」按钮，先预演、需你确认、限速执行、可随时暂停/停止。</li>
         <li><b>1.5.21 页面内扫描浮层</b>：X 的「F注中 / 粉丝」页右侧会出现全中文「互F管理」小面板，可全量扫描 / 增量续扫 / 停止，并在列表里标红未回F（可随时关闭）。它同样<b>只被动读取 X 自己加载的数据、不额外发请求、不读凭证</b>；「从当前位置选未回F」只把账号带入本面板供你勾选，<b>不会自动取F</b>；扫描不会删除已保存的名单。</li>
       </ul>
@@ -308,6 +308,11 @@
     <h2>② F系统计 <span class="badge">点卡片看明细</span></h2>
     <div class="cards" id="cards"></div>
     <div class="rate" id="rateLine">互F率 —</div>
+    <div class="hint" id="recheckLine" style="display:none"></div>
+    <label class="hint" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px">
+      <input type="checkbox" id="showPending" />
+      显示「待核实」账号（仅凭本机粉丝名单推断，可能不准；默认不显示，也不提供取F入口）
+    </label>
   </section>
 
   <!-- 3. 明细 -->
@@ -386,13 +391,18 @@
     <p class="hint">在 X「粉丝」页用浮层点「全量扫描」并扫到底，会和上一次完整扫描对比，列出最近 30 天里取F你的人。
       本轮看到的人数不足旧名单 85% 时（多半没扫全）不会清理旧数据，也不会误报。</p>
     <div class="list" id="lostList"></div>
+    <h2 style="margin-top:var(--sp-5)">静默旁听 · 疑似取F <span class="badge" id="suspectBadge">0 人</span></h2>
+    <p class="hint">打开任意 X 页面时，扩展只读旁听页面自己加载资料里「对方是否关注我」的公开标志，
+      曾关注、后来不再关注、且你仍关注着 TA 的账号会出现在这里。<strong>这只是线索，不是结论</strong>——
+      X 不会主动通知取F，需到「粉丝」页做一次全量扫描核实。此处不提供任何取F操作。</p>
+    <div class="list" id="suspectList"></div>
     <h2 style="margin-top:var(--sp-5)">变化记录 <span class="badge">最近 30 次</span></h2>
-    <p class="hint">每次全量扫描到底的新增 / 减少，以及 TapePost 批量取F成功的账号（已同步从本机名单移除，统计卡不再把他们算作未回F）。</p>
+    <p class="hint">每次全量扫描到底的新增 / 减少，以及批量取F成功的账号（已同步从本机名单移除，统计卡不再把他们算作未回F）。</p>
     <div class="list" id="histList"></div>
   </section>
 
   <div class="footer">
-    TapePost信仰者工具 · X F注F系分析 · 数据只存本机 · 未授权不执行任何写操作 ·
+    TapeOut 涨粉神器 · X F注F系分析 · 数据只存本机 · 未授权不执行任何写操作 ·
     采集与取F均依赖 X 网页客户端当前结构，若 X 改版导致定位失败，扩展会自动停机而不是盲点。
   </div>
 </div>

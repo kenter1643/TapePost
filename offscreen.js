@@ -333,10 +333,23 @@ async function handleProcess(msg) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !msg.type) return false;
 
+  // 1.5.29：离屏处理可能耗时很长，期间后台 service worker 被回收 / 端口关闭时，
+  // 直接 sendResponse 会抛 Uncaught (in promise) 或留下 Unchecked lastError。
+  // 与 background.js 同款的只回一次 + 吞端口异常封装，不改变响应内容。
+  const reply = (function (raw) {
+    let done = false;
+    return function (payload) {
+      if (done) return;
+      done = true;
+      try { raw(payload); } catch (e) {}
+      try { void (chrome.runtime && chrome.runtime.lastError); } catch (e) {}
+    };
+  })(sendResponse);
+
   if (msg.type === 'PROCESS_OFFSCREEN') {
     handleProcess(msg)
-      .then((r) => sendResponse(r))
-      .catch((e) => sendResponse({
+      .then((r) => reply(r))
+      .catch((e) => reply({
         results: [],
         video: null,
         clipboardOk: false,
@@ -352,14 +365,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'VIDEO_RESOLVE_OFFSCREEN' || msg.type === 'VIDEO_ORIGIN_OFFSCREEN' ||
       msg.type === 'PROCESS_VIDEO_OFFSCREEN') {
     const p = msg.payload || {};
-    const fail = (e) => sendResponse({ ok: false, error: String(e && e.message || e) });
+    const fail = (e) => reply({ ok: false, error: String(e && e.message || e) });
     (async () => {
       const V = (typeof globalThis !== 'undefined') ? globalThis.VideoEdit : null;
       if (!V) throw new Error('视频剪辑模块未加载：请到 chrome://extensions 重新加载扩展');
       if (msg.type === 'VIDEO_RESOLVE_OFFSCREEN') return V.resolve(p);
       if (msg.type === 'VIDEO_ORIGIN_OFFSCREEN') return V.origin(p);
       return V.exportClip(p);
-    })().then((r) => sendResponse(r)).catch(fail);
+    })().then((r) => reply(r)).catch(fail);
     return true;
   }
 

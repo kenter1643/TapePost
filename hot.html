@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TapeOut 涨粉神器 · 今日热点</title>
+  <style>
+    /* ===== TapePost Design System · 1.5.38 今日热点 ===== */
+    :root {
+      --brand-600:#e8622c; --brand-500:#ff8a3d; --brand-400:#ffb08a; --brand-300:#ffd6bd;
+      --grad-brand:linear-gradient(92deg,#ffe14d,#ff9a3d 45%,#ff5f4d);
+      --grad-cta:linear-gradient(92deg,#ff9a3d,#ff5f4d);
+      --green:#34d399; --green-soft:#6ee7b7; --green-bg:rgba(52,211,153,.12);
+      --red:#ff6b5e; --red-soft:#ff9b91; --red-bg:rgba(255,107,94,.12);
+      --amber:#ffb08a; --amber-bg:rgba(255,138,61,.12);
+      --cyan:#22d3ee; --cyan-bg:rgba(34,211,238,.12);
+      --violet:#a78bfa; --link:#7dd3fc;
+      --text-1:#f3f6fa; --text-2:#d3dbe7; --text-3:#aeb9c8; --text-onbrand:#1a0f0a;
+      --surface-1:rgba(255,255,255,.04); --surface-2:rgba(255,255,255,.07); --surface-3:rgba(255,255,255,.11);
+      --border-1:rgba(255,255,255,.10); --border-2:rgba(255,255,255,.16);
+      --border-brand:rgba(255,138,61,.38); --border-info:rgba(56,189,248,.4);
+      --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
+      --r-xs:6px; --r-sm:8px; --r-md:10px; --r-lg:14px; --r-pill:999px;
+      --shadow-1:0 2px 8px rgba(0,0,0,.28); --shadow-2:0 8px 24px rgba(0,0,0,.36);
+      --ring:0 0 0 3px rgba(255,138,61,.28);
+      --fs-micro:10px; --fs-caption:11px; --fs-form:12px; --fs-body:13px;
+      --fs-subhead:14px; --fs-title:16px; --fs-display:22px; --fs-hero:30px;
+      --ease:cubic-bezier(.2,.8,.2,1); --dur-fast:120ms; --dur-base:200ms;
+    }
+    @media (prefers-contrast:more) { :root { --border-1:rgba(255,255,255,.28); --border-2:rgba(255,255,255,.36); --text-3:var(--text-2); } }
+    *,*::before,*::after { box-sizing:border-box; }
+    html { -webkit-text-size-adjust:100%; }
+    body { margin:0; padding:0 var(--sp-5) 80px; min-height:100vh;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      color:var(--text-1); font-size:var(--fs-body); line-height:1.6; position:relative; overflow-x:hidden;
+      background:radial-gradient(1100px 520px at 50% -12%,rgba(255,94,77,.26),transparent 62%),
+                 radial-gradient(820px 480px at 108% -4%,rgba(255,180,60,.16),transparent 56%),
+                 radial-gradient(900px 600px at -10% 110%,rgba(120,90,255,.14),transparent 60%),
+                 linear-gradient(180deg,#13070f 0%,#0c0a16 42%,#090b13 100%);
+      background-attachment:fixed; }
+    .wrap { max-width:1180px; margin:0 auto; position:relative; z-index:1; }
+    button,input,select,textarea { font-family:inherit; }
+    button,a { transition:background var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease); }
+    button:active:not(:disabled) { transform:translateY(1px); }
+    button:disabled { opacity:.48; cursor:not-allowed; }
+    :focus-visible { outline:2px solid var(--brand-400); outline-offset:2px; }
+    :where(input,select,textarea):focus-visible { outline:none; border-color:var(--brand-500); box-shadow:var(--ring); }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.001ms !important;
+      animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
+
+    header { padding:var(--sp-6) 0 var(--sp-4); border-bottom:1px solid var(--border-1); }
+    .brandline { display:flex; align-items:center; gap:var(--sp-3); flex-wrap:wrap; }
+    .logo { width:36px; height:36px; border-radius:var(--r-md); background:var(--grad-cta);
+      color:var(--text-onbrand); font-weight:800; font-size:var(--fs-display); display:flex;
+      align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(255,94,77,.32); }
+    h1 { display:flex; align-items:baseline; gap:0; flex-wrap:wrap; margin:0;
+      font-size:var(--fs-display); line-height:1.35; font-weight:800; }
+    .brand-word { background:var(--grad-brand); -webkit-background-clip:text; background-clip:text;
+      color:transparent; font-weight:800; }
+    .brand-cn { margin-left:5px; color:var(--text-1); font-weight:700; }
+    .h1-sep { margin:0 var(--sp-2); color:var(--text-3); font-weight:400; }
+    .h1-page { color:var(--text-2); font-weight:600; font-size:var(--fs-title); }
+    .ver { margin-left:auto; font-size:var(--fs-caption); color:#ffd34d; border:1px solid rgba(255,138,61,.5);
+      background:rgba(255,138,61,.16); border-radius:var(--r-pill); padding:var(--sp-1) var(--sp-3); }
+    .sub { margin:var(--sp-3) 0 0; color:var(--text-2); max-width:920px; }
+    .privacy { margin:var(--sp-4) 0 0; padding:var(--sp-3) var(--sp-4); border-radius:var(--r-md);
+      background:var(--green-bg); border:1px solid rgba(52,211,153,.45); color:var(--green-soft); }
+    .privacy b { color:var(--green); }
+    .privacy ul { margin:var(--sp-2) 0 0; padding-left:var(--sp-5); }
+    .privacy li { margin:var(--sp-1) 0; }
+
+    section { margin-top:var(--sp-6); padding:var(--sp-4) var(--sp-5) var(--sp-5);
+      border:1px solid var(--border-1); border-radius:var(--r-lg); background:var(--surface-1); box-shadow:var(--shadow-1); }
+    h2 { margin:0 0 var(--sp-3); font-size:var(--fs-title); font-weight:700; display:flex;
+      align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
+    h2 .badge { font-size:var(--fs-micro); font-weight:700; color:var(--brand-300);
+      border:1px solid var(--border-brand); border-radius:var(--r-pill); padding:1px var(--sp-2); background:var(--amber-bg); }
+    h3 { margin:var(--sp-4) 0 var(--sp-2); font-size:var(--fs-subhead); font-weight:700; }
+    .hint { color:var(--text-3); font-size:var(--fs-caption); }
+    .row { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; margin:var(--sp-3) 0; }
+    .grow { flex:1 1 220px; min-width:0; }
+    input[type=text],input[type=number],select,textarea { font-size:var(--fs-form); padding:var(--sp-2) var(--sp-3);
+      color:var(--text-1); background:rgba(8,12,20,.6); border:1px solid var(--border-2);
+      border-radius:var(--r-sm); min-height:34px; }
+    textarea { width:100%; min-height:62px; resize:vertical; }
+    label.inline { display:flex; align-items:center; gap:var(--sp-2); font-size:var(--fs-form); color:var(--text-2); }
+    input[type=checkbox] { width:15px; height:15px; accent-color:var(--brand-500); }
+    button { font-size:var(--fs-form); font-weight:700; cursor:pointer; min-height:34px;
+      padding:var(--sp-2) var(--sp-4); border-radius:var(--r-sm); border:1px solid var(--border-2);
+      background:var(--surface-2); color:var(--text-1); }
+    button:hover:not(:disabled) { background:var(--surface-3); border-color:var(--brand-500); }
+    button.primary { border:none; background:var(--grad-cta); color:#fff; box-shadow:0 6px 18px rgba(255,94,77,.28); }
+    button.ghost { background:transparent; border-color:var(--border-brand); color:var(--brand-300); }
+    button.mini { min-height:26px; padding:var(--sp-1) var(--sp-2); font-size:var(--fs-caption); }
+    .status { margin-top:var(--sp-3); padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm);
+      background:rgba(8,12,20,.6); border:1px solid var(--border-1); font-size:var(--fs-caption); color:var(--text-2); }
+    .status.warn { border-color:rgba(255,138,61,.55); color:var(--amber); }
+
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:var(--sp-3); }
+    .card { padding:var(--sp-4); border:1px solid var(--border-1); border-radius:var(--r-md);
+      background:var(--surface-1); min-height:112px; }
+    .card .k { font-size:var(--fs-caption); color:var(--text-3); }
+    .card .v { font-size:var(--fs-hero); font-weight:800; line-height:1.3; letter-spacing:-.5px; }
+    .card .v small { font-size:var(--fs-subhead); color:var(--text-3); font-weight:500; }
+    .card .d { font-size:var(--fs-micro); color:var(--text-3); }
+    .card.hot .v { color:var(--amber); } .card.ok .v { color:var(--green); } .card.info .v { color:var(--cyan); }
+
+    .cfg { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:var(--sp-3); margin:var(--sp-3) 0; }
+    .cfg label { display:block; font-size:var(--fs-caption); color:var(--text-3); margin-bottom:var(--sp-1); }
+    .cfg input,.cfg select { width:100%; }
+    .chips { display:flex; gap:var(--sp-2); flex-wrap:wrap; margin:var(--sp-2) 0 var(--sp-3); }
+    .chips button { border-radius:var(--r-pill); min-height:28px; padding:var(--sp-1) var(--sp-3); font-size:var(--fs-caption); }
+    .chips button.on { background:var(--amber-bg); border-color:var(--brand-500); color:var(--brand-300); box-shadow:var(--ring); }
+
+    .list { max-height:600px; overflow:auto; border:1px solid var(--border-1); border-radius:var(--r-md); }
+    .item { display:flex; align-items:flex-start; gap:var(--sp-3); padding:var(--sp-3);
+      border-bottom:1px solid var(--border-1); }
+    .item:last-child { border-bottom:none; }
+    .item:hover { background:var(--surface-1); }
+    .item.sel { background:var(--amber-bg); border-left:3px solid var(--brand-500); padding-left:calc(var(--sp-3) - 3px); }
+    .item .rank { flex:0 0 42px; text-align:center; font-weight:800; color:var(--amber); font-size:var(--fs-title); }
+    .item .rank small { display:block; font-size:var(--fs-micro); color:var(--text-3); font-weight:500; }
+    .item .main { flex:1 1 auto; min-width:0; }
+    .item .line1 { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
+    .item .nm { font-weight:700; color:var(--link); text-decoration:none; }
+    .item .nm:hover { text-decoration:underline; }
+    .item .meta { font-size:var(--fs-caption); color:var(--text-3); margin-top:2px; }
+    .item .body { margin-top:var(--sp-2); white-space:pre-wrap; word-break:break-word; font-size:var(--fs-body); color:var(--text-1);
+      display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .item .body.open { display:block; }
+    .item .ops { display:flex; gap:var(--sp-1); flex-wrap:wrap; justify-content:flex-end; flex:0 0 auto; max-width:190px; }
+    .tag { font-size:var(--fs-micro); padding:1px var(--sp-2); border-radius:var(--r-pill);
+      border:1px solid var(--border-2); color:var(--text-3); background:var(--surface-1); }
+    .tag.hot { color:var(--amber); border-color:var(--border-brand); background:var(--amber-bg); }
+    .tag.cyan { color:var(--cyan); border-color:rgba(34,211,238,.45); background:var(--cyan-bg); }
+    .tag.ok { color:var(--green); border-color:rgba(52,211,153,.45); background:var(--green-bg); }
+    /* 1.5.40：浏览增速徽标（升=红 / 降=绿，与国内习惯一致） */
+    .tag.vel-hot { color:var(--red-soft); border-color:rgba(255,107,94,.5); background:var(--red-bg); }
+    .tag.vel-rise { color:var(--amber); border-color:var(--border-brand); background:var(--amber-bg); }
+    .tag.vel-normal { color:var(--text-3); }
+    .trends { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:var(--sp-2); }
+    .trend { display:flex; align-items:center; gap:var(--sp-2); padding:var(--sp-2) var(--sp-3);
+      border:1px solid var(--border-1); border-radius:var(--r-sm); background:var(--surface-1);
+      text-decoration:none; color:var(--text-1); font-size:var(--fs-form); min-width:0; }
+    .trend:hover { border-color:var(--brand-500); background:var(--surface-2); }
+    .trend .tr { flex:0 0 24px; text-align:center; font-weight:800; color:var(--amber); }
+    .trend .tn { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .trend .tc { flex:0 0 auto; font-size:var(--fs-micro); font-weight:700; }
+    .trend .tc.up { color:var(--red-soft); } .trend .tc.down { color:var(--green-soft); }
+    .trend .tc.new { color:var(--cyan); } .trend .tc.first,.trend .tc.same { color:var(--text-3); }
+    .trend .cnt { flex:0 0 auto; font-size:var(--fs-micro); color:var(--text-3); }
+    .empty-list { padding:var(--sp-6); text-align:center; color:var(--text-3); }
+    button.btn-go { min-height:28px; padding:var(--sp-1) var(--sp-3); font-size:var(--fs-caption);
+      font-weight:800; color:#fff; border:none; border-radius:var(--r-pill); background:var(--grad-cta); }
+    button.btn-go:hover:not(:disabled) { filter:brightness(1.1); transform:translateY(-1px); }
+    .selbox { padding:var(--sp-3); border:1px solid var(--border-info); border-radius:var(--r-md);
+      background:rgba(56,189,248,.08); margin:var(--sp-2) 0 var(--sp-3); }
+    .selbox .t { font-weight:700; color:var(--link); }
+    .variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:var(--sp-3); margin-top:var(--sp-3); }
+    .variant { padding:var(--sp-3); border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-2); }
+    .variant p { white-space:pre-wrap; word-break:break-word; margin:0 0 var(--sp-2); }
+    .variant .ops { display:flex; gap:var(--sp-2); flex-wrap:wrap; }
+    .hist { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:var(--sp-2); }
+    .hist .day { padding:var(--sp-3); border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-1); }
+    .hist .day b { color:var(--amber); }
+    .hist .day p { margin:var(--sp-1) 0 0; font-size:var(--fs-caption); color:var(--text-2); }
+    .logrow { padding:var(--sp-2) var(--sp-3); border-bottom:1px solid var(--border-1); font-size:var(--fs-caption); }
+    .logrow:last-child { border-bottom:none; }
+    .logrow b { color:var(--green-soft); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brandline">
+      <div class="logo" aria-hidden="true">🔥</div>
+      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span><span class="h1-sep">/</span><span class="h1-page">今日热点</span></h1>
+      <span class="ver" id="hotVer">v1.5.51</span>
+    </div>
+    <p class="sub">定时把 X 页面上已经加载出来的热门帖子收进本机榜单，看趋势词与浏览增速，按题材挑一条，用你自己设置的提示词交给 DeepSeek 改写成可发布的原创 Post。<b>发送永远由你在 X 手动完成。</b></p>
+    <div class="privacy">
+      <b>数据边界：</b>
+      <ul>
+        <li>只读 X 网页客户端自己已收到的公开帖子（正文 / 作者 / 时间 / 公开互动数）；不主动发请求、不重放、不改参数、不读取任何登录凭证。</li>
+        <li>1.5.40 起，你在 X 探索页看到的热搜词也会被只读采集；「升 / 降 / 新」由本机相邻两次快照对比得出，不是平台给出的热度值。</li>
+        <li>榜单、趋势词快照、题材标签、热度分、浏览增速、改写记录与提示词全部只存本机；关闭或清空后可随时删除。</li>
+        <li>只有你点「生成改写」，才会把<b>选中的那一条公开帖子正文 + 你的提示词</b>发给你自己选的 AI 服务（优先 DeepSeek），API Key 只留在本机设置里。</li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="secCards">
+    <h2>① 今日速览 <span class="badge">只存本机</span></h2>
+    <div class="cards">
+      <div class="card hot"><div class="k">今日新收热点</div><div class="v" id="cToday">0 <small>条</small></div><div class="d" id="cTodayD">北京时间今日采集</div></div>
+      <div class="card info"><div class="k">榜内帖子</div><div class="v" id="cTotal">0 <small>条</small></div><div class="d" id="cTotalD">按时间窗保留</div></div>
+      <div class="card ok"><div class="k">已改写</div><div class="v" id="cRewrite">0 <small>篇</small></div><div class="d" id="cRewriteD">本机改写记录</div></div>
+      <div class="card"><div class="k">上次检索</div><div class="v" id="cScan" style="font-size:var(--fs-title);padding-top:8px">还没检索</div><div class="d" id="cScanD">定时或手动触发</div></div>
+    </div>
+    <div class="status" id="statusLine">正在读取本机榜单…</div>
+  </section>
+
+  <section id="secTrends">
+    <h2>② X 趋势词 <span class="badge" id="trendCount">0 条</span></h2>
+    <p class="hint" id="trendHint">你在 X 探索页看到的热搜词，插件只读页面已渲染的内容；点条目只在 X 搜索页打开，不会自动发推。</p>
+    <div class="trends" id="trendList"><div class="hint">本机还没有趋势词快照。点「🌐 打开 X 探索页补充热点」，停留几秒后回来，或点「🔍 立即检索」。</div></div>
+  </section>
+
+  <section id="secConfig">
+    <h2>③ 定时检索设置</h2>
+    <div class="cfg">
+      <div><label for="cfgInterval">检索间隔</label>
+        <select id="cfgInterval">
+          <option value="15">每 15 分钟</option><option value="30" selected>每 30 分钟（推荐）</option>
+          <option value="60">每 60 分钟</option><option value="120">每 2 小时</option>
+        </select></div>
+      <div><label for="cfgWindow">榜单时间窗</label>
+        <select id="cfgWindow">
+          <option value="24">最近 24 小时</option><option value="48" selected>最近 48 小时</option>
+          <option value="72">最近 3 天</option><option value="168">最近 7 天</option>
+        </select></div>
+      <div><label for="cfgMax">本机最多保留</label><input type="number" id="cfgMax" min="20" max="400" value="150" /></div>
+    </div>
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="cfgEnabled" checked /> 开启定时检索</label>
+      <label class="inline"><input type="checkbox" id="cfgNotify" /> 检索到新热点时弹系统通知（默认静默）</label>
+      <button id="saveConfig" class="primary">保存设置</button>
+    </div>
+    <div class="row">
+      <button id="scanNow" class="primary">🔍 立即检索</button>
+      <button id="openExplore" class="ghost">🌐 打开 X 探索页补充热点</button>
+      <button id="clearAll" class="ghost">🗑 清空本机榜单</button>
+    </div>
+    <p class="hint">定时到点时，插件只向<b>已经打开的 X 标签</b>发一条内部消息，读页面上已经渲染出来的帖子；同时被动旁听 X 自己加载的响应。没开 X 页面就保留上次榜单，不会自动开标签、不会替你刷页、不会向 X 发任何请求。<b>关掉「开启定时检索」后，被动旁听也不再写入本机榜单</b>（只有你点「立即检索」后的 30 秒会补采）。想在起床/固定时间拿到更全的热点，把 X 首页或探索页开着即可。</p>
+  </section>
+
+  <section id="secList">
+    <h2>④ 今日热点榜 <span class="badge" id="listCount">0 条</span></h2>
+    <div class="chips" id="topicChips"></div>
+    <div class="row">
+      <select id="sortBy" style="width:auto"><option value="hot">按热度</option><option value="new">按最新</option></select>
+      <input type="text" id="searchText" class="grow" placeholder="搜正文 / @作者" spellcheck="false" />
+      <span class="hint" id="sortHint">热度 = 互动量加权 × 时间衰减 + 浏览增速加成</span>
+    </div>
+    <div class="list" id="hotList"><div class="empty-list">正在读取…</div></div>
+  </section>
+
+  <section id="secRewrite">
+    <h2>⑤ 按题材改写 <span class="badge" id="rwProvider">AI 设置未就绪</span></h2>
+    <div class="selbox" id="selBox">先在上面热点榜点一条帖子，或点卡片的「✍️ 改写」。</div>
+    <div class="cfg">
+      <div><label for="rwStyle">改写题材 / 风格</label><select id="rwStyle"></select></div>
+      <div><label for="rwExtra">附加要求（可选，传给提示词的 {EXTRA}）</label>
+        <input type="text" id="rwExtra" placeholder="例如：口语化一点，结尾带一个问题" spellcheck="false" /></div>
+    </div>
+    <div class="row">
+      <button id="rwGo" class="primary">✨ 生成 3 条改写候选</button>
+      <button id="openAiSettings" class="ghost">⚙️ 去 AI 设置改提示词</button>
+    </div>
+    <p class="hint">提示词在「插件图标 → AI 设置（DeepSeek / xAI / Grok）→ 提示词设置 → 今日热点改写提示词」，留空用内置模板；占位符 <b>{POST}</b> 原帖 / <b>{TOPIC}</b> 题材 / <b>{STYLE}</b> 风格 / <b>{AUTHOR}</b> 作者 / <b>{EXTRA}</b> 附加要求。改写只在你点按钮时发生，不自动发推、不自动评论。</p>
+    <div class="variants" id="rwResults"></div>
+  </section>
+
+  <section id="secHistory">
+    <h2>⑥ 往日热点与改写记录 <span class="badge" id="histCount">0 天</span></h2>
+    <div class="hist" id="histList"></div>
+    <h3>最近改写</h3>
+    <div class="list" id="rewriteLog" style="max-height:300px"></div>
+  </section>
+</div>
+<script src="hot-core.js"></script>
+<script src="hot.js"></script>
+</body>
+</html>

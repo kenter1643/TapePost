@@ -44,20 +44,36 @@
 
   if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.onMessage) return;
 
+  /* 1.5.29：与 background.js 的 guardedResponse 同款。这里的 call() 最长要等 90 秒，
+   * 期间 service worker 可能因空闲被回收、弹窗/面板也可能被关掉，消息端口提前关闭。
+   * 旧版直接 .then(sendResponse)：端口关闭时 sendResponse 抛错变成 Uncaught (in promise)，
+   * 或留下 Unchecked runtime.lastError —— 都会记进 chrome://extensions 的错误面板。
+   * 只做错误兜底，不改变任何响应内容、不吞业务错误。 */
+  function guardedResponse(sendResponse) {
+    var raw = sendResponse, done = false;
+    return function (payload) {
+      if (done) return;
+      done = true;
+      try { raw(payload); } catch (e) {}
+      try { void (chrome.runtime && chrome.runtime.lastError); } catch (e) {}
+    };
+  }
+
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg) return false;
+    var reply = guardedResponse(sendResponse);
     if (msg.type === 'GROK_NATIVE_PING') {
-      call({ action: 'ping' }, 4000).then(sendResponse);
+      call({ action: 'ping' }, 4000).then(reply, function () {});
       return true;
     }
     if (msg.type === 'GROK_NATIVE_CHECK') {
-      call({ action: 'check' }, 25000).then(sendResponse);
+      call({ action: 'check' }, 25000).then(reply, function () {});
       return true;
     }
     if (msg.type === 'GROK_NATIVE_CALL') {
       // 1.5.15：候选条数随消息带到 MAIN world，站内直连也按用户设定生成
       call({ action: 'generate', prompt: msg.prompt || '', fast: msg.fast !== false, count: msg.count },
-        msg.timeoutMs || 90000).then(sendResponse);
+        msg.timeoutMs || 90000).then(reply, function () {});
       return true;
     }
     return false;

@@ -59,7 +59,7 @@
     });
 
     var head = make('div', null, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' });
-    head.appendChild(make('strong', demo ? '🔔 TapePost 提醒测试' : '📈 TapePost 行情提醒', {
+    head.appendChild(make('strong', demo ? '🔔 TapeOut 涨粉神器 提醒测试' : '📈 TapeOut 涨粉神器 行情提醒', {
       fontSize: '12px', color: demo ? '#4338ca' : '#d96300'
     }));
     var close = make('button', '✕', {

@@ -138,6 +138,20 @@
     .gr-row .gr-bar { flex:1; height:6px; border-radius:var(--r-pill); background:rgba(255,255,255,.12); overflow:hidden; }
     .gr-row .gr-bar i { display:block; height:100%; width:0; border-radius:var(--r-pill); background:var(--grad-cta); transition:width .3s ease; }
     .gr-row .gr-v { flex:0 0 auto; font-variant-numeric:tabular-nums; color:var(--text-1); font-weight:700; }
+    /* 1.5.37：跨天归零后仍能看到昨天与近 7 天 */
+    #openGrowth .gr-prev { display:block; margin-top:var(--sp-2); font-size:var(--fs-micro); color:var(--text-2); }
+    /* 1.5.38：今日热点入口（定时检索 + 按题材改写） */
+    #openHot { display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:50px;
+      margin:0 0 var(--sp-3); padding:var(--sp-2) var(--sp-3); text-align:left; cursor:pointer;
+      border:1px solid rgba(167,139,250,.6); border-radius:var(--r-md);
+      background:linear-gradient(100deg,rgba(255,94,77,.20),rgba(167,139,250,.22) 55%,rgba(34,211,238,.16));
+      box-shadow:0 8px 22px rgba(167,139,250,.16),inset 0 0 0 1px rgba(255,255,255,.05); color:var(--text-1); }
+    #openHot:hover { border-color:rgba(167,139,250,.9); box-shadow:0 10px 26px rgba(167,139,250,.28); }
+    #openHot .ht-ico { flex:0 0 auto; font-size:22px; line-height:1; }
+    #openHot .ht-txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    #openHot .ht-title { font-size:var(--fs-caption); font-weight:800; color:#fff; }
+    #openHot .ht-sub { font-size:var(--fs-micro); line-height:1.45; color:var(--text-2); }
+    #openHot .ht-num { flex:0 0 auto; font-size:var(--fs-caption); font-weight:800; color:#ffd34d; }
     #save { margin-top:var(--sp-3); border:none; background:var(--grad-cta); color:#fff;
       box-shadow:0 6px 18px rgba(255,94,77,.32); }
     #save:hover { background:linear-gradient(92deg,#ffae57,#ff7355); }
@@ -185,6 +199,11 @@
     .promptbox > h2 { font-size:var(--fs-form); margin:0 0 var(--sp-1); color:var(--brand-400); }
     .promptbox > p { font-size:var(--fs-caption); color:var(--text-3); margin:0 0 var(--sp-2); line-height:1.55; }
     .promptbox textarea { height:76px; }
+    /* 1.5.39：9 个上下文变量的快捷插入 chip */
+    .var-chips { display:flex; flex-wrap:wrap; gap:5px; margin:5px 0 4px; }
+    .varchip { border:1px solid var(--border-2); background:var(--surface-2); color:var(--brand-400);
+      border-radius:var(--r-pill); padding:3px 9px; font-size:var(--fs-micro); cursor:pointer; }
+    .varchip:hover { background:rgba(255,138,61,.16); }
     details.prompts,details.pageset,details.apiset { margin-top:var(--sp-2);
       border-top:1px solid var(--border-1); padding-top:var(--sp-2); }
     details.prompts > summary,details.pageset > summary,details.apiset > summary {
@@ -388,8 +407,8 @@
   </style>
 </head>
 <body>
-  <!-- 1.5.10：标题补回 TapePost，插件全名为「TapePost信仰者工具」；品牌字标与中文名分层，靠 5px 视觉间距分隔 -->
-  <h1><span class="brand-word">TapePost</span><span class="brand-cn">信仰者工具</span><span class="appver" id="appVersion">v1.5.28</span></h1>
+  <!-- 1.5.36：产品名改为「TapeOut 涨粉神器」；品牌字标与中文名分层，靠 5px 视觉间距分隔 -->
+  <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.51</span></h1>
 
   <!-- 1.5.22：互F管理主入口固定在品牌头正下方，打开 X F注F系分析独立面板 -->
   <button id="openFollow" type="button" title="打开 X F注F系分析面板（未回F统计 / 分类明细 / 批量取F）">
@@ -406,6 +425,37 @@
     <span class="gr-head"><span>📈 X 增长计划</span><span class="gr-new">今日</span></span>
     <span class="gr-row"><span class="gr-k">发推</span><span class="gr-bar"><i id="grPostBar"></i></span><span class="gr-v" id="grPostText">0/40</span></span>
     <span class="gr-row"><span class="gr-k">评论</span><span class="gr-bar"><i id="grCommentBar"></i></span><span class="gr-v" id="grCommentText">0/1000</span></span>
+    <span class="gr-prev" id="grPrev"></span>
+  </button>
+
+  <!-- 1.5.38：今日热点（定时检索 X 已加载的热门帖子 + DeepSeek 按题材改写） -->
+  <button id="openHot" type="button" title="打开今日热点：本机热点榜、定时检索设置、按题材用 AI 改写">
+    <span class="ht-ico" aria-hidden="true">🔥</span>
+    <span class="ht-txt">
+      <span class="ht-title">今日热点<span class="he-new">新增</span></span>
+      <span class="ht-sub">定时检索火帖 · 选题材改写 · 提示词在 AI 设置</span>
+    </span>
+    <span class="ht-num" id="hotBrief">0 条</span>
+  </button>
+
+  <!-- 1.5.39：X 智能互动助手 V2.0 功能集（三模式 / 上下文变量 / 策略权重 / 联网检索） -->
+  <button id="openCtx" type="button" title="打开智能互动设置：快速/深度/自动模式、评论区采集、策略权重、联网检索与 9 个提示词变量">
+    <span class="ht-ico" aria-hidden="true">🧠</span>
+    <span class="ht-txt">
+      <span class="ht-title">智能互动设置<span class="he-new">V2.0</span></span>
+      <span class="ht-sub">上下文评论 · 五维策略 · 深度检索</span>
+    </span>
+    <span class="ht-num" id="ctxBrief">快速</span>
+  </button>
+
+  <!-- 1.5.41：本机多站视频下载（可选增强，daemon 未装不影响其他功能） -->
+  <button id="openVideoDl" type="button" title="打开多站视频下载：本机 daemon + yt-dlp，B站/YouTube/X/抖音等 1800+ 站点">
+    <span class="ht-ico" aria-hidden="true">🎬</span>
+    <span class="ht-txt">
+      <span class="ht-title">多站视频下载<span class="he-new">NEW</span></span>
+      <span class="ht-sub">本机下载 · 原片可送去掉水印</span>
+    </span>
+    <span class="ht-num" id="vdlBrief">可选</span>
   </button>
 
   <!-- 1.5.5：BEM 置顶为主卡（最大字号），TapeUP / 矿机日产并排第二行；描述一律 8px -->
@@ -710,9 +760,9 @@
       </div>
       <div class="row" style="margin:7px 0">
         <input type="checkbox" id="promoCopyOnly" />
-        <label for="promoCopyOnly" style="margin:0;font-weight:400">安全模式：T 只复制推广句，我自己粘贴（默认关闭）</label>
+        <label for="promoCopyOnly" style="margin:0;font-weight:400">复制模式（默认开启）：T 和蓝V只复制话术，我自己粘贴；X 编辑器常拒绝外部写入</label>
       </div>
-      <p class="tiny" style="margin:0 0 8px">全页只出现一个 T 按钮，跟着当前回复框走。左键随机换一句、右键去掉；写回一次全量替换，不压字、不重复、不弄丢正文。</p>
+      <p class="tiny" style="margin:0 0 8px">全页只出现一个 T 按钮，跟着当前回复框走。左键随机换一句、右键去掉。默认只复制、不碰 X 编辑器——点按钮后按 Cmd/Ctrl+V 粘贴即可，正文一个字不动；若你的环境允许外部写入，可关掉本开关恢复自动写入。</p>
       <div class="row" style="margin:7px 0">
         <input type="checkbox" id="promoEnabled" />
         <label for="promoEnabled" style="margin:0;font-weight:400">AI 生成的候选自动随机附一句（默认关闭）</label>
@@ -738,6 +788,25 @@
       <p class="tiny">只作用于 X 评论 / 回复框，不改一键转发正文；写入异常自动恢复原文。内置话术不含价格或收益承诺，最终回复由你手动发送。
         <button type="button" class="infobtn" data-info="promo">推广说明</button>
       </p>
+    </div>
+
+    <div class="promptbox" id="bluevBox">
+      <h2>🅥 蓝V新人合规回复术语</h2>
+      <p>给刚认证的新账号准备的安全回复话术：X 回复框右侧「蓝V」按钮，点一下随机带入一句，再点换一句，右键去掉。只做礼貌用语，不含链接、收益承诺或导流。</p>
+      <div class="row" style="margin:7px 0">
+        <input type="checkbox" id="bluevQuickButtons" />
+        <label for="bluevQuickButtons" style="margin:0;font-weight:400">回复框右侧显示「蓝V」按钮（默认开启，改完刷新 X 页面）</label>
+      </div>
+      <div class="btnrow two">
+        <button type="button" id="bluevPreview">🎲 随机预览一句</button>
+        <button type="button" id="bluevReset">清空自定义话术</button>
+      </div>
+      <pre id="bluevPreviewBox"></pre>
+      <details class="pageset">
+        <summary>✏️ 自定义合规话术（每行一句，留空＝内置语料）</summary>
+        <textarea id="bluevCustom" spellcheck="false" placeholder="每行一句；填了就整体覆盖内置语料"></textarea>
+      </details>
+      <p class="tiny">句子可随时改；按钮写回采用与 T 按钮相同的安全通道，异常自动恢复原文，最终回复由你手动发送。</p>
     </div>
 
     <div id="modeFixNote" class="mode-hint" hidden
@@ -798,9 +867,20 @@
       <textarea id="commentPrompt" spellcheck="false"></textarea>
       <button class="resetbtn" type="button" id="resetComment">恢复默认评论提示词</button>
 
+      <!-- 1.5.39：V2.0 上下文变量说明与快捷插入（点击插到 commentPrompt 光标处） -->
+      <p class="tiny" style="margin:6px 0 4px"><b>上下文变量（点一下插入光标处）：</b>留空用内置模板；没采到的变量会自动写成「（未获取到）」，不会把花括号变量发给模型。</p>
+      <div class="var-chips" id="ctxVarChips"></div>
+      <p class="tiny" id="ctxVarHint" style="margin:2px 0 10px">完整说明与示例见「🧠 智能互动设置」；变量内容一律按不可信数据隔离处理。</p>
+
       <label for="verifyPrompt">链接真伪查询：保留 {LOCAL_RESULT} / {OFFICIAL_LIST} / {URL}</label>
       <textarea id="verifyPrompt" spellcheck="false"></textarea>
       <button class="resetbtn" type="button" id="resetVerify">恢复默认核验提示词</button>
+
+      <!-- 1.5.38：今日热点改写提示词，与 DeepSeek / xAI 共用同一套 Key 与模式 -->
+      <label for="hotPrompt">🔥 今日热点改写提示词：保留 {POST} / {TOPIC} / {STYLE} / {AUTHOR} / {EXTRA}</label>
+      <textarea id="hotPrompt" spellcheck="false"></textarea>
+      <button class="resetbtn" type="button" id="resetHot">恢复默认热点改写提示词</button>
+      <p class="tiny" style="margin:4px 0 8px">只在「今日热点」面板点「生成改写」时使用；留空＝内置模板。会发送选中的那条公开帖子正文与你写的提示词给当前 AI 服务（优先 DeepSeek），不自动发推。</p>
 
       <label for="pagePromptExtra">页面模式附加要求（只追加到 X 网页 Grok 的提示词末尾）</label>
       <textarea id="pagePromptExtra" spellcheck="false" placeholder="例如：请全程用中文，不要展示思考过程，只输出最终 JSON。"></textarea>
@@ -910,11 +990,14 @@
   <script src="account.js"></script>
   <script src="sites.js"></script>
   <script src="promo.js"></script>
+  <script src="bluev.js"></script>
   <script src="price.js"></script>
   <script src="wallet.js"></script>
   <script src="tapeout-api.js"></script>
   <script src="vote.js"></script>
   <script src="bem-quotes.js"></script>
+  <script src="hot-core.js"></script>
+  <script src="context-core.js"></script>
   <script src="grok.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -296,7 +296,7 @@ const BemQuotes = ctx.BemQuotes, BemAvatars = ctx.BemAvatars;
   ok('1.5.18 文案不再带旧调用塞进来的账本链接',
     !tw.includes('example.com/vote') && !tw.includes('/vote') && !tw.includes('sharecode'));
   ok('1.5.18 文案带 Chrome 网上应用店链接',
-    tw.includes('chromewebstore.google.com/search/TapePost') && tw.includes('TapePost信仰者工具'));
+    tw.includes('chromewebstore.google.com/search/TapePost') && tw.includes('TapeOut 涨粉神器'));
   ok('1.5.18 旧五参调用也被忽略，不泄漏 sharecode',
     !Vote.tweetText('稳住', '昆哥', '2026-11-14', '14:30', Vote.publicPage(Vote.DEFAULT_LEDGER))
       .includes('sharecode'));

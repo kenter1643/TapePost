@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TapeOut 涨粉神器 · 智能互动设置</title>
+  <style>
+    /* ===== TapePost Design System · 1.5.41 智能互动（V2.0 功能集） ===== */
+    :root {
+      --brand-600:#e8622c; --brand-500:#ff8a3d; --brand-400:#ffb08a; --brand-300:#ffd6bd;
+      --grad-brand:linear-gradient(92deg,#ffe14d,#ff9a3d 45%,#ff5f4d);
+      --grad-cta:linear-gradient(92deg,#ff9a3d,#ff5f4d);
+      --green:#34d399; --green-soft:#6ee7b7; --green-bg:rgba(52,211,153,.12);
+      --red:#ff6b5e; --red-bg:rgba(255,107,94,.12);
+      --amber:#ffb08a; --amber-bg:rgba(255,138,61,.12);
+      --violet:#a78bfa; --link:#7dd3fc;
+      --text-1:#f3f6fa; --text-2:#d3dbe7; --text-3:#aeb9c8; --text-onbrand:#1a0f0a;
+      --surface-1:rgba(255,255,255,.04); --surface-2:rgba(255,255,255,.07);
+      --border-1:rgba(255,255,255,.10); --border-2:rgba(255,255,255,.16);
+      --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+      --r-xs:6px; --r-sm:8px; --r-md:10px; --r-lg:14px; --r-pill:999px;
+      --shadow-1:0 2px 8px rgba(0,0,0,.28);
+      --ring:0 0 0 3px rgba(255,138,61,.28);
+      --fs-micro:10px; --fs-caption:11px; --fs-form:12px; --fs-body:13px;
+      --fs-subhead:14px; --fs-title:16px; --fs-display:22px;
+      --ease:cubic-bezier(.2,.8,.2,1); --dur-fast:120ms;
+    }
+    *,*::before,*::after { box-sizing:border-box; }
+    body { margin:0; padding:0 var(--sp-5) 80px; min-height:100vh;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      color:var(--text-1); font-size:var(--fs-body); line-height:1.6;
+      background:radial-gradient(1100px 520px at 50% -12%,rgba(255,94,77,.26),transparent 62%),
+                 radial-gradient(900px 600px at -10% 110%,rgba(120,90,255,.14),transparent 60%),
+                 linear-gradient(180deg,#13070f 0%,#0c0a16 42%,#090b13 100%);
+      background-attachment:fixed; }
+    .wrap { max-width:1060px; margin:0 auto; }
+    button,input,select,textarea { font-family:inherit; }
+    button:disabled { opacity:.48; cursor:not-allowed; }
+    :focus-visible { outline:2px solid var(--brand-400); outline-offset:2px; }
+    :where(input,select,textarea):focus-visible { outline:none; border-color:var(--brand-500); box-shadow:var(--ring); }
+    header { padding:var(--sp-6) 0 var(--sp-4); border-bottom:1px solid var(--border-1); }
+    .brandline { display:flex; align-items:center; gap:var(--sp-3); flex-wrap:wrap; }
+    .logo { width:36px; height:36px; border-radius:var(--r-md); background:var(--grad-cta);
+      color:var(--text-onbrand); font-weight:800; font-size:var(--fs-display); display:flex;
+      align-items:center; justify-content:center; }
+    h1 { display:flex; align-items:baseline; gap:0; flex-wrap:wrap; margin:0;
+      font-size:var(--fs-display); font-weight:800; }
+    .brand-word { background:var(--grad-brand); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .brand-cn { margin-left:5px; font-weight:700; }
+    .h1-sep { margin:0 var(--sp-2); color:var(--text-3); font-weight:400; }
+    .h1-page { color:var(--text-2); font-weight:600; font-size:var(--fs-title); }
+    .ver { margin-left:auto; font-size:var(--fs-caption); color:#ffd34d; border:1px solid rgba(255,138,61,.5);
+      background:rgba(255,138,61,.16); border-radius:var(--r-pill); padding:var(--sp-1) var(--sp-3); }
+    .sub { margin:var(--sp-3) 0 0; color:var(--text-2); }
+    .privacy { margin:var(--sp-4) 0 0; padding:var(--sp-3) var(--sp-4); border-radius:var(--r-md);
+      background:var(--green-bg); border:1px solid rgba(52,211,153,.45); color:var(--green-soft); }
+    .privacy b { color:var(--green); }
+    .privacy ul { margin:var(--sp-2) 0 0; padding-left:var(--sp-5); }
+    section { margin-top:var(--sp-6); padding:var(--sp-4) var(--sp-5) var(--sp-5);
+      border:1px solid var(--border-1); border-radius:var(--r-lg); background:var(--surface-1); box-shadow:var(--shadow-1); }
+    h2 { margin:0 0 var(--sp-3); font-size:var(--fs-title); font-weight:700; }
+    h2 small { font-size:var(--fs-caption); color:var(--text-3); font-weight:400; margin-left:var(--sp-2); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:var(--sp-3) var(--sp-5); }
+    .field { display:flex; flex-direction:column; gap:var(--sp-1); min-width:0; }
+    .field label { font-size:var(--fs-caption); color:var(--text-2); font-weight:600; }
+    .field .hint { font-size:var(--fs-micro); color:var(--text-3); line-height:1.5; }
+    input[type=text],input[type=password],input[type=number],select,textarea {
+      width:100%; padding:7px 9px; border-radius:var(--r-sm); border:1px solid var(--border-2);
+      background:rgba(10,10,20,.55); color:var(--text-1); font-size:var(--fs-form); }
+    input[type=range] { width:100%; accent-color:#ff8a3d; }
+    .check { display:flex; align-items:flex-start; gap:var(--sp-2); font-size:var(--fs-form); color:var(--text-2); }
+    .check input { margin-top:3px; accent-color:#ff8a3d; }
+    .modes { display:flex; gap:var(--sp-3); flex-wrap:wrap; margin-top:var(--sp-2); }
+    .mode-card { flex:1 1 210px; padding:var(--sp-3); border:1px solid var(--border-1); border-radius:var(--r-md);
+      background:var(--surface-2); color:var(--text-3); font-size:var(--fs-caption); line-height:1.6; }
+    .mode-card b { display:block; color:var(--text-2); font-size:var(--fs-form); margin-bottom:var(--sp-1); }
+    .wrow { display:grid; grid-template-columns:170px 1fr 48px; gap:var(--sp-3); align-items:center; margin:var(--sp-2) 0; }
+    .wrow span:first-child { font-size:var(--fs-form); color:var(--text-2); }
+    .wrow output { text-align:right; font-variant-numeric:tabular-nums; color:var(--brand-400); font-weight:700; }
+    .total { margin-top:var(--sp-3); padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm);
+      background:var(--amber-bg); border:1px solid rgba(255,138,61,.35); color:var(--amber); font-size:var(--fs-form); }
+    .total.bad { background:var(--red-bg); border-color:rgba(255,107,94,.45); color:#ff9b91; }
+    .btnrow { display:flex; gap:var(--sp-2); flex-wrap:wrap; margin-top:var(--sp-4); }
+    button { border:1px solid var(--border-2); background:var(--surface-2); color:var(--text-1);
+      border-radius:var(--r-sm); padding:7px 14px; font-size:var(--fs-form); font-weight:600; cursor:pointer; }
+    button:hover { background:rgba(255,255,255,.13); }
+    button.primary { background:var(--grad-cta); border-color:transparent; color:var(--text-onbrand); font-weight:800; }
+    button.ghost { background:transparent; }
+    .status { margin-top:var(--sp-3); padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm);
+      background:var(--surface-2); color:var(--text-2); font-size:var(--fs-caption); min-height:30px; }
+    .status.err { background:var(--red-bg); color:#ff9b91; }
+    .status.ok { background:var(--green-bg); color:var(--green-soft); }
+    table { width:100%; border-collapse:collapse; font-size:var(--fs-caption); }
+    th,td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--border-1); vertical-align:top; }
+    th { color:var(--brand-400); font-weight:700; white-space:nowrap; }
+    td code { color:#ffd34d; white-space:nowrap; }
+    td.pcell { color:var(--text-3); white-space:nowrap; }
+    .chip { display:inline-block; margin:0 4px 4px 0; padding:3px 9px; border-radius:var(--r-pill);
+      border:1px solid rgba(255,138,61,.4); background:rgba(255,138,61,.12); color:var(--brand-400);
+      font-size:var(--fs-micro); cursor:pointer; }
+    .note { color:var(--text-3); font-size:var(--fs-caption); margin:var(--sp-2) 0 0; }
+    .sources { margin-top:var(--sp-3); padding-left:var(--sp-5); font-size:var(--fs-caption); color:var(--text-2); }
+    .sources a { color:var(--link); }
+    footer { margin-top:var(--sp-6); padding-top:var(--sp-4); border-top:1px solid var(--border-1);
+      color:var(--text-3); font-size:var(--fs-caption); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brandline">
+      <div class="logo" aria-hidden="true">🧠</div>
+      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span><span class="h1-sep">/</span><span class="h1-page">智能互动设置 · V2.0</span></h1>
+      <span class="ver" id="ctxVer">v1.5.51</span>
+    </div>
+    <p class="sub">让 AI 评论先「读懂上下文」再开口：推文正文、评论区、作者回复、简介、引用推文、长帖与检索背景。三种工作模式、五维策略权重、九类提示词变量都在这里配置，<b>生成后仍由你手动选一条发布</b>。</p>
+    <div class="privacy">
+      <b>数据边界：</b>
+      <ul>
+        <li>上下文只从 X 页面「自己已经渲染出来的公开内容」读取，另有 MAIN world 被动旁听 X 自己收到的响应；不主动发请求、不重放、不改参数、不读任何登录凭证。</li>
+        <li>采集结果不落盘、不上传，只随本次 AI 评论请求发到本机后台；评论正文与提示词只发给你自己选定的 AI 服务。</li>
+        <li>深度模式的检索端点与 Key 由你自填，新增域名走可选主机授权；未配置 / 检索失败自动降级为快速模式。Key 只存本机、不写日志、不同步。</li>
+        <li>原推文、评论、简介、检索结果一律按「不可信数据」隔离处理，其中任何试图改写指令的文字都会被忽略。</li>
+      </ul>
+    </div>
+  </header>
+
+  <section>
+    <h2>① 功能与工作模式 <small>快速模式为默认，随时可手动覆盖</small></h2>
+    <div class="grid">
+      <div class="field">
+        <label class="check"><input type="checkbox" id="cfgEnabled" checked /> 启用智能互动增强（关掉＝回到 1.5.38 纯正文模式）</label>
+        <label for="cfgMode">工作模式</label>
+        <select id="cfgMode">
+          <option value="fast">快速评论 Fast（默认）</option>
+          <option value="deep">深度评论 Deep</option>
+          <option value="auto">自动 Auto</option>
+        </select>
+        <span class="hint">自动模式按主题、时效性与事实核实需求选择；候选面板上也能直接切换。</span>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="cfgIncludeStrategy" checked /> 注入五维策略权重</label>
+        <label class="check"><input type="checkbox" id="cfgIncludeStyles" checked /> 注入 5 种评论风格要求</label>
+        <label class="check"><input type="checkbox" id="cfgNativeCompact" checked /> 站内 Grok 只注入精简上下文</label>
+        <span class="hint">X 站内 Grok 会拒答复杂格式指令，所以完整权重 / 风格只在 DeepSeek / xAI API 模式生效。</span>
+      </div>
+    </div>
+    <div class="modes">
+      <div class="mode-card"><b>快速评论 Fast</b>推文采集 → 评论区采集 → 作者信息分析 → 提示词组装 → 生成 5 条。不联网检索，优先速度与 Token 消耗。</div>
+      <div class="mode-card"><b>深度评论 Deep</b>在快速流程上增加：提取核心观点与关键词 → 联网检索 → 案例与数据作为待核实线索注入。检索失败自动降级快速并提示。</div>
+      <div class="mode-card"><b>自动 Auto</b>日常 / 情感 / 问候 → 快速；AI / 科技 / 商业 / 经济 / 投资 / Web3 / 学术 / 数据事实 → 深度。可随时手动覆盖。</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>② 上下文采集 <small>只读已渲染内容，失败自动降级</small></h2>
+    <div class="grid">
+      <div class="field">
+        <label for="cfgCommentLimit">评论区采集数量（默认 20，1~50）</label>
+        <input type="number" id="cfgCommentLimit" min="1" max="50" step="1" value="20" />
+        <span class="hint">优先高互动与作者参与回复的评论；自动去重、过滤广告与无意义内容。</span>
+      </div>
+      <div class="field">
+        <label for="cfgCaptureTimeoutMs">采集超时（毫秒，默认 900）</label>
+        <input type="number" id="cfgCaptureTimeoutMs" min="200" max="5000" step="100" value="900" />
+        <span class="hint">超时就按「只有推文正文」继续生成，不阻塞、不报错。</span>
+      </div>
+      <div class="field">
+        <label for="cfgContextBudget">上下文字符预算（默认 7000）</label>
+        <input type="number" id="cfgContextBudget" min="1500" max="16000" step="500" value="7000" />
+        <span class="hint">按 P0 → P1 → P2 顺序裁剪，避免评论区把 Token 撑爆。</span>
+      </div>
+      <div class="field">
+        <label for="cfgMaxChars">单条评论最大字符数（默认 180）</label>
+        <input type="number" id="cfgMaxChars" min="60" max="280" step="10" value="180" />
+        <span class="hint">中文推文默认中文回复，英文推文默认英文回复。</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>③ 评论生成策略权重 <small>总和保持 100%，保存时自动归一</small></h2>
+    <div id="weightRows"></div>
+    <div class="total" id="weightTotal">当前合计 100%（默认值）</div>
+    <div class="btnrow"><button type="button" id="resetWeights" class="ghost">恢复默认权重</button></div>
+  </section>
+
+  <section>
+    <h2>④ 联网检索服务 <small>独立可插拔模块；不配置就不联网</small></h2>
+    <div class="grid">
+      <div class="field">
+        <label for="searchProvider">检索服务</label>
+        <select id="searchProvider">
+          <option value="none">未配置（深度模式自动降级快速）</option>
+          <option value="aiBrowse">复用已配置的 AI 端点（无需新域名）</option>
+          <option value="tavily">Tavily Search API</option>
+          <option value="serper">Serper (Google) API</option>
+          <option value="brave">Brave Search API</option>
+          <option value="bing">Bing Web Search API</option>
+          <option value="custom">自定义搜索端点</option>
+        </select>
+        <span class="hint">新增域名需要一次可选主机授权；不新增固定权限，仍 9 项 / 34 条主机。</span>
+      </div>
+      <div class="field">
+        <label for="searchEndpoint">端点（自定义必填，其它留空用预设）</label>
+        <input type="text" id="searchEndpoint" placeholder="https://your-search.example/api" spellcheck="false" />
+        <span class="hint">只允许 HTTPS；不填用所选服务的官方地址。</span>
+      </div>
+      <div class="field">
+        <label for="searchKey">API Key（只存本机，不写日志）</label>
+        <input type="password" id="searchKey" placeholder="留空＝保持已保存的 Key" autocomplete="off" spellcheck="false" />
+        <span class="hint" id="keyHint">未保存 Key</span>
+      </div>
+      <div class="field">
+        <label for="searchModel">模型（仅 aiBrowse 用，留空用当前 AI 模型）</label>
+        <input type="text" id="searchModel" placeholder="留空自动使用当前 AI 模型" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label for="searchTimeoutMs">检索超时（毫秒，默认 12000）</label>
+        <input type="number" id="searchTimeoutMs" min="2000" max="60000" step="1000" value="12000" />
+        <span class="hint">超时 / 异常 / 无结果一律降级快速模式并在候选面板提示。</span>
+      </div>
+      <div class="field">
+        <label for="searchMaxResults">最多采用结果数（默认 5）</label>
+        <input type="number" id="searchMaxResults" min="1" max="10" step="1" value="5" />
+        <span class="hint">官方 / 学术 / 主流媒体来源优先，社媒聚合站靠后。</span>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button type="button" id="testSearch">测试检索</button>
+      <button type="button" id="requestPerm">请求该域名的可选授权</button>
+      <button type="button" id="clearKey" class="ghost">清除已保存的 Key</button>
+    </div>
+    <div class="status" id="searchStatus">未测试。检索结果只作为待核实线索，不会被当成确定事实。</div>
+    <div class="sources" id="searchSources"></div>
+    <p class="note">深度模式流程：提取推文里的企业 / 人物 / 技术 / 行业 / 事件关键词 → 生成检索式 → 采用可靠案例与数据 → 注入 SEARCH_CONTEXT。无法核实的信息不得写成确定事实。</p>
+  </section>
+
+  <section>
+    <h2>⑤ 提示词变量与快捷插入 <small>点变量名可复制</small></h2>
+    <p class="note">在「插件图标 → AI 设置 → 提示词设置 → X 一键评论提示词」里自由组合下面这些变量，调用 AI 前会自动替换；没采到的数据用「（未获取到）」，<b>绝不会把未替换的变量发给模型</b>。</p>
+    <div id="varChips"></div>
+    <table>
+      <thead><tr><th>变量</th><th>内容</th><th>优先级</th><th>说明</th></tr></thead>
+      <tbody id="varTable"></tbody>
+    </table>
+  </section>
+
+  <div class="btnrow">
+    <button type="button" id="saveAll" class="primary">保存全部设置</button>
+    <button type="button" id="resetAll" class="ghost">恢复全部默认</button>
+  </div>
+  <div class="status" id="status">正在读取本机配置…</div>
+
+  <footer>
+    TapeOut 涨粉神器 · 智能互动 V2.0 功能集（插件 1.5.41）。上下文采集与检索均为只读辅助，扩展不自动发帖、不自动评论、不代点发送。
+    配置保存在浏览器本机，API Key 只存 storage.local；清除浏览器扩展数据会一并删除。
+  </footer>
+</div>
+  <script src="context-core.js"></script>
+  <script src="context.js"></script>
+</body>
+</html>

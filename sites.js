@@ -280,39 +280,62 @@ var SITE_PROFILES = {
     preferFirstText: true,
     // 顺带兼容用户装的 X 辅助插件注入的账号统计标签（不是推文正文）
     metaWords: /(?:涌浪\s*[\d.]+\/分|粉丝比|互粉号|回复\s*\d+|转推\s*\d+|喜欢\s*\d+|查看翻译|推广|关注了|来自\s)/gi,
-    /* ---------- 回复填写区（1.3.1） ----------
+    /* ---------- 回复填写区（1.3.1 / 1.5.49 改版适配） ----------
      * 用户实测 x.com 点「回复」会跳 /compose/post 弹窗，输入框是
      *   <div aria-label="Post text" role="textbox" contenteditable>，
      * 空值时旁边显示「Post your reply」，下面一行是工具栏 + Reply 按钮。
-     * 主发推框同样用 aria-label="Post text"，所以必须靠上下文区分：
-     * 有 Replying to / Post your reply 的才是回复框。
-     * 这里只放选择器与语言线索，判定/注入逻辑在 content.js。
+     * 1.5.49：X 改版后旧的 aria-label / data-testid 线索会失效，表现为
+     * 「评论区按钮不见了」。这里扩充选择器与语言线索，判定/注入仍在
+     * content.js，并保留用户自定义 replyInputSelector 最高优先级。
+     * 宿主与输入框之间也可能不再有 Replying to 文案，靠 sendSelectors
+     * 的按钮文字（Reply / 回复 / 发布）兜底。
      */
     reply: {
       inputSelectors: [
+        // 旧版（保留兼容）
         'div[aria-label="Post text"][role="textbox"]',
         '[data-testid="tweetTextarea_0"][contenteditable="true"]',
         'div[role="textbox"][contenteditable="true"]',
-        'textarea[aria-label="Post text"]'
+        'textarea[aria-label="Post text"]',
+        // 1.5.49：改版后的常见形态 —— aria-label 变成 Reply / 发布回复，
+        // testid 从 tweetTextarea_0 递增或改成 composer 前缀
+        '[data-testid^="tweetTextarea"][contenteditable="true"]',
+        '[data-testid^="composer"][role="textbox"][contenteditable="true"]',
+        'div[role="textbox"][contenteditable="true"][aria-label*="reply" i]',
+        'div[role="textbox"][contenteditable="true"][aria-label*="回复"]',
+        'div[role="textbox"][contenteditable="true"][data-placeholder*="reply" i]',
+        'textarea[aria-label*="reply" i]',
+        'textarea[aria-label*="回复"]',
+        // 最后一层兜底：任何可编辑 textbox，再由 isReplyInput 靠上下文判定
+        'div[contenteditable="true"][role="textbox"]'
       ],
       // 回复框外围（用来判定上下文，不是挂按钮的位置）
       scopeSelectors: [
         '[data-testid="inlineReplyComposer"]',
+        '[data-testid*="ReplyComposer"]',
         '[role="dialog"]',
         '[aria-modal="true"]'
       ],
       sendSelectors: [
         '[data-testid="tweetButtonInline"]',
-        '[data-testid="tweetButton"]'
+        '[data-testid="tweetButton"]',
+        '[data-testid^="tweetButton"]'
       ],
       // 命中任一即认为是「回复」而不是「新发推」
       replyHints: [
-        'Replying to', 'Post your reply', '正在回复', '发布你的回复', '回复给'
+        'Replying to', 'Post your reply', '正在回复', '发布你的回复', '回复给',
+        // 1.5.49：改版文案 / 多语言
+        'Replying', 'Reply to', 'Post your Reply', 'Write your reply',
+        '回复', '回复给', '发布回复', '撰写回复', '写回复', '回覆'
       ],
       // 命中且没有 replyHints → 主发推框，必须排除
       postHints: [
-        "What's happening", 'What is happening', '有什么新鲜事', '发生什么事'
-      ]
+        "What's happening", 'What is happening', '有什么新鲜事', '发生什么事',
+        "What's happening?!", 'What is happening?!', '发生什么了'
+      ],
+      // 1.5.49：发送按钮的文字线索。X 改版后 data-testid 可能整批换掉，
+      // 文字 Reply / 回复 / 发布 是更稳定的判据。
+      sendTexts: ['Reply', '回复', '发布', '回覆', '发送']
     }
   }
 };

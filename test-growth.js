@@ -64,6 +64,37 @@ eq('昨天评论留在历史', next.history['2026-11-22'].comment, 5);
 eq('跨天后去重 id 清空', next.postIds.length, 0);
 eq('跨天后明细清空', next.events.length, 0);
 
+console.log('== 4b. 1.5.37 跨天历史摘要（只改展示，不改计数口径） ==');
+const hb = G.historyBrief(next, NEXT);
+eq('摘要：已记录历史天数 1', hb.days, 1);
+eq('摘要：昨日日期 11-22', hb.yesterday.day, '2026-11-22');
+eq('摘要：昨日发推 3', hb.yesterday.post, 3);
+eq('摘要：昨日评论 5', hb.yesterday.comment, 5);
+eq('摘要：近 7 天发推 3', hb.last7.post, 3);
+eq('摘要：近 7 天评论 5', hb.last7.comment, 5);
+eq('摘要：累计发推 3', hb.total.post, 3);
+const sumAfter = G.summary(next, NEXT);
+eq('summary 附带同样的历史摘要', sumAfter.historyBrief.days, 1);
+ok('跨天后今日仍归零，摘要只做展示、不把历史加回今日',
+  sumAfter.post === 0 && sumAfter.comment === 0);
+const hbEmpty = G.historyBrief(G.emptyState(), T);
+eq('全新状态历史天数 0', hbEmpty.days, 0);
+eq('全新状态昨日发推 0', hbEmpty.yesterday.post, 0);
+const srcOf = (f) => require('fs').readFileSync(require('path').join(__dirname, f), 'utf8');
+const coreSrc = srcOf('growth-core.js');
+const panelSrc = srcOf('growth.js');
+const popSrc = srcOf('popup.js');
+ok('历史摘要是 growth-core 纯函数并挂到 summary',
+  /function historyBrief\(/.test(coreSrc) && /historyBrief: historyBriefOf\(s, now\)/.test(coreSrc));
+ok('统计卡显示昨日 / 近 7 天，且今日为 0 时提示历史位置',
+  /function prevOf\(/.test(panelSrc) && /c\.prev/.test(panelSrc) &&
+  /近 7 天/.test(panelSrc) && /今日按北京时间归零/.test(panelSrc));
+ok('明细空态明确告诉用户记录没有丢失', /没有丢失/.test(panelSrc));
+ok('历史区标题显示已记录天数', /已记录 '/.test(panelSrc));
+ok('发送日志首次自动回退到最近有记录的一天，之后不再跳',
+  /logFirst/.test(panelSrc) && /prevDays\[0\]/.test(panelSrc));
+ok('弹窗增长卡同步显示昨日 / 近 7 天', /grPrev/.test(popSrc) && /historyBrief/.test(popSrc));
+
 console.log('== 5. 从已F注大 V 导入推荐清单 ==');
 const follow = {
   following: {
@@ -132,7 +163,7 @@ eq('两项都达标不提醒', G.reminderReasons(doneAll, due).length, 0);
 let reminded = G.emptyState(); reminded.config.reminderLastDay = '2026-11-22';
 eq('当天已提醒过不重复', G.reminderReasons(reminded, due).length, 0);
 const txt = G.reminderText(['post', 'comment'], G.summary(rs, due));
-ok('通知标题含 TapePost', /TapePost/.test(txt.title));
+ok('通知标题含 TapePost', /TapeOut 涨粉神器/.test(txt.title));
 ok('通知文案含两项进度', /发推 0\/40/.test(txt.message) && /评论 0\/1000/.test(txt.message));
 
 console.log('== 9. 脏数据容错 ==');
@@ -277,7 +308,7 @@ console.log('== 13. 节奏 / 落后提醒 / 连续达标 ==');
   for (let i = 0; i < 450; i++) ahead = G.record(ahead, 'comment', 'c' + i, at(14)).state;
   eq('进度 ≥ 应完成的 70% 不算落后', G.paceReminderReasons(ahead, at(14, 30)).length, 0);
   const txt2 = G.paceReminderText(['comment'], G.summary(st, at(14, 30)));
-  ok('落后提醒文案含「按节奏此刻应到」', /按节奏此刻应到 500 条/.test(txt2.message) && /TapePost/.test(txt2.title));
+  ok('落后提醒文案含「按节奏此刻应到」', /按节奏此刻应到 500 条/.test(txt2.message) && /TapeOut 涨粉神器/.test(txt2.title));
   ok('normalizeConfig 保留 paceReminder 开关', G.normalizeConfig({ paceReminder: false }).paceReminder === false &&
     G.normalizeConfig({}).paceReminder === true);
 
@@ -578,8 +609,8 @@ console.log('== 1.5.28 通知页回复：发送按钮兜底识别 + 诊断输出
   ok('控制台输出「检测到点击发送」和结果，便于排查', byText.logs.some((m) => /检测到点击发送：评论 @someone/.test(m)) &&
     byText.logs.some((m) => /结果：发送成功，已计数/.test(m)));
   const dead = sim2({ testid: 'tweetButtonInline', dead: true });
-  ok('扩展重载后旧页面没刷新：不计数，但控制台提示刷新页面', dead.sent.length === 0 &&
-    dead.logs.some((m) => /WARN/.test(m) && /请刷新这个页面/.test(m)));
+  ok('扩展重载后旧页面没刷新：不计数，且不再输出 console.warn 污染扩展错误面板', dead.sent.length === 0 &&
+    !dead.logs.some((m) => /WARN/.test(m)));
 }
 
 console.log('== 1.5.28 X 按钮角标「还差 N」+ 发送动画 ==');

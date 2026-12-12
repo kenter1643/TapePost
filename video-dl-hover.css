@@ -1,0 +1,65 @@
+/* TapeOut 多站视频下载 · 悬停按钮样式（1.5.48）
+ * 所有选择器带 tpd-vdl-hover- 前缀，不污染页面自身样式。 */
+.tpd-vdl-hover-btn {
+  position: fixed;
+  z-index: 2147483000;
+  display: none;
+  padding: 5px 10px;
+  border: 1px solid #fbbf24;
+  border-radius: 20px;
+  background: rgba(17, 24, 39, .92);
+  color: #fde68a;
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+  user-select: none;
+}
+.tpd-vdl-hover-btn:hover,
+.tpd-vdl-hover-btn:focus {
+  background: #7c3aed;
+  border-color: #a78bfa;
+  color: #fff;
+  outline: none;
+}
+
+/* 1.5.46：独立结果条。与悬停按钮解耦，鼠标移开视频也不会消失；
+ * 成功、降级、失败、超时分别给不同边框色，失败原因完整保留在屏幕上。 */
+.tpd-vdl-hover-status {
+  position: fixed;
+  right: 16px;
+  bottom: 18px;
+  z-index: 2147483600;
+  display: none;
+  max-width: 380px;
+  min-width: 230px;
+  padding: 10px 30px 10px 12px;
+  border: 1px solid #64748b;
+  border-radius: 10px;
+  background: rgba(17, 24, 39, .96);
+  color: #f8fafc;
+  font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .4);
+  user-select: text;
+}
+.tpd-vdl-hover-status .tpd-vdl-hover-status-text { white-space: pre-wrap; }
+.tpd-vdl-hover-status.wait { border-color: #fbbf24; color: #fde68a; }
+.tpd-vdl-hover-status.ok   { border-color: #34d399; color: #d1fae5; }
+.tpd-vdl-hover-status.warn { border-color: #f59e0b; color: #fef3c7; }
+.tpd-vdl-hover-status.err  { border-color: #f87171; color: #fee2e2; }
+.tpd-vdl-hover-status-close {
+  position: absolute;
+  right: 9px;
+  top: 3px;
+  padding: 0 3px;
+  font-size: 18px;
+  line-height: 20px;
+  color: inherit;
+  opacity: .75;
+  cursor: pointer;
+  user-select: none;
+}
+.tpd-vdl-hover-status-close:hover { opacity: 1; }

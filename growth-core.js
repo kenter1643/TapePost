@@ -488,9 +488,9 @@
       parts.push('评论 ' + (s.comment || 0) + ' 条，按节奏此刻应到 ' + (p.expectedComment || 0) + ' 条');
     }
     return {
-      title: 'TapePost · X 增长计划进度落后了',
+      title: 'TapeOut 涨粉神器 · X 增长计划进度落后了',
       message: parts.join('；') + '。点开看今天该评论谁。',
-      contextMessage: '查看增长计划 · TapePost'
+      contextMessage: '查看增长计划 · TapeOut 涨粉神器'
     };
   }
 
@@ -746,6 +746,44 @@
     };
   }
 
+  /* 1.5.37：北京时间跨天后 today/events 会归零，但昨天的计数都留在 history 里。
+   * 这里只算「一眼可见」的展示摘要，不写回 state，也不改变每日目标的计数口径。 */
+  function historyBriefOf(s, now) {
+    var t = nowMs(now);
+    var day = s.today.day;
+    var hist = isObj(s.history) ? s.history : {};
+    var keys = Object.keys(hist).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort();
+    var total = { post: 0, comment: 0 };
+    keys.forEach(function (k) {
+      total.post += cnt(hist[k] && hist[k].post);
+      total.comment += cnt(hist[k] && hist[k].comment);
+    });
+    total.post += cnt(s.today.post);
+    total.comment += cnt(s.today.comment);
+    var yDay = dayKey(t - 86400000);
+    var y = hist[yDay] || null;
+    var last7 = { post: 0, comment: 0, days: 0 };
+    var base = Date.parse(day + 'T12:00:00+08:00');
+    for (var i = 0; i < 7; i++) {
+      var d = dayKey(base - i * 86400000);
+      var row = d === day ? s.today : hist[d];
+      if (row && (cnt(row.post) > 0 || cnt(row.comment) > 0)) {
+        last7.post += cnt(row.post);
+        last7.comment += cnt(row.comment);
+        last7.days++;
+      }
+    }
+    return {
+      days: keys.length,
+      yesterday: { day: yDay, post: y ? cnt(y.post) : 0, comment: y ? cnt(y.comment) : 0, has: !!y },
+      last7: last7,
+      total: total
+    };
+  }
+  function historyBrief(state, now) {
+    return historyBriefOf(normalizeState(state, now), now);
+  }
+
   function summary(state, now) {
     var s = normalizeState(state, now);
     var cfg = s.config;
@@ -771,6 +809,7 @@
       streak: streak(s, now),
       pace: pace(s, now),
       history: s.history,
+      historyBrief: historyBriefOf(s, now),
       config: cfg,
       reminderEnabled: cfg.reminderEnabled,
       nextReminderAt: nextReminderAt(s, now),
@@ -843,9 +882,9 @@
     if (reasons.indexOf('comment') >= 0) parts.push('评论 ' + (s.comment || 0) + '/' + (dp ? due.expectedComment : (s.commentGoal || 0)) + ' 条');
     var head = due ? '北京时间 ' + due.time + (dp ? '，应完成今日目标的 ' + due.pct + '%' : '') + '：' : '';
     return {
-      title: due && dp ? 'TapePost · X 增长计划还没到 ' + due.time + ' 的进度' : 'TapePost · X 增长计划今天还没达标',
+      title: due && dp ? 'TapeOut 涨粉神器 · X 增长计划还没到 ' + due.time + ' 的进度' : 'TapeOut 涨粉神器 · X 增长计划今天还没达标',
       message: head + parts.join('；') + '。点开任务面板继续补进度。',
-      contextMessage: '查看增长计划 · TapePost'
+      contextMessage: '查看增长计划 · TapeOut 涨粉神器'
     };
   }
 
@@ -873,6 +912,8 @@
     markTargetDone: markTargetDone,
     clearTargets: clearTargets,
     summary: summary,
+    // 1.5.37：跨天历史摘要（只读展示）
+    historyBrief: historyBrief,
     reminderReasons: reminderReasons,
     dueReminder: dueReminder,
     markReminders: markReminders,

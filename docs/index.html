@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TapePost · 一键转发到 X</title>
-<meta name="description" content="TapePost 是一个纯本地的 Chrome 扩展：在微博、知乎、公众号、B站动态、豆瓣、小红书、X 一键提取正文与全部配图，清洗文字、去水印，预填到 X 由你手动发送。无服务器、无遥测。">
-<meta property="og:title" content="TapePost · 一键转发到 X">
+<title>TapeOut 涨粉神器 · 一键转发到 X</title>
+<meta name="description" content="TapeOut 涨粉神器 是一个纯本地的 Chrome 扩展：在微博、知乎、公众号、B站动态、豆瓣、小红书、X 一键提取正文与全部配图，清洗文字、去水印，预填到 X 由你手动发送。无服务器、无遥测。">
+<meta property="og:title" content="TapeOut 涨粉神器 · 一键转发到 X">
 <meta property="og:description" content="7 个平台的内容，整理成一条 X 草稿素材。发送始终由你手动完成。">
 <meta property="og:image" content="assets/screenshots/01_overview_1280x800.png">
 <link rel="icon" href="assets/icon256.png">
@@ -139,7 +139,7 @@
 <div class="top"></div>
 <header>
   <div class="wrap nav">
-    <a class="brand" href="#top"><span class="mark">T</span> TapePost</a>
+    <a class="brand" href="#top"><span class="mark">T</span> TapeOut 涨粉神器</a>
     <nav class="nav-links">
       <a href="#features">功能</a>
       <a href="#sites">支持站点</a>
@@ -164,7 +164,7 @@
       </div>
       <p class="micro">Chrome 116+ · Manifest V3 · 无账号 · 无自有服务器 · 转发纯本地 · Grok 可免 API Key 走 X 站内模式</p>
       <figure class="hero-shot">
-        <img src="assets/screenshots/01_overview_1280x800.png" alt="TapePost 工作流程示意：左侧微博内容右上角的一键转发按钮，右侧 X 发推框已预填正文">
+        <img src="assets/screenshots/01_overview_1280x800.png" alt="TapeOut 涨粉神器 工作流程示意：左侧微博内容右上角的一键转发按钮，右侧 X 发推框已预填正文">
         <figcaption>功能示意图：从内容页的一键转发，到 X 发推框的预填草稿。</figcaption>
       </figure>
     </div>
@@ -173,7 +173,7 @@
   <section id="features" class="alt">
     <div class="wrap">
       <div class="sec-head">
-        <div class="kicker">Why TapePost</div>
+        <div class="kicker">Why TapeOut 涨粉神器</div>
         <h2>搬运内容最麻烦的几步，一次做完</h2>
         <p>不接管账号、不自动发文，只把你本来要手动复制粘贴的那几步压缩成一次点击。</p>
       </div>
@@ -184,6 +184,10 @@
         <div class="card"><div class="num">04</div><h3>多图托盘</h3><p>右下角弹出「干净图 N 张」：逐张复制、拼成一张长图、全部下载。托盘就绪后再打开 X，避免新标签页抢焦点。</p></div>
         <div class="card"><div class="num">05</div><h3>文字自动预填</h3><p>清洗后的正文通过发推意图链接预填到 X；可按需附上原推链接与个人署名，话题尾巴按你的设置处理。</p></div>
         <div class="card"><div class="num">06</div><h3>发送由你决定</h3><p>扩展只写入剪贴板与预填文字，不调用任何发布接口。检查内容、粘贴图片、手动点发送，主动权一直在你手里。</p></div>
+        <div class="card"><div class="num">07</div><h3>今日热点 · 按题材改写</h3><p>1.5.38 起可定时检索 X 页面已加载的热门帖子，本机算热度、分题材；选一条交给 DeepSeek 按你设置的提示词改写成原创 Post。候选只复制或预填，发送仍由你手动完成；数据只存本机。</p></div>
+        <div class="card"><div class="num">08</div><h3>智能互动 · 读懂上下文再评论</h3><p>1.5.39 起可先采集评论区、作者回复与简介、引用推文与长帖，按五维权重生成 5 条不同风格的评论；快速 / 深度 / 自动三种模式，深度模式可接你自填的检索服务补充待核实线索。检索失败自动降级，发送仍由你手动完成。</p></div>
+        <div class="card"><div class="num">09</div><h3>热点更懂趋势 · 看清谁在升温</h3><p>1.5.40 起，X 探索页的热搜词只读采进本机榜单，相邻快照标出升 / 降 / 新；同一帖子的浏览增速按 views/小时分 🌱 / 🚀 / 🔥 三档，区分「累计高」和「正在涨」。不新增权限、不发请求，改写与发送仍由你手动完成。</p></div>
+        <div class="card"><div class="num">10</div><h3>多站视频下载 · 悬停即下</h3><p>1.5.42 起（1.5.48 起支持 YouTube 悬停下载、连下多条笔记不串台），在已授权站点（微博 / 知乎 / 公众号 / B站 / 豆瓣 / 小红书 / X / YouTube）浏览视频时，鼠标移到视频上即浮出「⬇ 下载视频」按钮，点一下保存到本机下载目录。也可装一个本机下载服务，让 B站 / YouTube / X 单帖等 1800+ 站点的原片落盘并一键送进视频工作台去掉水印。扩展只读页面公开地址，服务只绑本机回环、默认免令牌；不新增固定权限、不上传、发送仍由你手动完成。</p></div>
       </div>
     </div>
   </section>
@@ -367,7 +371,7 @@ WBX_VERBOSE=1 node test-harness.js</code></pre>
       <details><summary>视频能去水印吗？</summary><p>微博视频会尝试通过公开接口取高清地址；X 视频通常是 HLS / blob 流，暂不能导出干净 mp4。其余站点只能取页面中出现的直链。</p></details>
       <details><summary>为什么有些图片没有变化？</summary><p>去水印是「先检测、后重建」：只有检测到底部白色水印才处理，检测不到时原图保留，避免把正常图片抹坏。各站水印样式不同，效果会有差异。</p></details>
       <details><summary>小红书图片偶尔下载失败？</summary><p>它的图片地址带时效签名，过期后刷新来源页面再点一次即可。其它图床的防盗链由扩展自动注入对应 Referer 处理。</p></details>
-      <details><summary>转载别人的内容需要注意什么？</summary><p>内容权利属于原作者，转载或二创前请自行确认授权，建议开启设置里的「附原推链接」标注来源。TapePost 与 X 及上述任何站点均无官方关联。</p></details>
+      <details><summary>转载别人的内容需要注意什么？</summary><p>内容权利属于原作者，转载或二创前请自行确认授权，建议开启设置里的「附原推链接」标注来源。TapeOut 涨粉神器与 X 及上述任何站点均无官方关联。</p></details>
     </div>
   </section>
 </main>
@@ -375,7 +379,7 @@ WBX_VERBOSE=1 node test-harness.js</code></pre>
 <footer>
   <div class="wrap foot">
     <div>
-      <a class="brand" href="#top"><span class="mark">T</span> TapePost</a>
+      <a class="brand" href="#top"><span class="mark">T</span> TapeOut 涨粉神器</a>
       <p style="margin:12px 0 0;max-width:420px">一键转发到 X、Grok 评论候选（可免 Key）、TapeOut 生态导航绿标核验。转发纯本地，AI 模式由你选。</p>
     </div>
     <div class="foot-links">
@@ -386,7 +390,7 @@ WBX_VERBOSE=1 node test-harness.js</code></pre>
       <a href="https://github.com/kenter1643/TapePost/issues">反馈问题</a>
     </div>
   </div>
-  <div class="fine">TapeOut 社区 · 昆哥　｜　版本 1.4.2　｜　本页面为功能示意，截图仅作说明之用。TapePost 与 X、xAI、微博及上述任何站点均无官方关联；生态面板的清单来自 TapeOut.link 公开收录与 web.tapeout.link 索引，绿标不代表项目方背书或投资建议。</div>
+  <div class="fine">TapeOut 社区 · 昆哥　｜　版本 1.5.51　｜　本页面为功能示意，截图仅作说明之用。TapeOut 涨粉神器与 X、xAI、微博及上述任何站点均无官方关联；生态面板的清单来自 TapeOut.link 公开收录与 web.tapeout.link 索引，绿标不代表项目方背书或投资建议。</div>
 </footer>
 </body>
 </html>
