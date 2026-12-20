@@ -417,7 +417,7 @@ const BemQuotes = ctx.BemQuotes, BemAvatars = ctx.BemAvatars;
     ok('脱敏后 JSON 不含完整地址', !JSON.stringify(cleaned).includes(A));
     eq('脱敏不污染原始快照', bundle.address, A.toLowerCase());
   }
-  ok('资产缓存写入前已脱敏', /sset\(\{ \[K_ASSETS\]: clean \}\)/.test(bgSrc));
+  ok('资产缓存写入前已脱敏', /writeLocal\(\{ \[K_ASSETS\]: clean \}\)/.test(bgSrc));
   ok('首屏缓存读出时也脱敏', /const cached = publicAssets\(/.test(bgSrc));
 
   console.log('\n== 8. 线上只读冒烟（--live） ==');

@@ -11,8 +11,14 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
+  const listen = session ? session.on : (el, ...args) => el.addEventListener(...args);
+  const repeat = session ? session.interval : (...args) => setInterval(...args);
+
   if (window.__tapeHotWatch) return;
   window.__tapeHotWatch = true;
+  if (session) session.dispose(() => { delete window.__tapeHotWatch; });
 
   var Core = window.HotCore;
   if (!Core) return;
@@ -21,6 +27,44 @@
   var pending = [];
   var flushTimer = 0;
   var dead = false;
+
+  /* 1.5.60：本页只读的「帖子 id → 浏览量」映射，供 content.js 的 x-enhance.js
+   * （帖子访问量徽标）读取。X 2026 时间线 DOM 不再渲染浏览数，但 X 自己的
+   * GraphQL 响应里仍带 views.count：被动旁听到的会进 noteViews；页面加载时
+   * 先从本机快照回填，刷新后不用等接口返回。 */
+  var viewsMap = Object.create(null);
+  window.__tapeViews = viewsMap;
+  function notifyViews() {
+    try { window.dispatchEvent(new CustomEvent('tp-views-updated')); } catch (e) {}
+  }
+  function noteViews(items) {
+    if (!items || !items.length) return;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      var id = String(it.id || '').replace(/[^0-9]/g, '');
+      var v = Number(it.views) || 0;
+      if (id && v > 0 && v > (viewsMap[id] || 0)) { viewsMap[id] = v; changed = true; }
+    }
+    if (changed) notifyViews();
+  }
+  if (session) {
+    session.dispose(function () {
+      if (window.__tapeViews === viewsMap) window.__tapeViews = null;
+      notifyViews();
+    });
+  }
+  try {
+    chrome.storage.local.get(['tapeHotStateV1'], function (r) {
+      void (chrome.runtime && chrome.runtime.lastError);
+      var st = r && r.tapeHotStateV1;
+      if (!st || !st.items) return;
+      var list = [];
+      for (var k in st.items) { if (Object.prototype.hasOwnProperty.call(st.items, k)) list.push(st.items[k]); }
+      noteViews(list);
+    });
+  } catch (e) {}
 
   function swallow(e) {
     dead = /Extension context invalidated|Receiving end does not exist/i.test(String((e && e.message) || e || '')) || dead;
@@ -42,6 +86,7 @@
   }
   function sendIngest(items) {
     if (!items || !items.length || dead) return;
+    noteViews(items);
     for (var i = 0; i < items.length; i++) pending.push(items[i]);
     if (pending.length > 400) pending.splice(0, pending.length - 400);
     if (!flushTimer) flushTimer = setTimeout(flushPending, 250);
@@ -129,37 +174,50 @@
     }
     return out;
   }
-  /* ---------- 1.5.40：Explore 页趋势词只读采集 ----------
-   * 只在用户自己打开的 X 探索页上读 [data-testid="trend"]，不滚动、不点击、
-   * 不发请求。拿不到的字段一律留空，绝不猜数字或估算热度。 */
+  /* ---------- 1.5.40 / 1.5.59：X 榜单趋势词只读采集 ----------
+   * 读 X 页面自己渲染出来的 [data-testid="trend"]：首页右栏 What's happening、
+   * 探索页各 tab 都算；不滚动、不点击、不发请求。拿不到的字段一律留空，
+   * 绝不猜数字或估算热度；推广 / 广告位跳过。 */
   function scanTrends() {
-    var path = '';
-    try { path = String((location && location.pathname) || ''); } catch (e) {}
-    if (path.indexOf('/explore') === -1) return [];
     var nodes = document.querySelectorAll('[data-testid="trend"]');
     var out = [], seen = Object.create(null);
     for (var i = 0; i < nodes.length && out.length < 50; i++) {
       var el = nodes[i];
+      var texts = [];
       var labels = el.querySelectorAll('[dir="ltr"]');
-      var name = '';
-      if (labels.length) {
-        try { name = String(labels[0].textContent || ''); } catch (e) {}
+      for (var j = 0; j < labels.length; j++) {
+        var raw = '';
+        try { raw = String(labels[j].textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) {}
+        if (raw && texts.indexOf(raw) === -1) texts.push(raw);
       }
-      if (!name) {
-        try { name = String(el.innerText || '').split('\n')[0]; } catch (e) {}
+      if (!texts.length) {
+        try {
+          texts = String(el.innerText || '').split('\n').map(function (x) {
+            return x.replace(/\s+/g, ' ').trim();
+          }).filter(Boolean);
+        } catch (e) { texts = []; }
       }
-      name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!texts.length) continue;
+      if (/Promoted|推广|赞助|广告/i.test(texts.join(' '))) continue;
+      var name = '', category = '', count = 0;
+      for (var k = 0; k < texts.length; k++) {
+        var t = texts[k];
+        if (/^[\d\s.,+%·—-]+$/.test(t)) continue;
+        if (/posts?\b|条帖子|条推文/i.test(t) && /\d/.test(t)) {
+          count = Math.max(count, Core.toCount(t));
+          continue;
+        }
+        if (/^(Trending|Sports|Entertainment|News|Only on X|Politics|Technology|Business|Science|Health|趋势|正在流行|体育|娱乐|新闻|政治|科技|商业|热点|推荐)/i.test(t) ||
+            /\s·\s/.test(t)) {
+          if (!category) category = t.slice(0, 40);
+          continue;
+        }
+        if (!name) name = t;
+      }
+      if (!name) name = texts[0];
+      name = String(name || '').slice(0, 80);
       if (!name || /^[\d\s.,+%·—-]+$/.test(name) || seen[name]) continue;
       seen[name] = 1;
-      var category = '';
-      if (labels.length > 1) {
-        try { category = String(labels[0].textContent || '').trim().slice(0, 40); } catch (e) {}
-        if (category === name) category = '';
-      }
-      var count = 0;
-      if (labels.length > 1) {
-        try { count = Core.toCount(String(labels[labels.length - 1].textContent || '')); } catch (e) {}
-      }
       var url = '';
       var a = el.querySelector('a[href*="/search?q="]');
       if (a) { try { url = String(a.getAttribute('href') || ''); } catch (e) {} }
@@ -171,6 +229,17 @@
     if (!items || !items.length || dead) return;
     toBg({ type: 'HOT_TRENDS', items: items });
   }
+  var diagLog = [];
+  function sendDiag(items) {
+    if (!items || !items.length || dead) return;
+    for (var i = 0; i < items.length; i++) diagLog.push(items[i]);
+    if (diagLog.length > 40) diagLog.splice(0, diagLog.length - 40);
+    try {
+      chrome.storage.local.set({ tapeHotDebugV1: { at: Date.now(), items: diagLog.slice(-40) } }, function () {
+        void (chrome.runtime && chrome.runtime.lastError);
+      });
+    } catch (e) {}
+  }
 
   function scanAndSend() {
     if (dead || document.hidden) return;
@@ -181,11 +250,14 @@
   }
 
   /* ---------- 1) MAIN world 的被动旁听数据 ---------- */
-  window.addEventListener('message', function (event) {
+  listen(window, 'message', function (event) {
     if (event.source !== window) return;
     var d = event.data;
-    if (!d || d[TAG] !== true || d.type !== 'TAPEHOT_DATA') return;
-    sendIngest(d.items);
+    if (!d || d[TAG] !== true) return;
+    if (d.type === 'TAPEHOT_DATA') sendIngest(d.items);
+    else if (d.type === 'TAPEHOT_TRENDS') sendTrends(d.items);
+    else if (d.type === 'TAPEHOT_VIEWS') noteViews(d.items);
+    else if (d.type === 'TAPEHOT_DIAG') sendDiag(d.items);
   });
 
   /* ---------- 2) 后台定时检索 / 面板「立即检索」 ---------- */
@@ -204,11 +276,14 @@
   /* ---------- 3) 页面可见时的轻量自动补扫 ---------- */
   try {
     setTimeout(scanAndSend, 2500);
-    setInterval(function () { if (!dead) scanAndSend(); }, 20000);
+    repeat(function () { if (!dead) scanAndSend(); }, 20000);
     var scrollTimer = 0;
-    window.addEventListener('scroll', function () {
+    listen(window, 'scroll', function () {
       if (dead || scrollTimer) return;
       scrollTimer = setTimeout(function () { scrollTimer = 0; scanAndSend(); }, 1200);
     }, { passive: true });
   } catch (e) {}
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

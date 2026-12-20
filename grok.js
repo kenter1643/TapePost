@@ -393,22 +393,76 @@ var TapeAI = (function () {
     return '[' + out.join(', ') + ']';
   }
 
-  function commentPromptFor(n) {
-    var k = normalizeCommentCount(n, COMMENT_COUNT_DEFAULT);
+  /* ==================================================================
+   * 1.5.54：AI 评论风格预设（借鉴 Refreshing 的 AI Reply 预设思路）
+   * ------------------------------------------------------------------
+   * 7 种单风格预设（简洁 / 详细 / 友好 / 专业 / 幽默 / 观点 / 提问）＋
+   * auto（默认，沿用「5 种风格按条数混搭」的旧行为，提示词逐字节不变）。
+   * 预设只影响语气与切入方式；输出协议仍是严格 JSON 数组，不新增权限、
+   * 不发任何网络请求，全部在本机拼提示词。 */
+  var COMMENT_STYLES = [
+    { key: 'auto', name: '默认（多风格混搭）', short: '默认', guide: '' },
+    { key: 'quick', name: '简洁直接', short: '简洁',
+      guide: '严格围绕原帖主题，不引入无关领域；回复自然、简洁，像真实用户随手发言；不输出分析过程、思考过程、网址或额外说明；不使用「根据上下文」这类开场白。' },
+    { key: 'detailed', name: '详细充实', short: '详细',
+      guide: '先回应原帖的核心观点，再补充相关的原因、背景、例子、影响或有价值的视角；内容完整、连贯且有实质信息，避免空话、重复和为了变长而堆砌；不编造事实，信息不足时只基于原帖作合理回应。' },
+    { key: 'friendly', name: '友好共鸣', short: '友好',
+      guide: '先理解对方的观点或情绪，再给出自然、真诚的回应；语气友善、有共鸣，但不刻意奉承或重复原帖；严格围绕原帖主题，回复简洁，像真实用户发言。' },
+    { key: 'professional', name: '专业洞察', short: '专业',
+      guide: '准确提炼原帖重点，并补充一个有价值的判断、原因或视角；表达清晰、克制、有信息量，避免空话、套话和过度展开；不编造事实，信息不足时只基于原帖内容回应。' },
+    { key: 'humorous', name: '幽默轻松', short: '幽默',
+      guide: '回复轻松、机智、有一点幽默感，优先使用自然的观察或巧妙的转折；幽默必须贴合原帖，不强行玩梗、不低俗、不冒犯、不攻击个人；保持简洁，像真实用户随手写出的高质量回复。' },
+    { key: 'sharp', name: '鲜明观点', short: '观点',
+      guide: '给出明确、有力度、有辨识度的观点，不含糊、不堆砌正确的废话；可以指出关键矛盾或被忽略的问题，但必须基于原帖，不无端攻击他人；语气直接、克制、简洁，避免情绪化谩骂和夸张断言。' },
+    { key: 'question', name: '互动提问', short: '提问',
+      guide: '围绕原帖最值得深入的内容，提出一个自然、具体、有价值的问题；可以先用一句简短回应承接原帖，再提出问题；不问原帖已经明确回答的问题，不连续抛出多个问题，不使用空泛提问。' }
+  ];
+
+  function normalizeCommentStyle(v) {
+    var k = String(v == null ? '' : v).trim().toLowerCase();
+    for (var i = 0; i < COMMENT_STYLES.length; i++) if (COMMENT_STYLES[i].key === k) return k;
+    return 'auto';
+  }
+
+  function commentStyleInfo(v) {
+    var k = normalizeCommentStyle(v);
+    for (var i = 0; i < COMMENT_STYLES.length; i++) if (COMMENT_STYLES[i].key === k) return COMMENT_STYLES[i];
+    return COMMENT_STYLES[0];
+  }
+
+  /* 完整风格块（API / V2 富上下文用）；auto 返回空串，保证旧提示词逐字节不变。 */
+  function commentStyleBlock(v) {
+    var info = commentStyleInfo(v);
+    if (!info.guide) return '';
     return [
+      '【本次回复风格：' + info.name + '（所有候选统一使用这一风格）】',
+      '  - ' + info.guide,
+      '  - 风格只影响语气与切入方式，仍须遵守上面的质量控制与 JSON 输出要求。'
+    ].join('\n');
+  }
+
+  /* 单行风格要求（旧版模板 / 自定义模板 / 站内直连 / 页面模式用）。 */
+  function commentStyleRule(v) {
+    var info = commentStyleInfo(v);
+    if (!info.guide) return '';
+    return '本次统一采用「' + info.name + '」风格：' + info.guide;
+  }
+
+  function commentPromptFor(n, style) {
+    var k = normalizeCommentCount(n, COMMENT_COUNT_DEFAULT);
+    var rule = commentStyleRule(style);
+    var lines = [
       '你是「昆哥」（TapeOut 社区成员）的 X 回复助手。请根据下面这条推文，写出 ' + k + ' 条可以直接发布的回复候选。',
       '',
       '要求：',
       '1. ' + k + ' 条角度尽量不同：认同并补充信息、提出有价值的问题、给出简短独立观点、换个角度类比、点到为止的提醒等，避免互相重复。',
       '2. 中文为主；如果原文是英文，可以用英文回复。语气自然克制、像真人，不要营销腔、不要吹捧、不要喊口号。',
-      '3. 每条不超过 180 个字符，不带话题标签、不带链接、不带引号包裹，不编造事实、不给投资建议、不引战。',
-      '4. 只输出评论文本，严格返回 JSON 数组：' + commentJsonExample(k) + '。不要输出任何解释或 Markdown 代码块。',
-      '',
-      '推文正文：',
-      '"""',
-      '{POST}',
-      '"""'
-    ].join('\n');
+      '3. 每条不超过 180 个字符，不带话题标签、不带链接、不带引号包裹，不编造事实、不给投资建议、不引战。'
+    ];
+    if (rule) lines.push('4. ' + rule);
+    lines.push((rule ? '5' : '4') + '. 只输出评论文本，严格返回 JSON 数组：' + commentJsonExample(k) + '。不要输出任何解释或 Markdown 代码块。');
+    lines.push('', '推文正文：', '"""', '{POST}', '"""');
+    return lines.join('\n');
   }
 
   /* 用户自定义模板里写死的「3 条 / 三条」要跟设置同步，否则模型只给 3 条。
@@ -634,13 +688,16 @@ var TapeAI = (function () {
     return /严格返回 JSON 数组|不要输出任何解释或 Markdown 代码块|你是「昆哥」|【输出格式（必须严格遵守）】|不要思考、不要分析背景/.test(t);
   }
 
-  function buildNativeCommentPrompt(postText, promptTpl, extra, count) {
+  function buildNativeCommentPrompt(postText, promptTpl, extra, count, style) {
     var text = String(postText || '').slice(0, 1200);
     var raw = String(promptTpl || '').trim();
     var tpl = isLegacyCommentTpl(raw) ? nativeCommentTemplate(count) : applyCommentCount(raw, count);
     // 模板缺 {POST} 时把推文正文补到末尾，和 XVM 的 renderPrompt 一致
     var prompt = fillTemplate(tpl, { '{POST}': text }, text);
     var tail = String(extra == null ? '' : extra).trim();
+    // 1.5.54：站内 Grok 容易拒答复杂指令，风格只追加一句短要求（auto 时为空，提示词不变）
+    var rule = commentStyleRule(style);
+    if (rule) tail = (tail ? tail + '\n' : '') + rule;
     return (prompt + (tail ? '\n\n' + tail : '')).trim();
   }
 
@@ -657,11 +714,14 @@ var TapeAI = (function () {
     '只输出一个 JSON 数组：["第一条", "第二条", "第三条"]。不要输出解释、编号或 Markdown 代码块。'
   ].join('\n');
 
-  function buildPageCommentPrompt(postText, promptTpl, extra, count) {
+  function buildPageCommentPrompt(postText, promptTpl, extra, count, style) {
     var text = String(postText || '').slice(0, 1200);
     var raw = String(promptTpl || '').trim();
     var tpl = isLegacyCommentTpl(raw) ? pageCommentTemplate(count) : applyCommentCount(raw, count);
     var body = fillTemplate(tpl, { '{POST}': text }, text);
+    // 1.5.54：风格预设追加到正文模板之后（auto 时为空，提示词不变）
+    var rule = commentStyleRule(style);
+    if (rule) body = body + '\n' + rule;
     var tail = String(extra == null ? '' : extra).trim();
     return (PROMPT_TAG + '\n' + body + (tail ? '\n\n' + tail : '') + '\n' + PROMPT_END).trim();
   }
@@ -950,13 +1010,16 @@ var TapeAI = (function () {
     return t;
   }
 
-  function buildCommentMessages(postText, promptTpl, count) {
+  function buildCommentMessages(postText, promptTpl, count, style) {
     var text = String(postText || '').slice(0, 1200);
     var raw = String(promptTpl || '').trim();
     // 1.5.15：内置默认模板按用户设定的条数生成；自定义模板只在显式给了 count 时同步条数
     var tpl = raw ? applyCommentCount(raw, count)
-      : commentPromptFor(count === undefined ? COMMENT_COUNT_LEGACY : count);
+      : commentPromptFor(count === undefined ? COMMENT_COUNT_LEGACY : count, style);
     var prompt = fillTemplate(tpl, { '{POST}': text }, '推文正文：\n"""\n' + text + '\n"""');
+    // 1.5.54：自定义模板 + 显式风格时把风格块附在末尾（auto 为空，旧行为逐字节不变）
+    var sb = raw ? commentStyleBlock(style) : '';
+    if (sb) prompt = prompt + '\n\n' + sb;
     return [
       { role: 'system', content: SYSTEM_HINT },
       { role: 'user', content: prompt }
@@ -1019,7 +1082,7 @@ var TapeAI = (function () {
   function buildRichCommentMessages(postText, promptTpl, count, ctx, cfg, opts) {
     var Core = ctxCore();
     if (!Core || !cfg || cfg.enabled === false || !ctx) {
-      return buildCommentMessages(postText, promptTpl, count);
+      return buildCommentMessages(postText, promptTpl, count, opts && opts.style);
     }
     var c = Core.normalizeConfig(cfg);
     var k = normalizeCommentCount(count, COMMENT_COUNT_DEFAULT);
@@ -1029,10 +1092,14 @@ var TapeAI = (function () {
     Object.keys(ctx).forEach(function (key) { merged[key] = ctx[key]; });
     if (!merged.post) merged.post = String(postText || '');
     var vars = Core.assembleVars(merged, c);
+    /* 1.5.54：显式风格预设（非 auto）用单一风格块替换「5 种风格混搭」块；
+     * auto 时 styleOverride 为空串，buildPrompt 仍走原 styleBlock，输出逐字节不变。 */
+    var styleOverride = commentStyleBlock(opts && opts.style);
     var built = Core.buildPrompt(tpl, vars, c, {
       modeNote: (opts && opts.modeNote) || '',
       count: k,                  // 1.5.39：风格 / 质量控制里的条数跟 JSON 示例一致
-      noUntrusted: true          // 放到 system 消息里，避免重复
+      noUntrusted: true,         // 放到 system 消息里，避免重复
+      styleOverride: styleOverride
     });
     return [
       { role: 'system', content: SYSTEM_HINT + '\n\n' + Core.UNTRUSTED_RULE },
@@ -1332,6 +1399,12 @@ var TapeAI = (function () {
     COMMENT_COUNT_LEGACY: COMMENT_COUNT_LEGACY,
     normalizeCommentCount: normalizeCommentCount,
     commentPromptFor: commentPromptFor,
+    // 1.5.54：AI 评论风格预设（借鉴 Refreshing 的 AI Reply 预设）
+    COMMENT_STYLES: COMMENT_STYLES,
+    normalizeCommentStyle: normalizeCommentStyle,
+    commentStyleInfo: commentStyleInfo,
+    commentStyleBlock: commentStyleBlock,
+    commentStyleRule: commentStyleRule,
     applyCommentCount: applyCommentCount,
     nativeCommentTemplate: nativeCommentTemplate,
     pageCommentTemplate: pageCommentTemplate,

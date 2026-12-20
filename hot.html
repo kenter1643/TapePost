@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>TapeOut 涨粉神器 · 今日热点</title>
+  <title>TapePost · TapeOut 涨粉神器 · 今日热点</title>
   <style>
     /* ===== TapePost Design System · 1.5.38 今日热点 ===== */
     :root {
@@ -168,14 +168,15 @@
     .logrow:last-child { border-bottom:none; }
     .logrow b { color:var(--green-soft); }
   </style>
+  <link rel="stylesheet" href="tapepost.css">
 </head>
-<body>
+<body class="tp-app">
 <div class="wrap">
   <header>
     <div class="brandline">
-      <div class="logo" aria-hidden="true">🔥</div>
-      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span><span class="h1-sep">/</span><span class="h1-page">今日热点</span></h1>
-      <span class="ver" id="hotVer">v1.5.51</span>
+      <div class="logo" aria-hidden="true"></div>
+      <h1><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="h1-sep">/</span><span class="h1-page">今日热点</span></h1>
+      <span class="ver" id="hotVer">v1.5.65</span>
     </div>
     <p class="sub">定时把 X 页面上已经加载出来的热门帖子收进本机榜单，看趋势词与浏览增速，按题材挑一条，用你自己设置的提示词交给 DeepSeek 改写成可发布的原创 Post。<b>发送永远由你在 X 手动完成。</b></p>
     <div class="privacy">
@@ -269,6 +270,7 @@
   </section>
 </div>
 <script src="hot-core.js"></script>
+<script src="creator.js"></script>
 <script src="hot.js"></script>
 </body>
 </html>

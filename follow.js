@@ -7,6 +7,8 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
   var Core = window.FollowCore;
   if (!Core) return;
 
@@ -954,4 +956,7 @@
 
   bind();
   refresh().catch(swallow);
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

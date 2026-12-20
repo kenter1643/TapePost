@@ -1,0 +1,58 @@
+{
+  "content": [
+    "content/connection",
+    "content/settings",
+    "content/styles",
+    "content/media-urls",
+    "core/post-text",
+    "content/extract-post",
+    "content/cards",
+    "content/reply-composer",
+    "content/reply-editor",
+    "content/bluev",
+    "content/reply-actions",
+    "content/video-entry",
+    "core/crosspost",
+    "content/crosspost",
+    "content/context",
+    "content/ai-comment",
+    "content/comment-picker",
+    "content/clipboard",
+    "content/gallery",
+    "content/notice",
+    "content/video-studio",
+    "content/x-enhance",
+    "content/main"
+  ],
+  "background": [
+    "background/bootstrap",
+    "core/ai-protocol",
+    "background/settings",
+    "background/ai-api",
+    "background/grok-page",
+    "background/ai-provider",
+    "background/context",
+    "background/ai-router",
+    "background/downloads",
+    "background/router",
+    "background/price",
+    "background/local-store",
+    "background/wallet-vote",
+    "core/creator",
+    "background/creator",
+    "background/growth",
+    "background/hot"
+  ],
+  "popup": [
+    "popup/settings",
+    "popup/ai-tools",
+    "popup/panels",
+    "popup/prices",
+    "popup/assets"
+  ],
+  "creator": [
+    "core/creator",
+    "creator/session",
+    "creator/board"
+  ]
+}

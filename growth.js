@@ -12,6 +12,8 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
   var Core = window.GrowthCore;
   if (!Core) return;
 
@@ -433,7 +435,7 @@
 
   // ---------------------------------------------------------------- 绑定（只绑一次）
   $('growthVer').textContent = 'v' + (function () {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.51'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.65'; }
   })();
   $('cards').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null;
@@ -517,4 +519,7 @@
   setInterval(function () { refresh().catch(swallow); }, 60000);  // 节奏随时间变化
   refresh().catch(swallow);
   loadLog().catch(swallow);
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

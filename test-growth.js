@@ -163,7 +163,7 @@ eq('两项都达标不提醒', G.reminderReasons(doneAll, due).length, 0);
 let reminded = G.emptyState(); reminded.config.reminderLastDay = '2026-11-22';
 eq('当天已提醒过不重复', G.reminderReasons(reminded, due).length, 0);
 const txt = G.reminderText(['post', 'comment'], G.summary(rs, due));
-ok('通知标题含 TapePost', /TapeOut 涨粉神器/.test(txt.title));
+ok('通知标题含 TapePost', /^TapePost ·/.test(txt.title));
 ok('通知文案含两项进度', /发推 0\/40/.test(txt.message) && /评论 0\/1000/.test(txt.message));
 
 console.log('== 9. 脏数据容错 ==');
@@ -308,7 +308,7 @@ console.log('== 13. 节奏 / 落后提醒 / 连续达标 ==');
   for (let i = 0; i < 450; i++) ahead = G.record(ahead, 'comment', 'c' + i, at(14)).state;
   eq('进度 ≥ 应完成的 70% 不算落后', G.paceReminderReasons(ahead, at(14, 30)).length, 0);
   const txt2 = G.paceReminderText(['comment'], G.summary(st, at(14, 30)));
-  ok('落后提醒文案含「按节奏此刻应到」', /按节奏此刻应到 500 条/.test(txt2.message) && /TapeOut 涨粉神器/.test(txt2.title));
+  ok('落后提醒文案含「按节奏此刻应到」', /按节奏此刻应到 500 条/.test(txt2.message) && /^TapePost ·/.test(txt2.title));
   ok('normalizeConfig 保留 paceReminder 开关', G.normalizeConfig({ paceReminder: false }).paceReminder === false &&
     G.normalizeConfig({}).paceReminder === true);
 
@@ -353,7 +353,7 @@ console.log('== 14. growth-watch：判断这次点击是发推还是评论 ==');
       src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
   ok('发出的文字截断到 280 字', /TEXT_MAX = 280/.test(src) && /slice\(0, TEXT_MAX\)/.test(src));
   ok('禁用状态的发送按钮不计数', /aria-disabled'\) === 'true'/.test(src));
-  ok('捕获阶段监听 click 与 Ctrl/⌘+Enter', /addEventListener\('click'[\s\S]*?, true\)/.test(src) &&
+  ok('捕获阶段监听 click 与 Ctrl/⌘+Enter', /listen\(document, 'click'[\s\S]*?, true\)/.test(src) &&
     /e\.metaKey \|\| e\.ctrlKey/.test(src));
 }
 
@@ -443,7 +443,7 @@ console.log('== 1.5.28 发送成功才 +1 / 发送日志 ==');
     /if \(status === 'ok'\) r = GrowthCore\.recordSent/.test(bg) && /appendGrowthLog\(\{ at: msg\.at/.test(bg));
   ok('后台：GROWTH_LOG 路由 + 过期日志清理', /t === 'GROWTH_LOG'/.test(bg) && /gremove\(days\.drop\.map/.test(bg));
   ok('后台：日志写进 IndexedDB，失败时临时落 storage，之后自动搬回数据库',
-    /GrowthCore\.createLogDB\(indexedDB, IDBKeyRange\)/.test(bg) && /await LogDB\.add\(\[e\]\)/.test(bg) &&
+    /GrowthCore\.createLogDB\(indexedDB, IDBKeyRange, prefix\)/.test(bg) && /await LogDB\.add\(\[e\]\)/.test(bg) &&
     /if \(!saved\) await appendLogToStorage\(e\)/.test(bg) && /async function migrateGrowthLog/.test(bg));
   ok('后台：按 90 天清理、可一键清空', /LogDB\.pruneBefore\(Date\.now\(\) - GrowthCore\.DEFAULTS\.logKeepDays/.test(bg) &&
     /t === 'GROWTH_LOG_CLEAR'/.test(bg) && G.DEFAULTS.logKeepDays === 90);
@@ -561,7 +561,7 @@ console.log('== 1.5.28 多个定时提醒 ==');
   ok('通知写明时间点、百分比和应到数量', /18:00/.test(txt.message) && /70%/.test(txt.message) && /评论 0\/700 条/.test(txt.message));
   const bg = read('background.js');
   ok('后台：按下一个提醒时间设精确闹钟，并保留 30 分钟兜底', /alarms\.create\(GROWTH_ALARM_AT, \{ when: at/.test(bg) &&
-    /periodInMinutes: 30/.test(bg) && /a\.name === GROWTH_ALARM_AT/.test(bg));
+    /periodInMinutes: 30/.test(bg) && /'tapeGrowthDailyCheck','tapeGrowthReminderAt'/.test(bg) && /alarmNames\.includes/.test(bg));
   ok('后台：改提醒设置后跳过已过去的时间点并重设闹钟', /skipPastReminders\(s, Date\.now\(\)\)/.test(bg) &&
     /await scheduleGrowthReminder\(s\)/.test(bg));
   const gh = read('growth.html'), gj = read('growth.js');

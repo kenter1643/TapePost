@@ -405,14 +405,24 @@
     details.price-set .tiny { margin:var(--sp-2) 0 0; }
     details.price-set select { font-size:var(--fs-form); padding:var(--sp-1) var(--sp-2); }
   </style>
+  <link rel="stylesheet" href="tapepost.css">
 </head>
-<body>
+<body class="tp-app">
   <!-- 1.5.36：产品名改为「TapeOut 涨粉神器」；品牌字标与中文名分层，靠 5px 视觉间距分隔 -->
-  <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.51</span></h1>
+  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.65</span></h1>
 
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px;font-size:13px">
+    <span id="creatorOwner">本机记录</span>
+    <label><input type="checkbox" id="creatorBoard" checked> X 侧栏看板</label>
+  </div>
+  <!-- 1.5.59：X 页面增强（只改本机样式 / 只读页面已渲染的浏览量） -->
+  <div style="display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:12px;flex-wrap:wrap">
+    <label style="margin:0;font-size:12px"><input type="checkbox" id="xWide" checked> 拓宽 X 页面</label>
+    <label style="margin:0;font-size:12px"><input type="checkbox" id="xViews" checked> 帖子访问量 · 按热度分色</label>
+  </div>
   <!-- 1.5.22：互F管理主入口固定在品牌头正下方，打开 X F注F系分析独立面板 -->
   <button id="openFollow" type="button" title="打开 X F注F系分析面板（未回F统计 / 分类明细 / 批量取F）">
-    <span class="he-ico" aria-hidden="true">👥</span>
+    <span class="he-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7m1 3q4 1 4 6"/></svg></span>
     <span class="he-txt">
       <span class="he-title">互F管理<span class="he-new">新增</span></span>
       <span class="he-sub">X F注F系分析 · 未回F统计 / 批量取F</span>
@@ -422,7 +432,7 @@
 
   <!-- 1.5.26：X 增长计划统计卡（今日发推 / 评论进度，点击进详情页看明细与推荐清单） -->
   <button id="openGrowth" type="button" title="查看 X 增长计划：每日 40 发推 / 1000 评论进度、明细与大 V 推荐清单">
-    <span class="gr-head"><span>📈 X 增长计划</span><span class="gr-new">今日</span></span>
+    <span class="gr-head"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4L21 6 M14 6h7v7"/></svg> X 增长计划</span><span class="gr-new">今日</span></span>
     <span class="gr-row"><span class="gr-k">发推</span><span class="gr-bar"><i id="grPostBar"></i></span><span class="gr-v" id="grPostText">0/40</span></span>
     <span class="gr-row"><span class="gr-k">评论</span><span class="gr-bar"><i id="grCommentBar"></i></span><span class="gr-v" id="grCommentText">0/1000</span></span>
     <span class="gr-prev" id="grPrev"></span>
@@ -430,7 +440,7 @@
 
   <!-- 1.5.38：今日热点（定时检索 X 已加载的热门帖子 + DeepSeek 按题材改写） -->
   <button id="openHot" type="button" title="打开今日热点：本机热点榜、定时检索设置、按题材用 AI 改写">
-    <span class="ht-ico" aria-hidden="true">🔥</span>
+    <span class="ht-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12 21 3 M12 11v2"/></svg></span>
     <span class="ht-txt">
       <span class="ht-title">今日热点<span class="he-new">新增</span></span>
       <span class="ht-sub">定时检索火帖 · 选题材改写 · 提示词在 AI 设置</span>
@@ -440,7 +450,7 @@
 
   <!-- 1.5.39：X 智能互动助手 V2.0 功能集（三模式 / 上下文变量 / 策略权重 / 联网检索） -->
   <button id="openCtx" type="button" title="打开智能互动设置：快速/深度/自动模式、评论区采集、策略权重、联网检索与 9 个提示词变量">
-    <span class="ht-ico" aria-hidden="true">🧠</span>
+    <span class="ht-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10v6a3 3 0 0 1-3 3H8l-5 3V8a3 3 0 0 1 3-3h6 M17 2l1.3 3.7L22 7l-3.7 1.3L17 12l-1.3-3.7L12 7l3.7-1.3Z M7 12h4 M7 15h7"/></svg></span>
     <span class="ht-txt">
       <span class="ht-title">智能互动设置<span class="he-new">V2.0</span></span>
       <span class="ht-sub">上下文评论 · 五维策略 · 深度检索</span>
@@ -450,7 +460,7 @@
 
   <!-- 1.5.41：本机多站视频下载（可选增强，daemon 未装不影响其他功能） -->
   <button id="openVideoDl" type="button" title="打开多站视频下载：本机 daemon + yt-dlp，B站/YouTube/X/抖音等 1800+ 站点">
-    <span class="ht-ico" aria-hidden="true">🎬</span>
+    <span class="ht-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5 M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg></span>
     <span class="ht-txt">
       <span class="ht-title">多站视频下载<span class="he-new">NEW</span></span>
       <span class="ht-sub">本机下载 · 原片可送去掉水印</span>
@@ -748,21 +758,27 @@
         <option value="9">9 条</option>
         <option value="10">10 条</option>
       </select>
-      <span class="tiny" style="margin:0;color:var(--text-2)">默认 5 条，最多 10 条；4 条起结果面板自动排成两列</span>
+      <span class="tiny" style="margin:0;color:var(--text-2)">默认 5 条，最多 10 条；每条候选占一行，点一下就能选</span>
+    </div>
+    <!-- 1.5.54：AI 评论风格预设（借鉴 Refreshing 的 AI Reply 预设） -->
+    <div class="row" style="margin:9px 0;align-items:center;gap:8px;flex-wrap:wrap">
+      <label for="commentStyle" style="margin:0;font-weight:600;white-space:nowrap">评论风格</label>
+      <select id="commentStyle" style="width:auto;min-width:104px;margin:0;padding:4px 6px;font-size:var(--fs-form)">
+        <option value="auto" selected>默认（多风格混搭）</option>
+        <option value="quick">简洁直接</option>
+        <option value="detailed">详细充实</option>
+        <option value="friendly">友好共鸣</option>
+        <option value="professional">专业洞察</option>
+        <option value="humorous">幽默轻松</option>
+        <option value="sharp">鲜明观点</option>
+        <option value="question">互动提问</option>
+      </select>
+      <span class="tiny" style="margin:0;color:var(--text-2)">默认＝多种风格混搭；选中某一风格后所有候选统一按该风格生成，候选面板里也能随时切换</span>
     </div>
 
     <div class="promptbox" id="promoBox">
       <h2>📣 评论末尾推广（TapeOut / $BEM）</h2>
-      <p>两种用法：AI 候选自动随机附一句；或自己写完评论，点当前回复框右侧的 T 按钮带入。</p>
-      <div class="row" style="margin:7px 0">
-        <input type="checkbox" id="promoQuickButtons" />
-        <label for="promoQuickButtons" style="margin:0;font-weight:400">回复框右侧显示 T 按钮（默认开启，与 AI 评论无关）</label>
-      </div>
-      <div class="row" style="margin:7px 0">
-        <input type="checkbox" id="promoCopyOnly" />
-        <label for="promoCopyOnly" style="margin:0;font-weight:400">复制模式（默认开启）：T 和蓝V只复制话术，我自己粘贴；X 编辑器常拒绝外部写入</label>
-      </div>
-      <p class="tiny" style="margin:0 0 8px">全页只出现一个 T 按钮，跟着当前回复框走。左键随机换一句、右键去掉。默认只复制、不碰 X 编辑器——点按钮后按 Cmd/Ctrl+V 粘贴即可，正文一个字不动；若你的环境允许外部写入，可关掉本开关恢复自动写入。</p>
+      <p>只用于 AI 评论候选：生成时在每条候选末尾随机附一句生态介绍（默认关闭）。回复框里的 T 按钮已在 1.5.55 下线，不再往回复框写推广句。</p>
       <div class="row" style="margin:7px 0">
         <input type="checkbox" id="promoEnabled" />
         <label for="promoEnabled" style="margin:0;font-weight:400">AI 生成的候选自动随机附一句（默认关闭）</label>
@@ -774,7 +790,7 @@
         <option value="bem">只推 $BEM</option>
       </select>
       <div class="btnrow two">
-        <button type="button" id="promoPreview">🎲 随机预览一句</button>
+        <button type="button" id="promoPreview">🎲 随机预览（最多 3 句）</button>
         <button type="button" id="promoReset">清空自定义话术</button>
       </div>
       <pre id="promoPreviewBox"></pre>
@@ -791,22 +807,22 @@
     </div>
 
     <div class="promptbox" id="bluevBox">
-      <h2>🅥 蓝V新人合规回复术语</h2>
-      <p>给刚认证的新账号准备的安全回复话术：X 回复框右侧「蓝V」按钮，点一下随机带入一句，再点换一句，右键去掉。只做礼貌用语，不含链接、收益承诺或导流。</p>
+      <h2>🅥 蓝V · 给新朋友的互动回复</h2>
+      <p>内置 120 句，轮换使用。点「蓝V」写入并复制，每条回复开头统一加「蓝V新人，」，再点换一句，右键移除。按住 Shift 点击只复制，按 ⌘V 或 Ctrl+V 粘贴。</p>
       <div class="row" style="margin:7px 0">
         <input type="checkbox" id="bluevQuickButtons" />
         <label for="bluevQuickButtons" style="margin:0;font-weight:400">回复框右侧显示「蓝V」按钮（默认开启，改完刷新 X 页面）</label>
       </div>
       <div class="btnrow two">
-        <button type="button" id="bluevPreview">🎲 随机预览一句</button>
+        <button type="button" id="bluevPreview">🎲 随机预览（最多 3 句）</button>
         <button type="button" id="bluevReset">清空自定义话术</button>
       </div>
       <pre id="bluevPreviewBox"></pre>
       <details class="pageset">
         <summary>✏️ 自定义合规话术（每行一句，留空＝内置语料）</summary>
-        <textarea id="bluevCustom" spellcheck="false" placeholder="每行一句；填了就整体覆盖内置语料"></textarea>
+        <textarea id="bluevCustom" spellcheck="false" placeholder="每行一句（不必自己加「蓝V新人，」，会用时统一加在最前）；填了就整体覆盖内置语料"></textarea>
       </details>
-      <p class="tiny">句子可随时改；按钮写回采用与 T 按钮相同的安全通道，异常自动恢复原文，最终回复由你手动发送。</p>
+      <p class="tiny">遇到富文本或无法写入时会尝试只复制。发送前请确认回复符合原帖内容，手动发送。</p>
     </div>
 
     <div id="modeFixNote" class="mode-hint" hidden

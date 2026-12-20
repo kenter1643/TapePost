@@ -1,0 +1,53 @@
+# TapePost 开发说明
+
+1.5.53 基于本地 1.5.52 开发。目录分层参考 [xguru 的 500d1f6 版本](https://github.com/mileson/xguru/tree/500d1f6)，源码沿用 TapePost 实现。没有引入 xguru 依赖、素材或新权限。
+
+## 日常操作
+
+使用 Node.js 18+，无需安装 npm 依赖。修改源文件后执行 `npm run build`，在 Chrome 扩展管理页重新加载项目根目录，再刷新已打开的站点。直接修改根目录的 content.js、background.js 、popup.js、creator.js 或 tapepost.css 会在下一次构建时被覆盖。
+
+| 命令 | 用途 |
+| --- | --- |
+| npm run build | 按 scripts/entries.json 顺序生成四个经典脚本 |
+| npm run check | 检查脚本语法、文件清单、遗漏模块和入口是否过期，不写文件 |
+| npm test | 执行检查及核心单元测试 |
+| npm run test:legacy | 运行旧版离线套件，包含尚有失败的综合测试。部分测试依赖本机教程和相邻 vote-ledger 目录 |
+| npm run pack | 用系统 zip 按 scripts/files.json 生成 dist 下的开发包，版本取自 manifest.json |
+
+## 修改位置
+
+- src/core 负责正文、视频文案、跨站转发策略和 AI 协议。纯函数通过 CommonJS 导出，测试位于 tests/core.test.cjs。
+- src/content 负责网页读取、按钮、回复框、候选、剪贴板、图库和视频工作台。main.js 启动页面监听。crosspost.js 负责读取 DOM 和发消息，跨站规则在 core/crosspost.js。
+- src/background 负责启动、路由、AI 及各业务处理。local-store.js 统一行情、钱包、增长、热点的本地读写。保留各业务原有存储键与串行队列。
+- src/popup 负责设置、AI 工具、面板、行情与资产展示。
+- manifest.json 继续直接加载原有独立脚本。站点适配在 sites.js，X 主环境采集和桥接、离屏处理以及 daemon 保留原入口。
+
+每个入口内部仍共享经典脚本作用域。新增顶层名称和初始化逻辑时要核对加载顺序。新增源码文件需登记到 entries.json。新增独立运行文件还需登记 files.json。不要将开发包覆盖到 store。
+
+1.5.54：AI 评论风格预设定义在 grok.js（`TapeAI.COMMENT_STYLES` / `commentStyleBlock` / `commentStyleRule`），后台传参在 `src/background/ai-router.js` 与 `ai-provider.js`，候选面板在 `src/content/comment-picker.js`，弹窗在 `popup.html` 与 `src/popup/settings.js`。新增风格只需同时在 grok.js 预设表和内容脚本的 `COMMENT_STYLE_OPTIONS` 各加一项。
+
+1.5.55：回复区 T 按钮下线——`src/content/promo.js` 已删除并从 `entries.json` 移除，`reply-actions.js` 只注入 AI 评论与蓝V，旧 `.wbx-promo-bar` 会被清理；候选面板定位在 `comment-picker.js` 的 `placeCommentPanel()`（按 `btn.__wbxInput` 的 rect 贴到输入框下方，随缩放 / 滚动重算），单列排布在 `styles.js` 的 `.wbx-c-grid / .wbx-c-item`；注入浮层的 TapePost 品牌前缀已在 `src/brand/surfaces.css` 移除。 蓝V统一前缀在 `bluev.js` 的 `TapeBlueV.PREFIX` / `withPrefix()`，由 `pool()` 统一输出（`LINES` 原始语料保持不带前缀，`contains()` 两种都认），`src/content/bluev.js` 的写入 / 复制与弹窗预览共用同一份 `pool()`。 1.5.56：候选面板元素顺序——`comment-picker.js` 中 `head` 之后先追加 `grid`，再把 `tools / tip / diag / V2 box` 收进 `bottom` 数组在候选后统一追加（`foot`、`manual` 仍在最底）；`.wbx-c-tools` 分隔线随之改为 `border-top`。 1.5.57：X 侧栏看板修复——账号识别在 `src/core/creator.js` 的 `detect()`（旧 testid + `a[aria-label="Profile"][href]` + 账号菜单按钮 @handle 兜底）；右栏定位在 `src/creator/board.js` 的 `findSidebar()`（`sidebarColumn` → 搜索框 `input[aria-label="Search query"]` 向上回溯 → `[role="complementary"]`）；`position()` 的 narrow 导航同步认 `a[aria-label="Profile"]`。 1.5.58：看板对齐与样式——`src/creator/board.js` 新增 `align()`（按右栏搜索框 / 卡片实测 rect 给 `#tapepost-creator` 设左右 `padding`，narrow 清空；`position()` 每次调用），同时重写 `root.innerHTML` 里的 `<style>`（16px 圆角、统一阴影、进度条圆头、底部浅橙标签栏、暗色变量同步）。 1.5.59：爆款雷达与 X 页面增强——`hot-core.js` 新增 `trendKeys()/relatedPosts()/radar()`，`src/background/hot.js` 新增 `HOT_RADAR` 只读路由；`hot-watch.js` 的 `scanTrends()` 放开 `/explore` 限制并解析分类 / 帖子量、跳过推广位，`hot-capture.js` 在 `walk()` 中识别趋势节点并通过 `TAPEHOT_TRENDS` 转交；`src/creator/board.js` 的 footer 新增 `#radarBtn` 与 `#radar` 面板（趋势榜 → 关联帖子 → `HOT_REWRITE` 参考改写 / 复制，样式在 Shadow DOM 内）。X 页面拓宽与访问量徽标在 `src/content/x-enhance.js`（`applyXEnhance()` / `decorateXViews()` / `wbxHeatTier()`，由 `main.js` 初始化、`storage.onChanged` 热切换、`crosspost.js` 每轮扫描调用），样式在 `src/brand/surfaces.css`（`html.wbx-x-wide [data-testid="primaryColumn"]` 与 `.wbx-x-views[data-tier]`），开关 `xWide` / `xViews` 在 `popup.html`、`src/popup/settings.js`、`src/popup/panels.js`、`src/content/settings.js`。 1.5.60：X 时间线不再渲染浏览数后，`hot-watch.js` 的 `attach()` 新增 `window.__tapeViews`（`noteViews()` 汇总 `TAPEHOT_DATA` 里的 views 并从 `tapeHotStateV1` 回填，更新时派发 `tp-views-updated`），`src/content/x-enhance.js` 新增 `wbxStatusId()/wbxLocalViews()/wbxArticleViews()` 按帖子 id 取浏览量，`decorateXViews()` 改用 `wbxArticleViews()`；`hot-capture.js` 放宽 `MAX_ITEMS/MAX_BYTES/MAX_DEPTH` 并兼容 `core.screen_name`、`legacy.ext_views`。
+ 1.5.61：修 X 改版后访问量仍不显示与列宽拓宽无效——`hot-capture.js` 新增 `collectViews()/pushView()`（任意响应对象带 `rest_id` + `views.count` 即记 id→浏览量，独立于正文解析 `walk()`），新增 `TAPEHOT_VIEWS` 消息，并在 `scanSsrViews()/extractSsrHtml()` 里只读页面已加载内联 script 的 `value:"{...}"`（不发请求）；`hot-watch.js` 把 `TAPEHOT_VIEWS` 交给 `noteViews()` 写入 `window.__tapeViews`；`src/content/x-enhance.js` 新增 `WBX_SEL_REPLY/LIKE/REPOST`（`data-engagement-action` + 旧 `data-testid` + `aria-label` 兜底）、`wbxActionBar()` 改为从回复往上找到含点赞行、`wbxLikeSlot()/wbxTrailingSlot()` 把徽标插在点赞之后；`layoutXWide()` 按原生几何算列宽并给 `[data-tpw-group]` / `header[data-tpw-nav]` 与 root 变量 `--tpw-col-w/--tpw-extra/--tpw-nav-w` 赋值，`surfaces.css` 增加 `html.wbx-x-wide [data-tpw-group]`、`header[data-tpw-nav]`、`.r-1ye8kvj` 与 `sidebarColumn` 规则；临时诊断写 `tapeXDiagV1`。
+ 1.5.62：清除扩展重载后的未捕获上下文失效错误——`src/creator/session.js` 新增 `safe()/noteStale()` 统一包裹 `TapeCreator` 适配器的 runtime / storage / tabs / listen 与 `remember()`，识别 `Extension context invalidated` 后置 `dead` 跳过后续 chrome.* 调用，`sync()/activate()` 提前返回；`src/creator/board.js` 的 `readSettings()` 与 storage 监听注册改 try/catch；`src/content/clipboard.js` 的 DOWNLOAD sendMessage 补同步 try/catch。
+ 1.5.63：浏览量徽标改为连续色阶——`src/content/x-enhance.js` 新增 `WBX_RAMP` / `wbxRampPos()/wbxRampColor()/wbxRgbLum()/wbxHeatPaint()`，按 `log10(views)` 在 316→316000 间取位置（互动量取对数较大值），色带亮度严格单调下降（浅蓝→宝蓝→靛蓝→深紫→酒红→暗红），`decorateXViews()` 写入 `--wbx-vbg/--wbx-vfg/--wbx-vbd/--wbx-vsh` 与 `data-depth`，`src/brand/surfaces.css` 末尾加 `.wbx-x-views[data-wbx-ramp="1"]` 变量规则覆盖四档固定色（旧 `data-tier` 保留兜底）。
+ 1.5.64：浏览量色带改为浅灰→深红——`src/content/x-enhance.js` 的 `WBX_RAMP` 换成 10 个停靠点（浅灰→暖灰→玫瑰灰→浅红→红→深红→暗红），亮度仍严格单调下降，其余计算与变量不变。
+ 1.5.65：上下文失效兜底加固——`src/creator/session.js` 的 `start()` 捕获失效错误时置 `dead` 并静默（不再 console.warn，后续 chrome.* 全部跳过），`runtime.onMessage` 回调包 try/catch，并在非面板页注册 `window` 的 `error` / `unhandledrejection` 捕获监听，只拦截包含 Extension context invalidated 的错误；tests/creator.test.cjs 新增对应回归；同版把 `WBX_RAMP` 再调为浅灰→光亮鲜红 9 停靠点（终点 rgb(225,29,46)）。
+
+## 账号与看板
+
+src/core/creator.js 校验用户名和路由。src/creator/session.js 给增长、热点、互粉提供绑定账号的接口，切换时清理旧会话监听器。src/creator/board.js 渲染独立的 Shadow DOM。src/background/creator.js 维护后台队列、账号列表与定时器分发。修改后执行 npm run build。
+
+- 存储键、日志数据库和闹钟使用 tp:用户名: 前缀。空前缀仅用于旧版记录。无法从 X 导航识别账号时不挂载看板。用户名改名会新建分区，旧数据不会自动合并。
+- 独立面板固定到打开时的账号，可通过 ?account=用户名 指定。?account= 打开历史记录。弹窗及不带参数的入口读取最近使用的账号。AI 供应商、钱包和扩展全局设置不参与分区。
+- 默认启用看板。关闭入口在弹窗顶部。优先挂到 X 右侧栏，窄屏在个人主页导航旁显示 T。只在自己的主页、首页、探索、搜索、通知、书签和账号分析页显示。
+- 查看三个业务面板时确认顶部显示预期账号。若新账号的互粉人数为横线，先在该账号采集关注与粉丝名单。
+
+## TapePost 橙色主题
+
+标志源文件为 src/brand/mark.svg，形状由对话气泡、斜体 T 和向右箭头组成。src/brand/surfaces.css 控制注入页面与独立面板的共用样式。构建时会把 SVG 内嵌进 tapepost.css，不依赖在线图标资源。侧栏 Shadow DOM 从宿主继承 --tp-mark。以后添加雷达等页面浮层时使用独立选择器，提供带图标的品牌名，紧凑按钮可只用标志并提供含 TapePost 的标题。更新 SVG 时还需重新导出 icons 下的 PNG。
+
+## 本地验收记录
+
+核心测试 13/13。15 组专项测试 2042/2048，6 个失败是仓库外的 vote-ledger 隐私页和 Obsidian 教程仍指向 1.5.52。综合测试改动前后均为 482/532，带失败标记的日志行完全一致。遗留失败包含旧版断言、视频、图片、回复和历史行情。
+
+用临时 Chrome 和模拟 X 页面验证了双账号切换、深浅色、三个面板按钮发出的消息、折叠、窄屏、私信隐藏和退出登录。未使用真实登录账号，未测试下载服务。候选包尚未发布。

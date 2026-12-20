@@ -61,7 +61,10 @@ class MiniNode {
     this.style = {};
     this.title = '';
     this.disabled = false;
-    this.classList = { add: (c) => { this.className += ' ' + c; } };
+    this.classList = {
+      contains: (c) => String(this.className || '').split(/\s+/).includes(c),
+      add: (c) => { if (!this.classList.contains(c)) this.className += ' ' + c; }
+    };
   }
   get href() { return this.attrs.href || ''; }
   get src() { return this.attrs.src || ''; }
@@ -1918,13 +1921,11 @@ async function runCommentButtonChecks() {
     contentCtx.__card = built.card;
     vm.runInContext('injectIntoCard(__card)', contentCtx, { timeout: 3000 });
     const all = built.card._all();
-    const group = all.find((n) => n.className === 'wbx-btn-group');
-    // 1.3.1 行为变更：AI 评论按钮从推文卡片移到 X 回复填写区右侧
-    A('1.3.1：X 推文卡片不再挂 AI 评论按钮',
+    // 1.5.52：X 推文卡片右上角按钮彻底去掉，不再压住正文、遮挡内容
+    A('1.5.52：X 推文卡片不挂 AI 评论按钮',
       !all.some((n) => n.className === 'wbx-comment-btn'));
-    A('1.3.1：卡片上只保留一键转发按钮', !!group &&
-      group.children.some((c) => c.className === 'wbx-repost-btn') &&
-      !group.children.some((c) => String(c.className || '').includes('wbx-comment-btn')));
+    A('1.5.52：X 推文卡片不注入一键转发按钮（不遮挡正文）',
+      !all.some((n) => n.className === 'wbx-btn-group' || n.className === 'wbx-repost-btn'));
 
     // 真实浏览器里 innerText 会聚合子按钮文字；MiniNode 不会，这里手动模拟
     built.textNode.innerText = '这是一条用于测试 AI 评论按钮的推文正文。 一键转发';
@@ -1936,9 +1937,9 @@ async function runCommentButtonChecks() {
 
     vm.runInContext('settings.enableAiComment = false', contentCtx);
     vm.runInContext('injectIntoCard(__card)', contentCtx, { timeout: 3000 });
-    A('关闭开关后不再注入评论按钮、转发按钮仍在',
+    A('关闭开关后 X 卡片依旧无评论按钮、无转发按钮',
       !built.card._all().some((n) => n.className === 'wbx-comment-btn') &&
-      built.card._all().some((n) => n.className === 'wbx-repost-btn'));
+      !built.card._all().some((n) => n.className === 'wbx-repost-btn'));
 
     // 非 X 站点不应出现 AI 评论按钮
     resetWorld();
@@ -3211,7 +3212,7 @@ async function runPrice1413Checks() {
   const card = root && root.children[0];
   const cardText = card ? card.children.map((n) => n.textContent).join('|') : '';
   add('1.4.13 浮层显示标题 / 正文 / 点进交易所提示',
-    /TapeOut 涨粉神器/.test(cardText) && /测试提醒/.test(cardText) && /Firsto/.test(cardText));
+    /TapePost/.test(cardText) && /测试提醒/.test(cardText) && /Firsto/.test(cardText));
   add('1.4.13 浮层文字全用 textContent，不拼 HTML（防注入）',
     !alertJs.includes('innerHTML') && alertJs.includes('el.textContent'));
   card.click({ stopPropagation() {} });
@@ -4304,16 +4305,13 @@ async function runThinking1415Checks() {
 
   // ---- v1.4.10：按钮不压正文 + 写回后收拢选区 + 多句停手（真机截图复盘） ----
   const promo1410Checks = [
-    { name: '1.4.10 两个回复区按钮都移到正文上方外侧（top:-26px）',
-      ok: contentJs.includes('top:-26px !important;right:6px') &&
-          contentJs.includes('top:-26px !important;right:76px') &&
-          !/\.wbx-comment-btn\.wbx-reply-btn\{[^}]*top:2px/.test(contentJs) &&
-          !/\.wbx-promo-bar\{[^}]*top:2px/.test(contentJs) },
-    { name: '1.4.10 只在宿主裁剪溢出时放开 overflow，不无条件改 X 布局',
-      ok: contentJs.includes('function allowReplyToolsOutside(') &&
-          contentJs.includes('allowReplyToolsOutside(host);') &&
-          contentJs.includes('.wbx-reply-tools-host{overflow:visible !important;}') &&
-          contentJs.includes("String(cs.overflow || '').indexOf('hidden')") },
+    { name: '回复按钮在宿主内独占一行，避开外层滚动裁剪和正文',
+      ok: [6, 76, 182].every(right => contentJs.includes('top:4px !important;right:' + right + 'px')) &&
+          contentJs.includes('padding-top:30px !important') },
+    { name: '仅有工具的回复框预留高度，不修改滚动区域',
+      ok: contentJs.includes("host.classList.add('wbx-reply-tools-host')") &&
+          contentJs.includes('.wbx-reply-tools-host:has(> .wbx-reply-btn, > .wbx-promo-bar, > .wbx-bluev-bar)') &&
+          !contentJs.includes('allowReplyToolsOutside(host)') },
     { name: '1.4.10 写回结束统一收拢选区，不留灰色选中块',
       ok: contentJs.includes('function collapseReplySelection(') &&
           applyQuickBody.includes('collapseReplySelection();') &&

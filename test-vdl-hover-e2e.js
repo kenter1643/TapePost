@@ -58,7 +58,7 @@ async function main() {
     runtime: {
       onMessage: { addListener: (fn) => listeners.push(fn) },
       onInstalled: event(), onStartup: event(), onConnect: event(),
-      getManifest: () => ({ version: '1.5.51' }),
+      getManifest: () => ({ version: '1.5.52' }),
       getURL: (p) => 'chrome-extension://fake/' + p,
       sendMessage: noop, lastError: null, id: 'fake'
     },

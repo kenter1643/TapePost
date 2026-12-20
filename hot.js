@@ -7,6 +7,8 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
   var Core = window.HotCore;
   if (!Core) return;
 
@@ -30,7 +32,7 @@
     };
   }
   function version() {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.51'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.65'; }
   }
   function send(msg) {
     return new Promise(function (resolve) {
@@ -414,4 +416,7 @@
   renderStyles();
   try { $('hotVer').textContent = 'v' + version(); } catch (e) {}
   loadAll(false).catch(function () { say('读取本机榜单失败，请重新加载扩展后再打开本页。', true); });
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

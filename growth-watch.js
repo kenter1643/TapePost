@@ -141,8 +141,14 @@
 
   // ------------------------------------------------------------ 浏览器侧接线
   if (typeof document === 'undefined' || typeof location === 'undefined') return;
+
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
+  const listen = session ? session.on : (el, ...args) => el.addEventListener(...args);
+  const repeat = session ? session.interval : (...args) => setInterval(...args);
   if (root.__tapeGrowthWatchOn) return;
   root.__tapeGrowthWatchOn = true;
+  if (session) session.dispose(() => { delete root.__tapeGrowthWatchOn; });
   if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
 
   // 1.5.31：保留精确 testid（旧版 X），追加前缀变体兼容 X 新版给 testid 加后缀的改版；
@@ -244,6 +250,7 @@
     return r;
   }
   function layout() {
+    if (session && !session.live()) return;
     layoutQueued = false;
     try {
       if (!hintData || !hintData.on) {
@@ -341,14 +348,16 @@
   } catch (e) {}
   // X 是单页应用，按钮随时出现 / 消失：DOM 变化时最多每 250ms 重排一次，滚动和缩放时按帧跟随
   try {
-    new MutationObserver(function () {
+    const observer = new MutationObserver(function () {
       if (mutTimer) return;
       mutTimer = setTimeout(function () { mutTimer = 0; queueLayout(); }, 250);
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    if (session) session.dispose(() => { observer.disconnect(); if (hintRoot) hintRoot.remove(); });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) {}
-  root.addEventListener('scroll', queueLayout, { capture: true, passive: true });
-  root.addEventListener('resize', queueLayout, { passive: true });
-  setInterval(function () { if (hintData) setProgress(lastState()); }, 60000);   // 过了零点角标归零
+  listen(root, 'scroll', queueLayout, { capture: true, passive: true });
+  listen(root, 'resize', queueLayout, { passive: true });
+  repeat(function () { if (hintData) setProgress(lastState()); }, 60000);   // 过了零点角标归零
   var stateCache = null;
   function lastState() { return stateCache; }
   function finish(p, status, reason) {
@@ -366,7 +375,7 @@
   // 失败提示优先 → 成功提示 / 输入框清空 / 弹窗关闭（需过冷静期）→ 成功；
   // 用户手动删字不算；15 秒没动静或页面卸载 → 未确认（不计数，只进日志）。
   function watch(p) {
-    p.timer = setInterval(function () {
+    p.timer = repeat(function () {
       try {
         // 新出现的提示里，失败优先于成功，先找一遍失败
         var toasts = toastNodes().filter(function (n) { return p.before.indexOf(n) < 0; });
@@ -416,7 +425,7 @@
 
   // 页面卸载（关标签 / intent 窗发出后跳转）时：之前已确认成功的才算成功，
   // 否则一律记「未确认」——关标签本身不是发送成功的证据，绝不当成 +1。
-  root.addEventListener('pagehide', function () {
+  listen(root, 'pagehide', function () {
     pending.slice().forEach(function (p) {
       finish(p, 'unknown', 'unload');
     });
@@ -424,7 +433,7 @@
 
   // 点击发送后，如果用户自己继续在输入框里按 Backspace/Delete 删字或输入，
   // 说明是人在手动改内容，这时输入框被清空不能当作「X 发送成功」。
-  document.addEventListener('keydown', function (e) {
+  listen(document, 'keydown', function (e) {
     if (!pending.length || !e.key) return;
     if (e.key === 'Backspace' || e.key === 'Delete' || e.key.length === 1) {
       var a = document.activeElement;
@@ -434,13 +443,13 @@
     }
   }, true);
 
-  document.addEventListener('click', function (e) {
+  listen(document, 'click', function (e) {
     var btn = findSendButton(e.target);
     if (btn) report(btn);
   }, true);
 
   // Ctrl / ⌘ + Enter 快捷发送：找同一个输入区里的发送按钮
-  document.addEventListener('keydown', function (e) {
+  listen(document, 'keydown', function (e) {
     if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
     var a = document.activeElement;
     if (!a || !a.closest || !a.closest(EDITOR_SEL)) return;
@@ -453,4 +462,7 @@
     if (btn) report(btn);
     else log('按了 Ctrl/⌘+Enter，但没找到这个输入框对应的发送按钮');
   }, true);
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

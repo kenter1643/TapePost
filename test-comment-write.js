@@ -312,6 +312,9 @@ function pickerEnv(o) {
     onAiComment: () => {},
     aiProviderName: () => 'DeepSeek API', aiShortName: () => 'DeepSeek',
     isApiAiMode: () => true, commentCountNow: () => 5,
+    // 1.5.55：候选面板新增风格下拉，沙箱补上 grok.js 里的风格常量与读写桩
+    COMMENT_STYLE_OPTIONS: [['auto', '多风格混搭'], ['quick', '简洁直接']],
+    commentStyleNow: () => 'auto', commentStyleLabel: (v) => v,
     __opened: 0
   };
   doc._toasts = [];

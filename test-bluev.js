@@ -1,4 +1,4 @@
-/* TapePost 1.5.51 · 蓝V新人 100 句语料 + 默认复制模式 + X 改版回复框判定专项自检
+/* TapePost 1.5.55 · 蓝V新人 互动语料 + 写入与复制 + X 改版回复框判定专项自检
  * 运行：node test-bluev.js   （不进 Chrome Web Store 商店包）
  * 方式：require 真实 bluev.js / sites.js；vm 加载从 content.js 抽取的真实判定函数。
  */
@@ -18,9 +18,9 @@ const eq = (name, a, b) => ok(name, a === b, String(a) + ' !== ' + String(b));
 
 // ---------------------------------------------------------------- 1. 语料合规
 const B = require('./bluev.js');
-ok('内置语料 100 句（四类各 25 句）', B.LINES.length === 100 &&
-  Object.keys(B.CATEGORIES).length === 4 &&
-  Object.values(B.CATEGORIES).every((x) => x.length === 25));
+ok('内置语料 120 句（六类各 20 句）', B.LINES.length === 120 &&
+  Object.keys(B.CATEGORIES).length === 6 &&
+  Object.values(B.CATEGORIES).every((x) => x.length === 20));
 eq('语料无重复', new Set(B.LINES).size, B.LINES.length);
 ok('单句不超过 110 字', B.LINES.every((l) => B.cpLen(l) <= B.MAX_LINE_CHARS));
 ok('全文不超过 260 字上限', B.MAX_CHARS === 260);
@@ -28,38 +28,34 @@ ok('全文不超过 260 字上限', B.MAX_CHARS === 260);
 const RISK = /https?:\/\/|www\.|\.com|\.cn\b|价格|涨幅|收益|稳赚|包赚|买入|卖出|投资建议|加我|私信|转发抽奖|点赞抽奖| guaranteed/i;
 ok('内置语料不含链接 / 收益承诺 / 导流 / 诱导互动',
   B.LINES.every((l) => !RISK.test(l)), B.LINES.filter((l) => RISK.test(l)).join(' | '));
-// 1.5.50 内容口径：每条都带「蓝V新人」，且都围绕原创 / 好文章
-ok('每条都带「蓝V新人」关键词',
-  B.LINES.every((l) => l.indexOf('蓝V新人') >= 0),
-  B.LINES.filter((l) => l.indexOf('蓝V新人') < 0).join(' | '));
-ok('每条都围绕原创 / 好文章',
-  B.LINES.every((l) => /原创|好文|好文章/.test(l)),
-  B.LINES.filter((l) => !/原创|好文|好文章/.test(l)).join(' | '));
-ok('四类主题都在（感谢 / 鼓励 / 新号自述 / 交流请教）',
-  /感谢/.test(B.CATEGORIES.thanks.join('')) &&
-  /鼓励|期待|加油|支持/.test(B.CATEGORIES.encourage.join('')) &&
-  /新人|起步|报到|认证/.test(B.CATEGORIES.newcomer.join('')) &&
-  /请教|交流|想问|好奇/.test(B.CATEGORIES.exchange.join('')));
-
+ok('内置语料是向新人提问的短句（统一加前缀后由 B.pool 输出）', B.LINES.every(l => l.endsWith('？') && !l.includes('蓝V新人')));
+ok('1.5.55：输出统一以「蓝V新人，」开头（内置与自定义都加）',
+  B.PREFIX === '蓝V新人，' && B.pool({}).every(l => l.startsWith('蓝V新人，')) &&
+  B.pool({ bluevCustom: '甲\n乙' }).every(l => l.startsWith('蓝V新人，')) &&
+  B.pool({ bluevCustom: '蓝V新人，已有前缀\n乙' })[0] === '蓝V新人，已有前缀');
+ok('欢迎、鼓励、赞美和故事提问', ['欢迎','加油','喜欢','故事'].every(k => B.LINES.some(l => l.includes(k))));
+eq('自定义相同句去重', B.pool({bluevCustom:'甲\n甲'}).length,1);
 // ---------------------------------------------------------------- 2. 自定义与随机
-eq('自定义空时回退内置 100 句', B.pool({ bluevCustom: '' }).length, 100);
-eq('自定义按行解析、去空行', B.pool({ bluevCustom: '甲句\n\n乙句\n  丙句  ' }).join('|'), '甲句|乙句|丙句');
+eq('自定义空时回退内置 120 句', B.pool({ bluevCustom: '' }).length, 120);
+eq('自定义按行解析、去空行、统一加前缀', B.pool({ bluevCustom: '甲句\n\n乙句\n  丙句  ' }).join('|'), '蓝V新人，甲句|蓝V新人，乙句|蓝V新人，丙句');
+eq('自定义已有前缀不重复加', B.pool({ bluevCustom: '蓝V新人，甲句' })[0], '蓝V新人，甲句');
 ok('自定义超过 100 行截断', B.parseCustom(Array.from({ length: 120 }, (_, i) => '句' + i).join('\n')).length === B.MAX_CUSTOM_LINES);
-ok('自定义优先于内置', B.pool({ bluevCustom: '自定义一\n自定义二' }).every((x) => x.indexOf('自定义') === 0));
+ok('自定义优先于内置', B.pool({ bluevCustom: '自定义一\n自定义二' }).every((x) => x.indexOf('自定义') > 0));
 
 let seq = [0, 0.25, 0.5, 0.75, 0.99];
 const rng = () => seq.shift();
-ok('pick 走可注入 rng', B.pick({}, null, rng) === B.LINES[0]);
+ok('pick 走可注入 rng', B.pick({}, null, rng) === B.PREFIX + B.LINES[0]);
 ok('pick 排除上一句（池只剩 1 句时仍返回它）',
-  B.pick({ bluevCustom: '只有一句' }, '只有一句') === '只有一句');
-ok('pick 在自定义池内 picks', B.pick({ bluevCustom: 'A\nB\nC' }, null, () => 0.4) === 'B');
-ok('contains 只认内置整句', B.contains(B.LINES[0]) && !B.contains('随便一句'));
+  B.pick({ bluevCustom: '只有一句' }, '蓝V新人，只有一句') === '蓝V新人，只有一句');
+ok('pick 在自定义池内 picks', B.pick({ bluevCustom: 'A\nB\nC' }, null, () => 0.4) === '蓝V新人，B');
+ok('contains 认内置整句（带不带前缀都认），不认随便一句',
+  B.contains(B.LINES[0]) && B.contains(B.PREFIX + B.LINES[0]) && !B.contains('随便一句'));
 
 // ---------------------------------------------------------------- 3. 页面接线
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.51', manifest.version, '1.5.51');
+eq('manifest 版本 1.5.65', manifest.version, '1.5.65');
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
   return js.includes('bluev.js') && js.indexOf('bluev.js') < js.indexOf('content.js');
@@ -80,12 +76,11 @@ ok('蓝V按钮写回复用 rewriteReplyOnce + 写后校验 + 恢复原文',
   /rewriteReplyOnce\(input, finalText\)/.test(content.match(/function applyQuickBluev[\s\S]*?\n\}/)[0]) &&
   /rewriteReplyOnce\(input, full\)/.test(content.match(/function applyQuickBluev[\s\S]*?\n\}/)[0]));
 ok('蓝V按钮文字不污染转发正文', /'蓝V'/.test(content) && /wbx-bluev-btn/.test(content));
-// 1.5.51：默认复制模式 —— 不碰 X 编辑器 + 一次性迁移
-ok('默认复制模式开启（promoCopyOnly: true）', /promoCopyOnly: true/.test(content) && /promoCopyOnly: true/.test(popupJs));
-ok('有一次性迁移且不覆盖用户之后的选择', /function migrateCopyOnly151\(\)/.test(content) &&
-  /migrateCopyOnly151\(\);/.test(content) && /copyOnlyMigrated151/.test(content));
-ok('复制分支提示为「复制模式」+ Cmd\/Ctrl+V', /复制模式：合规话术已复制/.test(content) &&
-  /复制模式：推广句已复制/.test(content));
+// 1.5.55：橙色「T」推广按钮下线，蓝V保留
+ok('1.5.55：T 按钮 / 复制模式迁移已下线（注入、默认值、弹窗开关都不再有 T）',
+  !/promoQuickButtons/.test(content) && !/promoCopyOnly/.test(content) && !/migrateCopyOnly151/.test(content) &&
+  !/wbx-promo-btn/.test(content) && !/promoCopyOnly/.test(popupJs) && !/promoQuickButtons/.test(popupHtml));
+ok('蓝V按钮保留且复制提示仍在', /已复制，可按 ⌘V/.test(content) && /wbx-bluev-btn/.test(content));
 
 // ---------------------------------------------------------------- 4. X 改版回复框判定（真实函数）
 function grab(name) {
@@ -185,6 +180,75 @@ const call = (g, expr) => vm.runInContext(expr, g);
 {
   const c = chain({ role: 'textbox', contenteditable: 'true' }, '', ['回复']);
   ok('中文发送按钮「回复」可判定', call(makeCtx([c.input]), '__find()').length === 1);
+}
+
+// 用真实按钮事件和可控的编辑器、剪贴板跑一轮，包含重载和换帖。
+{
+  const input = { innerText: '第一行\n我的想法' };
+  let saved, copied, rich = false, rejected = false;
+  function load(custom = '') {
+    const handlers = {};
+    const node = () => ({
+      children: [], appendChild(c) { this.children.push(c); c.parentElement = this; },
+      addEventListener(k, fn) { handlers[k] = fn; }
+    });
+    const ctx = {
+      SITE: { id: 'x' }, WBX_VERSION: '', TapeBlueV: B, TapePromo: require('./promo.js'),
+      settings: { promoCopyOnly: true, bluevCustom: custom },
+      document: { createElement: node }, ensureRelative() {},
+      chrome: { storage: { local: {
+        get(k, cb) { cb({bluevRound: saved}); },
+        async set(data) { saved = data.bluevRound; }
+      }, onChanged: {addListener(){}} } },
+      promoInputFor: bar => bar.__wbxInput, replyHasRichContent: () => rich,
+      replyPlainText: el => el.innerText.replace(/\n/g, ''),
+      rewriteReplyOnce(el, text) { if (rejected) return false; el.innerText = text; return true; },
+      async copyTextFallback(t) { copied = t; return true; },
+      showToast() {}, collapseReplySelection() {}
+    };
+    vm.runInNewContext(grab('normReplyText') + read('src/content/bluev.js'), ctx);
+    ctx.injectBluevBar({host:node(),input});
+    return (type='click', shiftKey=false) => handlers[type]({shiftKey,preventDefault(){},stopPropagation(){}});
+  }
+  let click = load();
+  const body = input.innerText;
+  click();
+  const first = copied;
+  eq('默认直接写入并复制，保留分段', input.innerText, body + '\n\n' + first);
+  click();
+  ok('再点更换不叠加', first !== copied && input.innerText === body + '\n\n' + copied);
+  const second = copied;
+  copied = null;
+  click('click', true);
+  ok('Shift 点击复制当前句，不改草稿', copied === second && input.innerText === body + '\n\n' + second);
+  click('contextmenu');
+  eq('右键只移除附加句',input.innerText,body);
+  const used = new Set([first,second]);
+  let valid = true;
+  for (let i=2;i<B.LINES.length;i++) {
+    if (i===35) click=load();
+    input.innerText='';
+    click();
+    valid = valid && copied === input.innerText && B.contains(copied);
+    used.add(copied);
+  }
+  ok('换帖和重载后一轮无重复', valid && used.size === B.LINES.length);
+  const last = copied;
+  input.innerText = body;
+  rich=true; click();
+  ok('跨轮避开上一句，富文本仅复制',copied!==last && input.innerText===body);
+  rich=false; rejected=true; copied=null; click();
+  ok('写入被拒后仅复制',B.contains(copied) && input.innerText===body);
+  rejected=false;
+  click=load('行\n行');
+  input.innerText='我说这事可行';
+  click();
+  ok('点击蓝V写入回复带「蓝V新人，」前缀', copied === '蓝V新人，行' && input.innerText === '我说这事可行\n\n蓝V新人，行');
+  eq('自定义短句不误删正文后缀',input.innerText,'我说这事可行\n\n蓝V新人，行');
+  click();
+  eq('单句池再次点击不能误删',input.innerText,'我说这事可行\n\n蓝V新人，行');
+  input.innerText=body; copied=null; click('click', true);
+  ok('Shift 可只取新句',copied==='蓝V新人，行' && input.innerText===body);
 }
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败' + (fail === 0 ? ' ✓' : ''));

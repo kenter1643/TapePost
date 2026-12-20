@@ -513,7 +513,10 @@
     var prompt = ensurePost(r.prompt, vars, tpl);
     var head = opts.noUntrusted ? [] : [UNTRUSTED_RULE];
     if (c.includeStrategy) head.push(strategyBlock(c));
-    if (c.includeStyles) head.push(styleBlock(opts.count));
+    /* 1.5.54：显式风格预设（非空 styleOverride）时用单一风格块替换「5 种风格混搭」；
+     * 用户关了 includeStyles 但显式选了风格预设，也要把风格块加回去。 */
+    if (c.includeStyles) head.push(opts.styleOverride || styleBlock(opts.count));
+    else if (opts.styleOverride) head.push(opts.styleOverride);
     head.push(qualityBlock(c, opts.count));
     if (opts.modeNote) head.push('【本次模式】' + opts.modeNote);
     /* 最后再扫一遍完整提示词：用户自定义模板、模式说明或未来新增提示块里

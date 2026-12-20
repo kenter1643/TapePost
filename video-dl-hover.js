@@ -202,6 +202,7 @@
     if (btn && btn.isConnected) return btn;
     btn = document.createElement('div');
     btn.className = PREFIX + '-btn';
+    btn.title = 'TapePost · 视频下载';
     btn.setAttribute('role', 'button');
     btn.setAttribute('tabindex', '0');
     btn.style.display = 'none';
@@ -239,9 +240,10 @@
     try { r = video.getBoundingClientRect(); } catch (e) { return; }
     if (!r || r.width < 80 || r.height < 60) { hide(); return; }
     // fixed 定位，跟随视频右上角；不修改页面 DOM 结构。
-    btn.style.left = Math.max(8, Math.min(r.right - 116, window.innerWidth - 130)) + 'px';
-    btn.style.top = Math.max(8, r.top + 8) + 'px';
     btn.style.display = 'block';
+    var width = btn.offsetWidth || 116;
+    btn.style.left = Math.max(8, Math.min(r.right, window.innerWidth) - width - 8) + 'px';
+    btn.style.top = Math.max(8, r.top + 8) + 'px';
   }
 
   /* 1.5.48：找到「用户鼠标所在这个 video」对应的单条内容地址，而不是整页地址。

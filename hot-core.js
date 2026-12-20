@@ -432,14 +432,17 @@
   }
   function cleanTrend(raw, now) {
     if (!raw || typeof raw !== 'object') return null;
+    // 1.5.59：推广/广告位不进榜单；兼容走势响应里的 tweet_count 字段
+    if (raw.promoted || raw.promoted_content) return null;
     var name = text(raw.name != null ? raw.name : (raw.trend != null ? raw.trend : raw.text), 80);
     if (!name) return null;
     var r = Math.round(num(raw.rank));
+    var cnt = raw.count != null ? raw.count : (raw.tweetCount != null ? raw.tweetCount : raw.tweet_count);
     return {
       name: name,
       rank: r > 0 ? r : 0,
-      category: text(raw.category, 40),
-      count: toCount(raw.count != null ? raw.count : raw.tweetCount),
+      category: text(raw.category != null ? raw.category : raw.context, 40),
+      count: toCount(cnt),
       url: safeTrendUrl(raw.url, name),
       seenAt: Number(now) || Date.now()
     };
@@ -509,6 +512,69 @@
       count: list.length, up: up, down: down, fresh: fresh,
       updatedAt: cur ? num(cur.at) : 0, day: cur ? cur.day : '',
       snapshots: snaps.length
+    };
+  }
+
+  /* ---------- 1.5.59：爆款雷达（X 趋势榜 + 关联帖子） ----------
+   * 只读本机已有趋势快照与榜单帖子，不发请求、不估算热度。
+   * 按趋势词（去掉 # 号 / 引号后）匹配帖子正文与作者；匹配不到时由调用方用
+   * topPosts 兜底，保证雷达里总能看到本机最热的帖子。 */
+  function trendKeys(name) {
+    var s = String(name || '').toLowerCase().replace(/^[#＃]+/, '')
+      .replace(/[\u300c\u300d\u300e\u300f\u201c\u201d"'\u2018\u2019()\uff08\uff09\[\]\u3010\u3011]/g, ' ');
+    var parts = s.split(/[\s,\uff0c\u3002.!\uff01?\uff1f:\uff1a+\uff0b\u00b7|/\\-]+/).filter(Boolean);
+    var out = [], seen = Object.create(null);
+    function add(k) { k = String(k || '').trim(); if (k.length < 2 || seen[k]) return; seen[k] = 1; out.push(k); }
+    if (parts.length) add(parts.join(' '));
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (/[\u3400-\u9fff]/.test(p)) { if (p.length >= 2) add(p); }
+      else if (p.length >= 3) add(p);
+    }
+    return out;
+  }
+  function relatedPosts(trend, items, limit) {
+    var keys = trendKeys(trend && trend.name);
+    var out = [], list = Array.isArray(items) ? items : [];
+    if (!keys.length) return out;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      var hay = (String(it.text || '') + ' ' + String(it.author || '')).toLowerCase();
+      for (var j = 0; j < keys.length; j++) {
+        if (hay.indexOf(keys[j]) !== -1) { out.push(it); break; }
+      }
+    }
+    return out.slice(0, Math.max(1, Math.min(10, Math.round(num(limit) || 3))));
+  }
+  function radarPost(it) {
+    return {
+      id: it.id, url: it.url, author: it.author, name: it.name,
+      text: text(it.text, 200), createdAt: num(it.createdAt), seenAt: num(it.seenAt),
+      likes: num(it.likes), replies: num(it.replies), reposts: num(it.reposts), views: num(it.views),
+      velocity: num(it.velocity), velocityTier: it.velocityTier, topic: it.topic, topicLabel: it.topicLabel,
+      score: num(it.score), source: it.source
+    };
+  }
+  function radar(state, now, opts) {
+    var t = Number(now) || Date.now();
+    var s = normalizeState(state, t);
+    var o = opts || {};
+    var trendLimit = Math.max(1, Math.min(30, Math.round(num(o.trendLimit) || 8)));
+    var postLimit = Math.max(1, Math.min(6, Math.round(num(o.postLimit) || 3)));
+    var all = rank(s, t, { topic: 'all', sort: 'hot', limit: 120, hours: s.config.windowHours, minScore: s.config.minScore });
+    var trends = trendsOf(s, t, { limit: trendLimit }).map(function (tr) {
+      return {
+        name: tr.name, rank: tr.rank, category: tr.category, count: tr.count,
+        url: tr.url, change: tr.change, delta: tr.delta,
+        posts: relatedPosts(tr, all, postLimit).map(radarPost)
+      };
+    });
+    return {
+      trends: trends,
+      topPosts: all.slice(0, postLimit).map(radarPost),
+      summary: trendSummary(s, t),
+      updatedAt: (s.trends && num(s.trends.updatedAt)) || 0,
+      lastScanAt: num(s.lastScanAt)
     };
   }
 
@@ -591,7 +657,7 @@
     var n = sum && sum.today ? sum.today : 0;
     var head = top && top.text ? text(top.text, 46) : '';
     return {
-      title: 'TapeOut 涨粉神器 · 今日热点',
+      title: 'TapePost · 今日热点',
       message: '今日已收 ' + n + ' 条热门帖子' + (head ? '，最热：' + head : '') + '。点开可选题材一键改写。',
       contextMessage: '只在本机检索与保存，不主动向 X 发请求'
     };
@@ -607,6 +673,7 @@
     cleanTweet: cleanTweet, mergeItem: mergeItem, ingest: ingest, score: score,
     velocityTier: velocityTier, velocityLabel: velocityLabel,
     cleanTrend: cleanTrend, ingestTrends: ingestTrends, trendsOf: trendsOf, trendSummary: trendSummary,
+    trendKeys: trendKeys, relatedPosts: relatedPosts, radar: radar,
     rank: rank, summary: summary, withRewrite: withRewrite, notifyText: notifyText
   };
 });

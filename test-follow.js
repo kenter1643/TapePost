@@ -99,7 +99,7 @@ ok('新增段是 ISOLATED world / document_idle', !manifest.content_scripts[2].w
   manifest.content_scripts[2].run_at === 'document_idle');
 ok('新增段以 follow-core.js 打头再注入 follow-bridge.js', (() => {
   const js = manifest.content_scripts[2].js;
-  return js[0] === 'follow-core.js' && js[1] === 'follow-bridge.js';
+  return js[0] === 'follow-core.js' && js[1] === 'creator.js' && js[2] === 'follow-bridge.js';
 })());
 NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).forEach((f) => ok('新运行时文件存在 ' + f, exists(f)));
 ok('第三段注入 follow-overlay.js 与 follow-overlay.css', (() => {
@@ -109,9 +109,9 @@ ok('第三段注入 follow-overlay.js 与 follow-overlay.css', (() => {
 ok('浮层是静态 content_scripts，不走动态注入路径',
   /follow-overlay\.js/.test(JSON.stringify(manifest.content_scripts)) &&
   !/executeScript/.test(overlayJs) && !/insertCSS/.test(overlayJs));
-ok('第三段仍以 core / bridge 打头，浮层排在最后', (() => {
+ok('第三段仍以 core / creator / bridge 打头，浮层排在最后', (() => {
   const js = manifest.content_scripts[2].js;
-  return js[0] === 'follow-core.js' && js[1] === 'follow-bridge.js' &&
+  return js[0] === 'follow-core.js' && js[1] === 'creator.js' && js[2] === 'follow-bridge.js' &&
     js[js.length - 1] === 'follow-overlay.js';
 })());
 ok('弹窗有F注分析入口按钮', /id="openFollow"/.test(popHtml) &&
@@ -175,8 +175,8 @@ ok('credential_handling_note 说明 follow-capture / follow-overlay 不读凭证
   /follow-overlay\.js/.test(listing.credential_handling_note) &&
   /不读取任何请求头/.test(listing.credential_handling_note));
 ok('data_usage_form_answers 以 1.5.26 补充开头', listing.data_usage_form_answers.startsWith('【' + CUR + ' 补充】'));
-ok('发布清单指向 ' + CUR + ' 包 / 57 文件', listing.pre_submit_checklist.some((x) =>
-  vRe('TapePost_', '_store\\.zip（57 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 59 文件', listing.pre_submit_checklist.some((x) =>
+  vRe('TapePost_', '_store\\.zip（59 文件').test(x)));
 ok('发布清单新增页面扫描浮层核对项', listing.pre_submit_checklist.some((x) =>
   /页面内扫描浮层/.test(x) && /绝不自动取F/.test(x)));
 ok('发布清单新增F注分析核对项', listing.pre_submit_checklist.some((x) =>
@@ -496,7 +496,7 @@ if (fs.existsSync(zipPath)) {
     off = start + csize;
   }
   const names = Object.keys(entries);
-  eq('商店包 57 文件（1.5.49 新增 bluev.js，1.5.51 改默认行为不增文件）', names.length, 57);
+  eq('商店包 59 文件（1.5.49 新增 bluev.js，1.5.53 新增 creator.js 和 tapepost.css）', names.length, 59);
   ok('全部新增运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => names.includes(f)));
   ok('测试脚本不进包', names.every((n) => !n.startsWith('test-')));
   ok('根目录即 manifest.json', names.includes('manifest.json'));
@@ -898,7 +898,7 @@ async function overlayChecks() {
     !/window\.fetch|\bfetch\s*\(|XMLHttpRequest|ct0|Authorization|document\.cookie/i.test(overlayCode));
   ok('后台注册 TAPEFOLLOW_OPEN_PANEL，只打开扩展自己的 follow.html',
     /TAPEFOLLOW_OPEN_PANEL/.test(bgSrc) &&
-    /getURL\('follow\.html'\)/.test(bgSrc) &&
+    /getURL\(CreatorKeys\.panel\(page, msg\.account\)\)/.test(bgSrc) && /'growth','follow','hot'/.test(bgSrc) &&
     /chrome\.tabs\.create/.test(bgSrc));
   ok('浮层只写三个本机键，绝不写 followTask',
     /followCapture/.test(overlayJs) && /followScanAnchor/.test(overlayJs) &&
@@ -1189,10 +1189,11 @@ function errorGuardChecks() {
     !/[^\w](render|markRows|startScan|stopScan|pickVisible)\(\);/.test(overlayJs));
   ok('分析面板 async 事件回调统一 safe 包装、顶层 refresh 有 catch',
     /function safe\(fn\)/.test(followJs) && /refresh\(\)\.catch\(swallow\)/.test(followJs));
-  ok('后台价格模块三个 storage 包装都读取 lastError',
+  ok('后台价格使用共享存储，三个存储回调都读取 lastError',
     /function syncGet\(key\)[\s\S]{0,300}lastError/.test(bgSrc) &&
-    /function localGet\(key, fallback\)[\s\S]{0,300}lastError/.test(bgSrc) &&
-    /function localSet\(obj\)[\s\S]{0,300}lastError/.test(bgSrc));
+    /function localGet\(key, fallback\)[\s\S]{0,100}readLocal\(key\)/.test(bgSrc) &&
+    /function readLocal\(keys\)[\s\S]{0,300}lastError/.test(bgSrc) &&
+    /function writeLocal\(values\)[\s\S]{0,300}lastError/.test(bgSrc));
   ok('弹窗 / 内容脚本 / 生态面板的关键回调同步读取 lastError',
     (popJs.match(/void \(chrome\.runtime && chrome\.runtime\.lastError\)/g) || []).length >= 8 &&
     /void \(chrome\.runtime && chrome\.runtime\.lastError\)/.test(contentJs) &&
@@ -2130,7 +2131,35 @@ function realDataChecks() {
     /void \(chrome\.runtime && chrome\.runtime\.lastError\)/.test(followJs));
 }
 
-persistenceChecks().then(overlayChecks).then(scanChecks).then(visualChecks).then(newDomChecks).then(autoMarkChecks).then(errorGuardChecks).then(sweepChecks).then(freshnessChecks).then(reviewFixChecks).then(quietSignalChecks).then(recheckChecks).then(pageMarkChecks).then(realDataChecks).then(function () {
+function creatorChecks() {
+  return Promise.resolve().then(() => {
+    const core = read('src/core/creator.js'), board = read('src/creator/board.js');
+    const C = require('./src/core/creator.js');
+    const mk = (hrefs) => ({ querySelectorAll: () => hrefs.map((h) => ({ getAttribute: () => h })), querySelector: () => null });
+    ok('1.5.57：账号识别除旧 data-testid 外还认 aria-label=Profile 的导航链接', /a\[aria-label="Profile"\]\[href\]/.test(core) && C.detect(mk(['/YikunChen1983'])) === 'yikunchen1983');
+    ok('1.5.57：账号识别有账号菜单按钮 @handle 兜底', /Account menu/.test(core) && C.detect({ querySelectorAll: () => [], querySelector: () => ({ textContent: '昆哥 @YikunChen1983' }) }) === 'yikunchen1983');
+    ok('1.5.57：右栏定位除 sidebarColumn 外按搜索框位置回溯 + role=complementary 兜底', /function findSidebar\(\)/.test(board) && /Search query/.test(board) && /role="complementary"/.test(board));
+    ok('1.5.57：账号不唯一 / 找不到时仍保持不渲染', C.detect(mk(['/a_b', '/c_d'])) === '' && C.detect(mk([])) === '');
+    ok('1.5.58：看板对齐——align() 按右栏搜索框 / 卡片实测左右边界给 host 加左右 padding，narrow 清空', /function align\(side\)/.test(board) && /host\.style\.paddingLeft/.test(board) && /host\.style\.paddingRight/.test(board) && /role="search"/.test(board) && /align\(side\)/.test(board));
+    ok('1.5.58：看板样式精修——16px 圆角与柔和阴影，去掉旧 20px 20px 20px 5px 直角', /section\{border-radius:16px/.test(board) && /--shadow:/.test(board) && !/border-radius:20px 20px 20px 5px/.test(board));
+    ok('1.5.59：看板爆款雷达——右侧展开 X 榜单、关联帖子与参考改写', /id="radarBtn"/.test(board) && /id="radar"/.test(board) && /data-trend=/.test(board) && /data-rw=/.test(board) && /参考改写/.test(board) && /HOT_RADAR/.test(board) && /HOT_REWRITE/.test(board) && /topPosts/.test(board));
+    const cjs = read('content.js'), tcss = read('tapepost.css'), pop = read('popup.html');
+    ok('1.5.59：X 页面拓宽与访问量徽标——primaryColumn 放宽、四档热度颜色、弹窗开关', /wbx-x-wide/.test(cjs) && /wbx-x-views/.test(cjs) && /wbxHeatTier/.test(cjs) && /wbxReadViews/.test(cjs) &&
+      /html\.wbx-x-wide \[data-testid="primaryColumn"\]/.test(tcss) && /\.wbx-x-views\[data-tier="hot"\]/.test(tcss) && /\.wbx-x-views\[data-tier="warm"\]/.test(tcss) &&
+      /wbxClearViewBadges/.test(cjs) && /id="xWide"/.test(pop) && /id="xViews"/.test(pop) && /xWide: true/.test(read('src/content/settings.js')));
+    ok('1.5.60：X 时间线浏览量改用本页只读映射（DOM 读不到时按帖子 id 取 X 自身响应里的 views.count）', /wbxLocalViews/.test(cjs) && /wbxArticleViews/.test(cjs) && /wbxStatusId/.test(cjs) && /window\.__tapeViews/.test(cjs) && /tp-views-updated/.test(cjs) &&
+      /__tapeViews/.test(read('hot-watch.js')) && /function noteViews\(/.test(read('hot-watch.js')) && /TAPEHOT_DIAG/.test(read('hot-watch.js')) &&
+      /MAX_ITEMS = 160/.test(read('hot-capture.js')) && /MAX_BYTES = 32 \* 1024 \* 1024/.test(read('hot-capture.js')) && /core\.screen_name/.test(read('hot-capture.js')));
+    ok('1.5.65：色带改为浅灰→光亮鲜红（WBX_RAMP 首尾停靠点为浅灰 232,235,238 与鲜红 225,29,46），并加固上下文失效兜底（全局 error / unhandledrejection 拦截、start 捕获失效即 dead）', /\[232, 235, 238\]/.test(cjs) && /\[225, 29, 46\]/.test(cjs) && /\[251, 125, 130\]/.test(cjs) && /浅灰 → 光亮鲜红/.test(cjs) && /unhandledrejection/.test(read('creator.js')) && /stopImmediatePropagation/.test(read('creator.js')) && /noteStale\(error\)/.test(read('creator.js'))),
+    ok('1.5.63：访问量徽标连续色阶——按 log10(浏览量) 取位置、色带亮度单调下降、变量写入徽标并由 CSS 覆盖旧四档色', /var WBX_RAMP/.test(cjs) && /function wbxRampPos/.test(cjs) && /function wbxRampColor/.test(cjs) && /function wbxRgbLum/.test(cjs) && /function wbxHeatPaint/.test(cjs) && /data-wbx-ramp/.test(cjs) && /--wbx-vbg/.test(cjs) && /--wbx-vfg/.test(cjs) && /data-depth/.test(cjs) && /\.wbx-x-views\[data-wbx-ramp="1"\]/.test(tcss) && /color:var\(--wbx-vfg/.test(tcss)),
+    ok('1.5.62：上下文失效保护——creator.js 捕获 Extension context invalidated 并在失效后停止后续 chrome 调用，clipboard 下载通知补同步 try/catch', /function safe\(/.test(read('creator.js')) && /noteStale/.test(read('creator.js')) && /Extension context invalidated/.test(read('creator.js')) && /1\.5\.62/.test(read('content.js'))),
+    ok('1.5.61：X 改版适配——浏览量按 rest_id + views.count 收集（含 SSR 内联数据只读）、操作栏用 data-engagement-action / aria-label 定位并插在点赞后、拓宽同步包装层', /function collectViews\(/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-capture.js')) && /extractSsrHtml/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-watch.js')) &&
+      /function wbxActionBar/.test(cjs) && /data-engagement-action="reply"/.test(cjs) && /function wbxLikeSlot/.test(cjs) && /function wbxTrailingSlot/.test(cjs) && /function layoutXWide/.test(cjs) && /data-tpw-group/.test(cjs) && /data-tpw-nav/.test(cjs) && /--tpw-col-w/.test(cjs) &&
+      /html\.wbx-x-wide \[data-tpw-group\]/.test(tcss) && /html\.wbx-x-wide header\[data-tpw-nav\]/.test(tcss) && /\.r-1ye8kvj/.test(tcss));
+  });
+}
+
+persistenceChecks().then(overlayChecks).then(scanChecks).then(visualChecks).then(newDomChecks).then(autoMarkChecks).then(errorGuardChecks).then(sweepChecks).then(freshnessChecks).then(reviewFixChecks).then(quietSignalChecks).then(recheckChecks).then(pageMarkChecks).then(realDataChecks).then(creatorChecks).then(function () {
   console.log('\n结果：' + passed + '/' + (passed + failed) +
     (failed ? ' 通过，' + failed + ' 条失败' : ' 全部通过 ✓'));
   process.exit(failed ? 1 : 0);

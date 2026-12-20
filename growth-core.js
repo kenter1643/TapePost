@@ -488,9 +488,9 @@
       parts.push('评论 ' + (s.comment || 0) + ' 条，按节奏此刻应到 ' + (p.expectedComment || 0) + ' 条');
     }
     return {
-      title: 'TapeOut 涨粉神器 · X 增长计划进度落后了',
+      title: 'TapePost · X 增长计划进度落后了',
       message: parts.join('；') + '。点开看今天该评论谁。',
-      contextMessage: '查看增长计划 · TapeOut 涨粉神器'
+      contextMessage: '查看增长计划 · TapePost'
     };
   }
 
@@ -641,13 +641,14 @@
    * 刷新页面、重启浏览器、重新加载扩展都不会丢；只有卸载扩展或在面板里点「清空日志」才删除。
    * factory = indexedDB，keyRange = IDBKeyRange（由调用方传入，便于测试）。 */
   var LOG_DB_NAME = 'tapepost-growth', LOG_DB_STORE = 'sendLog';
-  function createLogDB(factory, keyRange) {
+  function createLogDB(factory, keyRange, prefix) {
+    const dbName = (prefix || '') + LOG_DB_NAME;
     var dbp = null;
     function open() {
       if (dbp) return dbp;
       dbp = new Promise(function (resolve, reject) {
         var r;
-        try { r = factory.open(LOG_DB_NAME, 1); } catch (e) { dbp = null; reject(e); return; }
+        try { r = factory.open(dbName, 1); } catch (e) { dbp = null; reject(e); return; }
         r.onupgradeneeded = function () {
           var db = r.result;
           if (!db.objectStoreNames.contains(LOG_DB_STORE)) {
@@ -680,7 +681,7 @@
       });
     }
     return {
-      name: LOG_DB_NAME,
+      name: dbName,
       add: function (entries) {
         return run('readwrite', function (os, out) {
           out.value = 0;
@@ -882,9 +883,9 @@
     if (reasons.indexOf('comment') >= 0) parts.push('评论 ' + (s.comment || 0) + '/' + (dp ? due.expectedComment : (s.commentGoal || 0)) + ' 条');
     var head = due ? '北京时间 ' + due.time + (dp ? '，应完成今日目标的 ' + due.pct + '%' : '') + '：' : '';
     return {
-      title: due && dp ? 'TapeOut 涨粉神器 · X 增长计划还没到 ' + due.time + ' 的进度' : 'TapeOut 涨粉神器 · X 增长计划今天还没达标',
+      title: due && dp ? 'TapePost · X 增长计划还没到 ' + due.time + ' 的进度' : 'TapePost · X 增长计划今天还没达标',
       message: head + parts.join('；') + '。点开任务面板继续补进度。',
-      contextMessage: '查看增长计划 · TapeOut 涨粉神器'
+      contextMessage: '查看增长计划 · TapePost'
     };
   }
 

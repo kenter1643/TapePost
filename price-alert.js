@@ -50,17 +50,17 @@
     var card = make('div', null, {
       boxSizing: 'border-box', width: '300px', padding: '11px 13px',
       background: '#ffffff', color: '#1f2430',
-      border: '1px solid ' + (demo ? '#c7d2fe' : '#ffcf9f'),
-      borderLeft: '4px solid ' + (demo ? '#6366f1' : '#ff7800'),
-      borderRadius: '10px', boxShadow: '0 10px 30px rgba(15,20,35,.22)',
+      border: '1px solid ' + (demo ? '#ffd3af' : '#ffcf9f'),
+      borderLeft: '4px solid ' + (demo ? '#ff7418' : '#ff7800'),
+      borderRadius: '14px 14px 14px 4px', boxShadow: '0 10px 30px rgba(15,20,35,.22)',
       cursor: 'pointer', pointerEvents: 'auto', lineHeight: '1.5',
       fontSize: '12px', userSelect: 'none',
       animation: 'tapeToastIn .22s ease-out'
     });
 
     var head = make('div', null, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' });
-    head.appendChild(make('strong', demo ? '🔔 TapeOut 涨粉神器 提醒测试' : '📈 TapeOut 涨粉神器 行情提醒', {
-      fontSize: '12px', color: demo ? '#4338ca' : '#d96300'
+    head.appendChild(make('strong', demo ? 'TapePost · 提醒测试' : 'TapePost · 行情提醒', {
+      fontSize: '12px', color: demo ? '#a94004' : '#aa4000'
     }));
     var close = make('button', '✕', {
       border: 'none', background: 'transparent', color: '#9aa1ad',

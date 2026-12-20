@@ -25,8 +25,14 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
+  const listen = session ? session.on : (el, ...args) => el.addEventListener(...args);
+  const repeat = session ? session.interval : (...args) => setInterval(...args);
+
   if (window.__tapeFollowOverlay) return;
   window.__tapeFollowOverlay = true;
+  if (session) session.dispose(() => { delete window.__tapeFollowOverlay; });
 
   var Core = window.FollowCore;
   var RESERVED = /^(i|home|explore|settings|messages|notifications|search|compose|intent|share|login|signup|account|tos|privacy)$/i;
@@ -260,8 +266,8 @@
 
   var HTML =
     '<div class="tpf-head">' +
-      '<span class="tpf-logo">T</span>' +
-      '<span class="tpf-title"><b>TapeOut 涨粉神器 · 互F管理</b><small>在 X 页面内扫描（本机计算）</small></span>' +
+      '<span class="tpf-logo" aria-hidden="true"></span>' +
+      '<span class="tpf-title"><b>TapePost · 互F管理</b><small>在 X 页面内扫描（本机计算）</small></span>' +
       '<button type="button" class="tpf-fold" id="tpfFold" title="收起 / 展开">−</button>' +
     '</div>' +
     '<div class="tpf-body">' +
@@ -276,8 +282,8 @@
         '<input type="checkbox" id="tpfMark" /> 即时高亮未回F（默认开）' +
       '</label>' +
       '<div class="tpf-links">' +
-        '<a class="tpf-link" id="tpfPanelLink" href="#" rel="noopener">📊 打开分析面板</a>' +
-        '<button type="button" class="tpf-pick tpf-pick-cta" id="tpfPick">🎯 从当前位置选未回F</button>' +
+        '<a class="tpf-link" id="tpfPanelLink" href="#" rel="noopener">打开分析面板 ›</a>' +
+        '<button type="button" class="tpf-pick tpf-pick-cta" id="tpfPick">从当前位置选未回F</button>' +
       '</div>' +
       '<div class="tpf-hint" id="tpfHint">打开F注页即按页面元素判断未回F，无需扫描。</div>' +
     '</div>';
@@ -321,6 +327,7 @@
     return root;
   }
 
+  if (session) session.dispose(() => { domWatcher?.disconnect(); destroy(); });
   function destroy() {
     clearMarks();
     try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
@@ -548,6 +555,7 @@
           b.className = 'tpf-badge';
           b.setAttribute('data-tpf', 'notback');
           b.textContent = '未回F';
+          b.title = 'TapePost · 未回F';
           var host = anchor && anchor.parentNode ? anchor.parentNode : cell;
           host.appendChild(b);
         }
@@ -611,8 +619,8 @@
 
   function watchHover() {
     try {
-      document.addEventListener('mouseover', onHover, true);
-      document.addEventListener('mouseout', onHover, true);
+      listen(document, 'mouseover', onHover, true);
+      listen(document, 'mouseout', onHover, true);
     } catch (e) {}
   }
 
@@ -670,6 +678,7 @@
   }
 
   async function markRows() {
+    if (session && !session.live()) return;
     if (!ui.markEnabled || !source()) return;
     // 「未回F」只对「F注中」列表有意义；粉丝页上全员都关注了你，不标
     if (source() !== 'following') { sessionSawMutual = false; clearMarks(); return; }
@@ -761,9 +770,9 @@
     watchDom();
     watchHover();
     checkRoute();
-    try { setInterval(checkRoute, ROUTE_MS); } catch (e) {}
+    try { repeat(checkRoute, ROUTE_MS); } catch (e) {}
     try {
-      setInterval(function () { if (ui.markEnabled) markRows().catch(swallow); }, MARK_MS);
+      repeat(function () { if (ui.markEnabled) markRows().catch(swallow); }, MARK_MS);
     } catch (e) {}
   }).catch(swallow);
 
@@ -787,4 +796,7 @@
       } catch (e) {}
     });
   }
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

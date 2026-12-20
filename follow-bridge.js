@@ -22,8 +22,14 @@
  */
 (function () {
   'use strict';
+  function attach(session) {
+  const chrome = session ? session.api : globalThis.chrome;
+  const listen = session ? session.on : (el, ...args) => el.addEventListener(...args);
+  const repeat = session ? session.interval : (...args) => setInterval(...args);
+
   if (window.__tapeFollowBridge) return;
   window.__tapeFollowBridge = true;
+  if (session) session.dispose(() => { delete window.__tapeFollowBridge; });
   if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
 
   var Core = window.FollowCore;
@@ -244,7 +250,7 @@
     });
   }
 
-  window.addEventListener('message', function (event) {
+  listen(window, 'message', function (event) {
     if (event.source !== window) return;
     var d = event.data;
     if (!d || d[TAG] !== true) return;
@@ -471,7 +477,7 @@
       });
     }).catch(function () {}).then(function () { captureBusy = false; });
   }
-  setInterval(captureTick, TICK_MS);
+  repeat(captureTick, TICK_MS);
 
   // ---------------------------------------------------------------- 2. 取F定位
   function cellHandle(cell) {
@@ -591,10 +597,12 @@
     if (!rowHandleOk(cell, handle)) return { ok: false, reason: '行与目标账号不匹配，已跳过' };
     var btn = findUnfollowButton(cell);
     if (!btn) return { ok: false, reason: '没找到「正在F注」按钮，可能已取F' };
+    if (session && !session.live()) return {ok:false, reason:'账号已切换'};
     try { btn.click(); } catch (e) { return { ok: false, reason: '点击失败：' + (e && e.message || e) }; }
     await sleep(350);
     var confirm = findConfirm();
     if (confirm) {
+      if (session && !session.live()) return {ok:false, reason:'账号已切换'};
       try { confirm.click(); } catch (e) { return { ok: false, reason: '确认框点击失败' }; }
       await sleep(450);
     } else {
@@ -919,6 +927,14 @@
       postToMain({ type: 'TAPEFOLLOW_CMD', action: on ? 'start' : 'stop' });
     }).catch(swallow);
   }, 800);
+  if (session) session.dispose(() => {
+    postToMain({type:'TAPEFOLLOW_CMD',action:'stop'});
+    delete window.__tapeFollowLastPong;
+    delete window.__tapeFollowLastScan;
+  });
   setTimeout(captureTick, 600);
   setTimeout(recoverStaleTask, 1500);
+  }
+  if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
+  else attach(null);
 })();

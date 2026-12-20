@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>TapeOut 涨粉神器 · X 增长计划</title>
+  <title>TapePost · TapeOut 涨粉神器 · X 增长计划</title>
   <style>
     /* ===== TapePost Design System · 1.5.10 / X 增长计划 1.5.26 ===== */
     :root {
@@ -177,15 +177,16 @@
     button.danger-mini { min-height:26px; padding:var(--sp-1) var(--sp-2); font-size:var(--fs-caption);
       background:transparent; border-color:rgba(255,107,94,.4); color:var(--red-soft); }
   </style>
+  <link rel="stylesheet" href="tapepost.css">
 </head>
-<body>
+<body class="tp-app">
 <div class="wrap">
   <header>
     <div class="brandline">
-      <div class="logo">T</div>
-      <h1><span class="brand-word">TapeOut</span><span class="brand-cn">涨粉神器</span>
+      <div class="logo" aria-hidden="true"></div>
+      <h1><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span>
         <span class="h1-sep">/</span><span class="h1-page">X 增长计划</span></h1>
-      <span class="ver" id="growthVer">v1.5.26</span>
+      <span class="ver" id="growthVer">v1.5.65</span>
     </div>
     <p class="sub">每天至少发 <b>40 条 Post</b>、写 <b>1000 条评论</b>。进度只在本机统计，点统计卡看明细；评论对象推荐清单从「互F管理」已采到的大 V 导入。</p>
     <div class="privacy">
@@ -280,6 +281,7 @@
   </section>
 </div>
 <script src="growth-core.js"></script>
+<script src="creator.js"></script>
 <script src="growth.js"></script>
 </body>
 </html>

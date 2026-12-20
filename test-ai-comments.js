@@ -240,7 +240,13 @@ vm.runInContext(helpers + '\n' + busyBody + '\n' + pickerBody, uiCtx, { filename
     /DeepSeek API 生成的 5 条回复候选/.test(headText) && !/Grok/.test(headText), headText);
   ok('供应商徽标显示 DeepSeek API', all.some((n) => n.className === 'wbx-c-badge' && n.textContent === 'DeepSeek API'));
   const grid = panel.children.find((n) => /wbx-c-grid/.test(n.className));
-  ok('5 条候选启用两列紧凑网格', !!grid && /dense/.test(grid.className) && grid.children.length === 5);
+  ok('5 条候选按单列逐条排（每条独占一行，不再挤两列）', !!grid && !/dense/.test(grid.className) && grid.children.length === 5 &&
+    grid.children.every((n) => /wbx-c-item/.test(n.className) && n.children.length >= 3));
+  const idxGrid = panel.children.indexOf(grid);
+  const idxTools = panel.children.findIndex((n) => /wbx-c-tools/.test(n.className));
+  const idxTip = panel.children.findIndex((n) => /wbx-c-tip/.test(n.className));
+  ok('1.5.56：候选正文紧跟标题排最上面，风格/条数/提示等设置统一下沉到候选下方',
+    idxGrid === 1 && idxTools > idxGrid && idxTip > idxTools);
   const countSel = all.find((n) => n.className === 'wbx-c-count');
   ok('条数下拉有 10 个选项且选中 5', !!countSel && countSel.children.length === 10 &&
     countSel.children.filter((o) => o.selected)[0].value === '5');
@@ -252,7 +258,7 @@ vm.runInContext(helpers + '\n' + busyBody + '\n' + pickerBody, uiCtx, { filename
   vm.runInContext('showCommentPicker(["甲回复内容","乙回复内容","丙回复内容"],"123",null,null,"推文","native",{provider:"X 站内 Grok（直连）",count:3,strict:true})', uiCtx);
   const panel3 = doc.body.children[doc.body.children.length - 1];
   const grid3 = panel3.children.find((n) => /wbx-c-grid/.test(n.className));
-  ok('3 条以内保持单列（不硬挤两列）', !!grid3 && !/dense/.test(grid3.className));
+  ok('3 条候选同样单列一行一条', !!grid3 && !/dense/.test(grid3.className) && grid3.children.length === 3);
   const manual3 = panel3.children.find((n) => n.className === 'wbx-c-manual');
   ok('Grok 模式保留手动兜底', !!manual3 && manual3.style.display !== 'none');
   ok('Grok 模式头部写 X 站内 Grok', /X 站内 Grok/.test(panel3.children[0]._text()));
@@ -260,8 +266,8 @@ vm.runInContext(helpers + '\n' + busyBody + '\n' + pickerBody, uiCtx, { filename
   // ---- 源码结构 ----
   ok('后台把条数传给站内直连与页面模式',
     /GROK_NATIVE_CALL[\s\S]{0,160}count: count/.test(bgJs) &&
-    /buildNativeCommentPrompt\(payload\.text \|\| ''[\s\S]{0,160}, count\)/.test(bgJs) &&
-    /buildPageCommentPrompt\(payload\.text \|\| ''[\s\S]{0,160}cfg\.commentCount\)/.test(bgJs));
+    /buildNativeCommentPrompt\(payload\.text \|\| ''[\s\S]{0,200}, count(?:, style)?\)/.test(bgJs) &&
+    /buildPageCommentPrompt\(payload\.text \|\| ''[\s\S]{0,200}cfg\.commentCount(?:, cfg\.commentStyle)?\)/.test(bgJs));
   ok('站内直连桥与 MAIN world 脚本透传条数',
     /count: msg\.count/.test(bridgeJs) && /count: d\.count/.test(nativeJs) && /wantedCount/.test(nativeJs));
   ok('设置页有 1~10 共 10 个选项、默认 5',
@@ -269,13 +275,28 @@ vm.runInContext(helpers + '\n' + busyBody + '\n' + pickerBody, uiCtx, { filename
     /<option value="5" selected>5 条<\/option>/.test(popupHtml));
   ok('设置页标题不再只写 Grok', /🤖 AI 设置（DeepSeek \/ xAI \/ Grok）/.test(popupHtml));
   ok('提示词预览按条数构造并标注供应商',
-    /buildCommentMessages\(samplePost, val\('commentPrompt'\), count\)/.test(popupJs) &&
+    /buildCommentMessages\(samplePost, val\('commentPrompt'\), count, style\)/.test(popupJs) &&
     /实际发送内容｜' \+ who \+ ' · ' \+ count \+ ' 条候选/.test(popupJs));
-  ok('候选面板 CSS 有两列网格与紧凑卡片',
-    /\.wbx-c-grid\.dense\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\}/.test(contentJs) &&
-    /#wbx-comments\{[\s\S]{0,300}width:440px/.test(contentJs));
+  ok('候选面板 CSS：单列纵向逐行 + 每行横排（正文 flex:1，按钮靠右）',
+    /\.wbx-c-grid\{display:flex;flex-direction:column;/.test(contentJs) &&
+    /\.wbx-c-item\{display:flex;flex-direction:row;align-items:center;/.test(contentJs) &&
+    !/\.wbx-c-grid\.dense/.test(contentJs) &&
+    /#wbx-comments\{[\s\S]{0,320}width:440px/.test(contentJs));
+  ok('候选面板贴在回复输入框正下方弹出（按输入框 rect 定位，宽高随输入框与视口）',
+    /function placeCommentPanel\(panel, btn, card\)/.test(contentJs) &&
+    /btn && btn\.__wbxInput/.test(contentJs) &&
+    /r\.bottom \+ gap/.test(contentJs) &&
+    /panel\.style\.width = width \+ 'px'/.test(contentJs) &&
+    /placeCommentPanel\(panel, btn, card\);/.test(contentJs));
+  ok('1.5.55：回复区 T 按钮下线（不再注入 promo bar，残留会清掉）',
+    !/function injectPromoBar/.test(contentJs) && !/function applyQuickPromo/.test(contentJs) &&
+    /injectedPromoBars\(\)\.forEach/.test(contentJs) &&
+    /if \(aiOn\) injectAiButton\(target\);\s*if \(bluevOn\) injectBluevBar\(target\);/.test(contentJs));
+  ok('1.5.55：注入浮层标题不再带 TapePost 品牌字样（surfaces.css / tapepost.css）',
+    !/content:"TapePost"/.test(require('fs').readFileSync('tapepost.css', 'utf8')) &&
+    !/wbx-promo-bar/.test(require('fs').readFileSync('tapepost.css', 'utf8')));
   ok('内容脚本监听条数、AI 模式与 V2 工作模式变化',
-    /'commentCount', 'grokMode',\s*'ctxEnabled', 'ctxMode', 'ctxCaptureTimeoutMs'\]/.test(contentJs));
+    /'commentCount', 'commentStyle', 'grokMode',\s*'ctxEnabled', 'ctxMode', 'ctxCaptureTimeoutMs'\]/.test(contentJs));
 
   console.log('\n结果：' + pass + '/' + (pass + fail) + (fail ? '，' + fail + ' 条失败 ❌' : '  全部通过 ✓'));
   process.exitCode = fail ? 1 : 0;

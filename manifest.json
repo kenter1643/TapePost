@@ -2,13 +2,13 @@
   "manifest_version": 3,
   "name": "TapeOut 涨粉神器",
   "short_name": "TapeOut 涨粉神器",
-  "version": "1.5.51",
+  "version": "1.5.65",
   "author": "TapeOut 社区 · 昆哥",
   "minimum_chrome_version": "116",
   "description": "7 站一键转发到 X + 本机多站视频下载：逐张去水印 + 4K、视频剪接；免 Key 站内 Grok，可切 xAI / DeepSeek；X F注互F分析与限速批量取F；BEM 行情 + 双链资产 + 打卡；导航核验。",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "TapeOut 涨粉神器 · 转发 / AI 评论 / 生态面板",
+    "default_title": "TapePost · 转发 / AI 评论 / 生态面板",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -106,7 +106,8 @@
         "video-dl-hover.js"
       ],
       "css": [
-        "video-dl-hover.css"
+        "video-dl-hover.css",
+        "tapepost.css"
       ],
       "run_at": "document_idle"
     },
@@ -138,6 +139,7 @@
       ],
       "js": [
         "follow-core.js",
+        "creator.js",
         "follow-bridge.js",
         "hot-core.js",
         "hot-watch.js",
