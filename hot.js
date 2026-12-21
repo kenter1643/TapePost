@@ -32,7 +32,7 @@
     };
   }
   function version() {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.66'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.67'; }
   }
   function send(msg) {
     return new Promise(function (resolve) {

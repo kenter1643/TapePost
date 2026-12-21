@@ -16,7 +16,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.66';
+  return 'v1.5.67';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================
@@ -2354,6 +2354,99 @@ function nextBluevLine(prev, tail) {
   return line;
 }
 
+/* 1.5.67：评论弹窗（回复弹窗）默认自动复制一句蓝V回复。
+ *  - 只在用户点开回复弹窗（或明确点了 X 的回复按钮）后触发，不在普通页面加载时抢剪贴板；
+ *  - 只复制、不写入回复框，用户直接 ⌘V / Ctrl+V 粘贴即可；
+ *  - 同一弹窗 / 同一次点击只复制一句，避免 X 重渲染轮询时反复覆盖剪贴板。 */
+let bluevAutoArmAt = 0;
+let bluevAutoLast = { at: 0, where: null };
+
+function bluevArmAuto() {
+  bluevAutoArmAt = Date.now();
+}
+
+function bluevDialogOf(c) {
+  try {
+    const input = c && c.input;
+    const scope = c && c.scope;
+    const sel = '[role="dialog"],[aria-modal="true"],[data-testid="modalDialog"]';
+    if (input && input.closest) {
+      const d = input.closest(sel);
+      if (d) return d;
+    }
+    if (scope && scope.closest) {
+      const d = scope.closest(sel);
+      if (d) return d;
+    }
+    let el = input && input.parentElement;
+    for (let i = 0; el && i < 15; i++) {
+      if (el.getAttribute) {
+        const role = String(el.getAttribute('role') || '');
+        const modal = String(el.getAttribute('aria-modal') || '');
+        if (role === 'dialog' || modal === 'true') return el;
+      }
+      el = el.parentElement;
+    }
+    const path = (typeof location !== 'undefined' && location && location.pathname) || '';
+    if (/^\/compose\/post(?:[/?#]|$)/.test(path)) return input || true;
+  } catch (e) {}
+  return null;
+}
+
+async function copyBluevAuto(line) {
+  let copied = false;
+  try { copied = !!(await copyTextFallback(line)); } catch (e) { copied = false; }
+  if (copied) {
+    showToast('已自动复制蓝V回复，直接按 ⌘V / Ctrl+V 粘贴；不满意双击「蓝V」换一句。', 5000);
+  } else {
+    showNotice('蓝V · 手动复制', line, '自动复制失败，选中文字后按 ⌘C 或 Ctrl+C；也可点「蓝V」重试。');
+  }
+}
+
+function maybeAutoCopyBluev(c, bar) {
+  try {
+    if (!bar || bar.__wbxAutoDone) return '';
+    if (settings.bluevQuickButtons === false) return '';
+    const where = bluevDialogOf(c);
+    const now = Date.now();
+    const armed = bluevAutoArmAt && (now - bluevAutoArmAt <= 5000);
+    if (!where && !armed) return '';
+    bar.__wbxAutoDone = true;
+    // 同一个弹窗 DOM 节点只自动复制一次；X 重渲染把按钮栏重建也不重复覆盖剪贴板
+    if (where && bluevAutoLast.where && bluevAutoLast.where === where &&
+        !(armed && now - bluevAutoLast.at > 1500)) return '';
+    if (now - bluevAutoLast.at < 1000) return '';
+    const line = nextBluevLine('', '');
+    if (!line) return '';
+    bar.__wbxBluevLine = line;
+    bluevAutoLast = { at: now, where: where || bluevAutoLast.where };
+    bluevAutoArmAt = 0;
+    copyBluevAuto(line);
+    return line;
+  } catch (e) { return ''; }
+}
+
+try {
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', (e) => {
+      try {
+        const t = e && e.target;
+        const hit = t && t.closest && t.closest(
+          '[data-testid="reply"],[aria-label="Reply"],[aria-label^="Reply to"],[aria-label="回复"],[aria-label^="回复"]');
+        if (hit) bluevArmAuto();
+      } catch (err) {}
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      try {
+        if (!e || (e.key !== 'r' && e.key !== 'R') || e.ctrlKey || e.metaKey || e.altKey) return;
+        const a = document.activeElement;
+        if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || ''))) return;
+        bluevArmAuto();
+      } catch (err) {}
+    }, true);
+  }
+} catch (e) { /* 非页面环境（离线测试桩）跳过监听 */ }
+
 async function copyBluev(line, status) {
   const copied = await copyTextFallback(line);
   showToast(status + (copied ? '已复制，可按 ⌘V / Ctrl+V 粘贴。' : '复制失败，请手动复制。'), 4000);
@@ -2405,11 +2498,14 @@ function injectBluevBar(c) {
     b.type = 'button';
     b.className = 'wbx-bluev-btn';
     b.textContent = '蓝V';
-    b.title = 'TapePost ' + WBX_VERSION + ' · 给新朋友写一句并复制，再点换句，Shift 点击只复制，右键移除';
+    b.title = 'TapePost ' + WBX_VERSION + ' · 打开回复弹窗会自动复制一句蓝V回复，直接粘贴即可；双击换一句，Shift 点击只复制，右键移除';
     b.addEventListener('mousedown', (e) => { if (e.preventDefault) e.preventDefault(); });
     b.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      // 1.5.67：双击换句时，第一下 click 已完成换句 + 复制，第二下（detail >= 2）忽略，
+      // 否则双击会连换两句。
+      if (Number(e.detail) > 1) return;
       const input = promoInputFor(bar);
       const tail = input ? findTrailingBluev(bluevText(input)) : '';
       const line = (e.shiftKey && tail) || nextBluevLine(bar.__wbxBluevLine || '', tail);
@@ -2426,6 +2522,7 @@ function injectBluevBar(c) {
   }
   bar.__wbxInput = c.input;
   bar.__wbxScope = c.scope;
+  maybeAutoCopyBluev(c, bar);
 }
 
 /* 1.4.9：全局只保留「一组」回复区按钮（AI 评论 + T）。

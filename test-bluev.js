@@ -1,4 +1,4 @@
-/* TapePost 1.5.55 · 蓝V新人 互动语料 + 写入与复制 + X 改版回复框判定专项自检
+/* TapePost 1.5.67 · 蓝V新人 互动语料 + 写入与复制 + X 改版回复框判定专项自检
  * 运行：node test-bluev.js   （不进 Chrome Web Store 商店包）
  * 方式：require 真实 bluev.js / sites.js；vm 加载从 content.js 抽取的真实判定函数。
  */
@@ -55,7 +55,7 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.66', manifest.version, '1.5.66');
+eq('manifest 版本 1.5.67', manifest.version, '1.5.67');
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
   return js.includes('bluev.js') && js.indexOf('bluev.js') < js.indexOf('content.js');
@@ -251,5 +251,104 @@ const call = (g, expr) => vm.runInContext(expr, g);
   ok('Shift 可只取新句',copied==='蓝V新人，行' && input.innerText===body);
 }
 
-console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败' + (fail === 0 ? ' ✓' : ''));
-process.exit(fail ? 1 : 0);
+
+// ---------------------------------------------------------------- 1.5.67 评论弹窗自动复制蓝V回复 + 双击换句
+function makeBluevEnv(opts) {
+  opts = opts || {};
+  const copiedLog = [], toasts = [], notices = [], docListeners = {};
+  const dialog = opts.dialog ? {
+    getAttribute(k) { return k === 'role' ? 'dialog' : (k === 'aria-modal' ? 'true' : null); }
+  } : null;
+  const makeNode = (tag) => {
+    const n = {
+      tagName: String(tag || 'div').toUpperCase(), className: '', children: [], _h: {}, parentElement: null,
+      appendChild(c) { c.parentElement = n; n.children.push(c); return c; }
+    };
+    n.addEventListener = (k, fn) => { n._h[k] = fn; };
+    return n;
+  };
+  const input = opts.input || {
+    innerText: opts.initial || '',
+    closest(sel) { return dialog && /dialog|aria-modal/.test(sel) ? dialog : null; },
+    parentElement: dialog || null,
+    getAttribute() { return null; }
+  };
+  const ctx = {
+    SITE: { id: 'x' }, WBX_VERSION: '', TapeBlueV: B, TapePromo: require('./promo.js'),
+    settings: { bluevQuickButtons: true, bluevCustom: opts.custom || '' },
+    document: {
+      createElement: makeNode,
+      addEventListener: (k, fn) => { docListeners[k] = fn; },
+      activeElement: null
+    },
+    ensureRelative() {}, promoInputFor: (bar) => bar.__wbxInput,
+    replyHasRichContent: () => !!opts.rich,
+    replyPlainText: (el) => String(el.innerText || '').replace(/\n/g, ''),
+    rewriteReplyOnce(el, text) { el.innerText = text; return true; },
+    async copyTextFallback(t) { copiedLog.push(t); return true; },
+    showToast(msg) { toasts.push(msg); },
+    showNotice(title, body) { notices.push(title + '|' + body); },
+    collapseReplySelection() {}
+  };
+  if (opts.location) ctx.location = opts.location;
+  vm.runInNewContext(grab('normReplyText') + read('src/content/bluev.js'), ctx);
+  return { ctx, input, copiedLog, toasts, notices, docListeners, makeNode };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+(async function tests1567() {
+  // 评论弹窗（回复弹窗）打开：自动复制一句、不写入回复框、只一次
+  const e = makeBluevEnv({ dialog: true });
+  const host = e.makeNode('div');
+  e.ctx.injectBluevBar({ host, input: e.input, scope: null });
+  const bar = host.children.filter((n) => String(n.className).includes('wbx-bluev-bar'))[0];
+  const btn = bar && bar.children[0];
+  await flush();
+  eq('1.5.67：打开评论弹窗后自动复制 1 句蓝V回复', e.copiedLog.length, 1);
+  const first = e.copiedLog[0] || '';
+  ok('1.5.67：自动复制的是带「蓝V新人，」前缀的合规语料', B.contains(first) && first.startsWith('蓝V新人，'));
+  eq('1.5.67：自动复制不往回复框写文字', e.input.innerText, '');
+  ok('1.5.67：提示写明直接粘贴 + 双击换句', /已自动复制蓝V回复/.test(e.toasts.join('|')) && /双击/.test(e.toasts.join('|')));
+
+  // 同一弹窗内的后续扫描 / 重渲染：不重复覆盖剪贴板
+  e.ctx.injectBluevBar({ host, input: e.input, scope: null });
+  await flush();
+  eq('1.5.67：同一弹窗后续扫描不重复复制', e.copiedLog.length, 1);
+
+  // 用户粘贴后双击蓝V：第一下换句并替换，第二下忽略（不连换两句）
+  e.input.innerText = first;
+  btn._h.click({ detail: 1, shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  const second = e.copiedLog[1] || '';
+  ok('1.5.67：双击第一下换成另一句并复制', second && second !== first && e.input.innerText === second);
+  btn._h.click({ detail: 2, shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  eq('1.5.67：双击第二下被忽略', e.copiedLog.length, 2);
+  eq('1.5.67：双击后回复框保持第二句', e.input.innerText, second);
+
+  // 普通内联回复框：没有点回复按钮 / 不在弹窗内时不自动复制，点击蓝V仍照旧
+  const inline = makeBluevEnv({ dialog: false });
+  const host2 = inline.makeNode('div');
+  inline.ctx.injectBluevBar({ host: host2, input: inline.input, scope: null });
+  await flush();
+  eq('1.5.67：普通内联回复框不自动复制', inline.copiedLog.length, 0);
+  const bar2 = host2.children[0];
+  bar2.children[0]._h.click({ detail: 1, shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  ok('1.5.67：普通框点击蓝V仍写入并复制', inline.copiedLog.length === 1 && inline.input.innerText === inline.copiedLog[0]);
+
+  // 点了 X 的回复按钮后：哪怕内联回复框也自动复制（中途不自动写入）
+  const armed = makeBluevEnv({ dialog: false });
+  armed.docListeners.click({ target: { closest: (sel) => /data-testid="reply"/.test(sel) ? {} : null } });
+  const host3 = armed.makeNode('div');
+  armed.ctx.injectBluevBar({ host: host3, input: armed.input, scope: null });
+  await flush();
+  eq('1.5.67：点击回复按钮后自动复制（内联框同样覆盖）', armed.copiedLog.length, 1);
+  eq('1.5.67：按钮监听后自动复制同样不写入回复框', armed.input.innerText, '');
+
+  // 静态检查
+  ok('1.5.67：构建产物 content.js 含自动复制 / 双击去重 / 回复按钮旁听',
+    /function maybeAutoCopyBluev/.test(content) && /function copyBluevAuto/.test(content) &&
+    /Number\(e\.detail\) > 1/.test(content) && /data-testid="reply"/.test(content) &&
+    /已自动复制蓝V回复/.test(content) && /maybeAutoCopyBluev\(c, bar\)/.test(content));
+})().then(() => {
+  console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败' + (fail === 0 ? ' ✓' : ''));
+  process.exit(fail ? 1 : 0);
+});
