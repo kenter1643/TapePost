@@ -12,6 +12,9 @@
  *   - X 报错（出错了 / 重复内容 / 超出限制…）→ status fail，只进发送日志；
  *   - 15 秒没有任何结果 → status unknown，只进发送日志。
  *
+ * 1.5.66：X 改版后按钮 / 输入框标识常换，改为双通道确认——除本文件的点击 +
+ * 提示判定外，hot-capture 在 MAIN world 旁听 X 自己的 CreateTweet / CreateNoteTweet
+ * 成功响应（只取新帖 id 与被回复帖 id），两条线索 8 秒内去重，只计数一次。
  * 边界：捕获阶段只读、不 preventDefault、不代点任何按钮、不发网络请求、不读凭证；
  * 读到的发送文字最多 280 字，只存在本机的发送日志里（IndexedDB，保留 90 天）；
  * 按钮处于禁用状态（没写内容）时不计数。
@@ -39,8 +42,12 @@
       return m ? { kind: 'comment', target: '', post: m[1] } : { kind: 'post', target: '', post: '' };
     }
     if (ctx.inDialog) {
-      // X 的回复弹窗会把被回复的原帖（article[data-testid="tweet"]）放在输入框上方
-      if (ctx.dialogHasTweet) {
+      // X 的回复弹窗会把被回复的原帖（article[data-testid="tweet"]）放在输入框上方；
+      // 1.5.66：新版弹窗如果没有 article / data-testid=tweet，只要弹窗里有原帖链接
+      // 或「Replying to / 回复」文案也按评论算，避免把回复误记成发帖。
+      var hasOrig = ctx.dialogHasTweet || ctx.dialogHasStatusLink ||
+        /Replying to|Post your reply|Reply to|回复给|发布回复|撰写回复|正在回复|回复/i.test(String(ctx.dialogText || ''));
+      if (hasOrig) {
         var st = statusFrom(ctx.dialogStatusHref);
         return { kind: 'comment', target: st ? st.author : '', post: st ? st.id : '' };
       }
@@ -153,25 +160,47 @@
 
   // 1.5.31：保留精确 testid（旧版 X），追加前缀变体兼容 X 新版给 testid 加后缀的改版；
   // 角标按按钮实际位置绘制，追加的选择器只在真有该按钮时才命中，不新增固定元素。
+  // 1.5.66：X 2026 改版后发送按钮改挂 data-engagement-action、文字 / aria-label 更稳定
+  // （与 reply-composer 1.5.49 的适配一致），这里把输入框与发送按钮的识别一并放宽。
   var SEND_SEL = '[data-testid="tweetButton"],[data-testid="tweetButtonInline"],[data-testid^="tweetButton"]';
-  // 兜底：X 改了 data-testid 时，按「输入区里文字是 回复 / 发帖 的按钮」识别
-  var SEND_TEXT_RE = /^(回复|回覆|发帖|發帖|发布|發佈|发送|全部发布|reply|post|post all|tweet)$/i;
+  // 兜底：X 改了 data-testid 时，按「输入区里文字 / aria-label 是 回复 / 发帖 的按钮」识别
+  var SEND_TEXT_RE = /^(回复|回覆|回复帖子|发帖|發帖|发布|發佈|发送|全部发布|reply|post|post all|tweet)(?:$|\s|\b)/i;
+  var EDITOR_SEL = '[data-testid^="tweetTextarea"],[data-testid^="composer"][role="textbox"],[aria-label="Post text"][role="textbox"],div[role="textbox"][contenteditable="true"],textarea[aria-label*="Post" i],textarea[aria-label*="回复"],textarea[aria-label*="reply" i]';
   function log(msg, extra) {
     try { console.info('[TapePost 增长计划] ' + msg, extra || ''); } catch (e) {}
+  }
+  function isEditorNode(n) {
+    if (!n || !n.getAttribute) return false;
+    if (n.closest && n.closest('#wbx-comments')) return false;
+    var tid = String(n.getAttribute('data-testid') || '');
+    if (/^(tweetTextarea|composer)/i.test(tid)) return true;
+    var tag = String(n.tagName || '').toLowerCase();
+    var ce = String(n.getAttribute('contenteditable') || '');
+    if (tag !== 'textarea' && ce !== 'true' && ce !== '') return false;
+    var al = String(n.getAttribute('aria-label') || '');
+    if (/reply|回复|回覆|post text|tweet text|发布|发帖/i.test(al)) return true;
+    // 其余可编辑 textbox：位于弹窗或主列输入区才算（避免私信 / 搜索输入框）
+    if (n.closest && n.closest('[role="dialog"],[aria-modal="true"],[data-testid="primaryColumn"]')) return true;
+    return false;
+  }
+  function isSendControl(b) {
+    if (!b || !b.getAttribute) return false;
+    if (b.closest && b.closest('[data-engagement-action]')) return false;
+    var tid = String(b.getAttribute('data-testid') || '');
+    if (/^tweetButton/i.test(tid)) return true;
+    var tx = String(b.innerText || b.textContent || '').trim();
+    var aria = String(b.getAttribute('aria-label') || '').trim();
+    return SEND_TEXT_RE.test(tx) || SEND_TEXT_RE.test(aria);
   }
   function findSendButton(t) {
     if (!t || !t.closest) return null;
     var b = t.closest(SEND_SEL);
-    if (b) return b;
+    if (b && !(b.closest && b.closest('[data-engagement-action]'))) return b;
     b = t.closest('button,[role="button"]');
-    if (!b) return null;
-    var tx = String(b.innerText || b.textContent || '').trim();
-    var tid = b.getAttribute('data-testid') || '';
-    if (/^tweetButton/i.test(tid)) return b;
-    if (!SEND_TEXT_RE.test(tx)) return null;
-    return composeScope(b) && editorsIn(composeScope(b)).length ? b : null;
+    if (!b || !isSendControl(b)) return null;
+    var scope = composeScope(b);
+    return scope && editorsIn(scope).length ? b : null;
   }
-  var EDITOR_SEL = '[data-testid^="tweetTextarea_"]';
   var TOAST_SEL = '[data-testid="toast"],[role="alert"]';
   var POLL_MS = 300, TEXT_MAX = 280;
   var lastAt = 0;
@@ -182,33 +211,37 @@
   }
 
   function contextOf(btn) {
-    var dialog = btn.closest && btn.closest('[role="dialog"]');
+    var dialog = btn.closest && btn.closest('[role="dialog"],[aria-modal="true"]');
     var tweet = dialog && dialog.querySelector('article[data-testid="tweet"]');
     var link = tweet && tweet.querySelector('a[href*="/status/"]');
+    if (!link && dialog) link = dialog.querySelector('a[href*="/status/"]');
+    var dialogText = '';
+    if (dialog) { try { dialogText = String(dialog.innerText || dialog.textContent || '').slice(0, 600); } catch (e) {} }
     return {
       path: location.pathname, search: location.search,
       // 不在弹窗里的发送按钮都按「内联输入框」处理（兜底识别出的按钮可能没有 testid）
       testid: dialog ? (btn.getAttribute('data-testid') || '') : 'tweetButtonInline',
-      inDialog: !!dialog, dialogHasTweet: !!tweet,
+      inDialog: !!dialog, dialogHasTweet: !!tweet, dialogHasStatusLink: !!link,
+      dialogText: dialogText,
       dialogStatusHref: link ? (link.getAttribute('href') || '') : ''
     };
   }
 
   // 这个发送按钮所在的输入区：弹窗，或者往上找到包含输入框的最近容器
   function composeScope(btn) {
-    var dialog = btn.closest && btn.closest('[role="dialog"]');
+    var dialog = btn.closest && btn.closest('[role="dialog"],[aria-modal="true"]');
     if (dialog) return dialog;
     var el = btn;
     for (var i = 0; i < 15 && el; i++, el = el.parentElement) {
+      var tag = String(el.tagName || '').toLowerCase();
+      if (tag === 'body' || tag === 'html') break;
       if (el.querySelector && el.querySelector(EDITOR_SEL)) return el;
     }
     return null;
   }
   function editorsIn(scope) {
     if (!scope || !scope.querySelectorAll) return [];
-    return Array.prototype.filter.call(scope.querySelectorAll(EDITOR_SEL), function (n) {
-      return /^tweetTextarea_\d+$/.test(n.getAttribute('data-testid') || '');
-    });
+    return Array.prototype.filter.call(scope.querySelectorAll(EDITOR_SEL), isEditorNode);
   }
   function textOf(editors) {
     return editors.map(function (n) { return String(n.innerText || n.textContent || '').trim(); })
@@ -360,15 +393,78 @@
   repeat(function () { if (hintData) setProgress(lastState()); }, 60000);   // 过了零点角标归零
   var stateCache = null;
   function lastState() { return stateCache; }
+  /* 1.5.66：同一笔发送现在有两条只读线索——点击 / 提示（DOM）与 X 自己
+   * CreateTweet 响应（网络旁听）。用 8 秒的 recentDone 窗口对齐，只上报一次、只弹一次 +1。 */
+  var recentDone = Object.create(null);
+  function doneKey(kind, post) { return kind === 'comment' ? 'comment:' + (post || '') : 'post'; }
   function finish(p, status, reason) {
     if (p.done) return;
     p.done = true;
-    log('结果：' + ({ ok: '发送成功，已计数', fail: '发送失败，不计数', unknown: '未确认，不计数' }[status] || status) +
-      '（' + reason + '）');
     clearInterval(p.timer);
     var i = pending.indexOf(p);
     if (i >= 0) pending.splice(i, 1);
+    var k = p.netKey || doneKey(p.kind, p.post);
+    if (status === 'ok') {
+      if (recentDone[k] && Date.now() - recentDone[k] < 8000 && !p.fromNet) {
+        log('结果：另一路（网络旁听）已确认，跳过重复上报（' + reason + '）');
+        return;
+      }
+      recentDone[k] = Date.now();
+    }
+    log('结果：' + ({ ok: '发送成功，已计数', fail: '发送失败，不计数', unknown: '未确认，不计数' }[status] || status) +
+      '（' + reason + '）');
     send(p, status, reason);
+  }
+
+  /* 1.5.66：X 自己发出 CreateTweet / CreateNoteTweet 并成功返回新帖 rest_id 时，
+   * hot-capture 会在 window 上广播 TAPEHOT_SENT。这里是最可靠的成功证据：
+   * 不管 X 的按钮 / 提示怎么改版，只要帖子真的发出去了就计数。 */
+  function targetOfPost(id) {
+    if (!id || typeof document.querySelectorAll !== 'function') return '';
+    try {
+      var links = document.querySelectorAll('a[href*="/status/' + id + '"]');
+      for (var i = 0; i < links.length; i++) {
+        var art = links[i].closest && links[i].closest('article');
+        var a = art && art.querySelector('[data-testid="User-Name"] a[href], a[href^="/"][role="link"]');
+        var m = /^\/([A-Za-z0-9_]{1,15})\/?$/.exec((a && a.getAttribute('href')) || '');
+        if (m) return m[1].toLowerCase();
+      }
+    } catch (e) {}
+    return '';
+  }
+  function onNetSent(items) {
+    if (!items || !items.length) return;
+    for (var n = 0; n < items.length; n++) {
+      var it = items[n] || {};
+      var tweet = String(it.tweet || '');
+      if (!/^\d{1,25}$/.test(tweet)) continue;
+      var reply = /^\d{1,25}$/.test(String(it.reply || '')) ? String(it.reply) : '';
+      var kind = reply ? 'comment' : 'post';
+      // 对号入座：正在等结果的 DOM 点击记录（评论按帖子 id 匹配）
+      var hit = null;
+      for (var i = 0; i < pending.length; i++) {
+        var q = pending[i];
+        if (q.done || q.kind !== kind) continue;
+        if (kind === 'comment' && q.post && q.post !== reply) continue;
+        hit = q; break;
+      }
+      var key = doneKey(kind, reply || (hit && hit.post) || '');
+      if (hit) {
+        hit.done = true; clearInterval(hit.timer);
+        var idx = pending.indexOf(hit); if (idx >= 0) pending.splice(idx, 1);
+        key = doneKey(kind, reply || hit.post || '');
+        if (recentDone[key] && Date.now() - recentDone[key] < 8000) continue;
+      } else if (recentDone[key] && Date.now() - recentDone[key] < 8000) {
+        continue;
+      }
+      recentDone[key] = Date.now();
+      var p = { kind: kind, target: (hit && hit.target) || targetOfPost(reply), post: reply || (hit && hit.post) || '',
+        at: (hit && hit.at) || Date.now(), rect: hit && hit.rect || null,
+        text: (hit && hit.text) || '', done: true, fromNet: true, tweetId: tweet };
+      log('网络旁听确认发送成功：' + (kind === 'comment' ? '评论' : '发帖') + (p.target ? ' @' + p.target : '') +
+        '，新帖 id ' + tweet);
+      send(p, 'ok', 'network');
+    }
   }
 
   // 点了发送之后看 X 的反应，统一交给 verdictOf 判定：
@@ -415,12 +511,23 @@
       var p = { kind: r.kind, target: r.target, post: r.post, at: now,
         rect: br ? { left: br.left, top: br.top, width: br.width, height: br.height } : null,
         text: textOf(editors).slice(0, TEXT_MAX), editors: editors, before: toastNodes(),
-        userEdited: false, done: false, timer: 0 };
+        userEdited: false, done: false, timer: 0, netKey: '', fromNet: false };
       pending.push(p);
       log('检测到点击发送：' + (r.kind === 'comment' ? '评论' : '发推') + (r.target ? ' @' + r.target : '') +
         '，按钮 ' + (btn.getAttribute('data-testid') || '(无 testid)') + '，页面 ' + location.pathname + '，等待 X 的结果…');
       watch(p);
     } catch (e) {}
+  }
+  function sendButtonIn(scope) {
+    if (!scope || !scope.querySelectorAll) return null;
+    var list = scope.querySelectorAll('button,[role="button"]');
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!isSendControl(b)) continue;
+      var sc = composeScope(b);
+      if (sc && editorsIn(sc).length) return b;
+    }
+    return null;
   }
 
   // 页面卸载（关标签 / intent 窗发出后跳转）时：之前已确认成功的才算成功，
@@ -452,16 +559,27 @@
   listen(document, 'keydown', function (e) {
     if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
     var a = document.activeElement;
-    if (!a || !a.closest || !a.closest(EDITOR_SEL)) return;
-    var scope = a.closest('[role="dialog"]') || a.closest('[data-testid="primaryColumn"]') || document;
+    if (!a || !a.closest || !a.closest(EDITOR_SEL) || !isEditorNode(a)) return;
+    var scope = a.closest('[role="dialog"],[aria-modal="true"]') || a.closest('[data-testid="primaryColumn"]') || document;
     var btn = null, el = a;
     for (var i = 0; i < 12 && el && !btn; i++, el = el.parentElement) {
-      btn = el.querySelector ? el.querySelector(SEND_SEL) : null;
+      btn = sendButtonIn(el);
     }
-    if (!btn) btn = scope.querySelector(SEND_SEL);
+    if (!btn) btn = sendButtonIn(scope);
     if (btn) report(btn);
     else log('按了 Ctrl/⌘+Enter，但没找到这个输入框对应的发送按钮');
   }, true);
+
+  // 1.5.66：MAIN world 的 hot-capture 旁听到 X 自己 CreateTweet 成功响应后
+  // 通过 window.postMessage 广播 TAPEHOT_SENT（只含新帖 id 与被回复帖 id）。
+  listen(root, 'message', function (ev) {
+    try {
+      if (typeof window === 'undefined' || !ev || ev.source !== window) return;
+      var d = ev.data;
+      if (!d || d.__tapeHot !== true || d.type !== 'TAPEHOT_SENT' || !d.items || !d.items.length) return;
+      onNetSent(d.items);
+    } catch (e) {}
+  });
   }
   if (typeof TapeCreator !== 'undefined') TapeCreator.bind(attach);
   else attach(null);

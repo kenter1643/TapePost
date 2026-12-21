@@ -5,11 +5,22 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.65**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.65_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- 版本：**1.5.66**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.66_store.zip`　｜　Manifest V3　｜　Chrome 116+
 - **本版商店包**：59 文件，新增 creator.js 和 tapepost.css。1.5.52 为 57 文件（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.66：右侧看板「今日增长计划」发帖 / 评论不再漏计（点击 + 网络双通道确认）
+
+- **问题**：X 2026 改版后，回复框 / 发送按钮不再挂 `tweetButton` / `tweetTextarea` 旧标识（换成 `aria-label="Reply"`、`aria-label="Post text"`、`data-engagement-action` 等），`growth-watch.js` 认不出这一下点击，右侧看板的「发帖 / 评论」一直停在 0。
+- **双通道确认**：
+  - `growth-watch.js`：发送按钮 / 输入框选择器放宽（保留旧 `data-testid`，新增 `aria-label="Post text"`、`[aria-modal="true"]`、`role="textbox"` 等兜底）；回复弹窗即使没有 `article[data-testid="tweet"]`，只要弹窗里有原帖链接或「Replying to / 回复」文案仍判为评论；⌘/Ctrl+Enter 快捷发送同步走同一套识别。
+  - `hot-capture.js`：在 MAIN world 同一观察点旁听 X 自己的 `CreateTweet` / `CreateNoteTweet` 响应——响应带回新帖 `rest_id` 才算成功，只从请求体取 `in_reply_to_tweet_id` 区分评论 / 发帖，以 `TAPEHOT_SENT`（只含新帖 id、被回复帖 id）经 `window.postMessage` 交给 `growth-watch.js`。
+  - 两条线索 8 秒内去重：同一笔发送 DOM 与网络只计 +1；不读请求头 / Cookie / 凭证，不保存正文，不主动发请求。
+- **数据说明**：1.5.62 起增长状态按账号分区存到 `tp:用户名:tapeGrowthStateV1`，升级前无前缀的 `tapeGrowthStateV1` 里的旧记录（12-20 及更早）不会并入，看板显示的是**当天**的发帖 / 评论数。
+- **怎么确认已生效**：`chrome://extensions` → TapePost 重新加载 → 回到 x.com 按 ⌘⇧R 强制刷新（弹窗底部显示 v1.5.66）；发一条帖或回复一条评论，看板「今日增长计划」的发帖 / 评论应 +1。
+- **边界不变**：只改本机内容脚本，不新增请求、权限（仍 9 项 / 34 条固定主机）、content_scripts（仍 3 段）、后台 listener（仍 7 个）或第三方接收方；商店包仍 59 文件，发布与回复仍由用户手动完成。
 
 ### 1.5.65：彻底兜住 Extension context invalidated · 浏览量色带改为「浅灰 → 光亮鲜红」
 

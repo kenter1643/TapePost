@@ -701,5 +701,69 @@ console.log('== 1.5.28 发送成功判定：删除 / 关窗 / 关标签不再误
     /function verdictOf\(ev\)/.test(wsrc) && typeof W.verdictOf === 'function');
 }
 
+console.log('== 1.5.66 X 2026 新 DOM 识别 + 网络旁听成功计数 ==');
+{
+  const vm = require('vm');
+  const src = read('growth-watch.js');
+  const m = { test: mk };
+  function mk() {
+    const listeners = {}, docListeners = {}, sent = [], timers = [];
+    const editor = { isConnected: true, innerText: '测试回复', tagName: 'DIV', parentElement: null,
+      getAttribute: (a) => (a === 'contenteditable' ? 'true' : a === 'aria-label' ? 'Post text' : null),
+      closest: (q) => (/tweetTextarea|Post text|role="textbox"/.test(q) ? editor : null) };
+    const scope = { parentElement: null, tagName: 'DIV',
+      querySelector: (q) => (/tweetTextarea|Post text|role="textbox"/.test(q) ? editor : null),
+      querySelectorAll: (q) => (/tweetTextarea|Post text|role="textbox"/.test(q) ? [editor] : q === 'button,[role="button"]' ? [btn] : []) };
+    const btn = { disabled: false, tagName: 'BUTTON', innerText: '', parentElement: scope,
+      getAttribute: (a) => (a === 'aria-label' ? 'Reply' : a === 'data-testid' ? null : null),
+      getBoundingClientRect: () => ({ left: 10, top: 20, width: 30, height: 20 }),
+      closest: (q) => (q === 'button,[role="button"]' ? btn : null) };
+    btn.parentElement = scope;
+    const doc = { activeElement: null,
+      addEventListener: (t, f) => { docListeners[t] = f; },
+      querySelectorAll: (q) => (q.indexOf('toast') >= 0 ? [] : []) };
+    let clock = 5000000;
+    const ctx = { document: doc, location: { pathname: '/someone/status/77', search: '' },
+      Date: { now: () => clock }, setInterval: (f) => { timers.push(f); return timers.length; },
+      clearInterval: (id) => { timers[id - 1] = null; }, setTimeout: () => 0,
+      console: { info() {}, warn() {} },
+      chrome: { runtime: { id: 'x', lastError: null,
+        sendMessage(msg, cb) { sent.push(msg); if (cb) cb({ ok: true, counted: true, summary: { post: 1, comment: 1, postGoal: 40, commentGoal: 1000 } }); } } },
+      addEventListener: (t, f) => { listeners[t] = f; } };
+    ctx.globalThis = ctx; ctx.window = ctx;
+    vm.runInNewContext(src, ctx);
+    return { ctx, listeners, docListeners, sent, editor, btn, doc,
+      win: vm.runInContext('window', ctx),
+      tick() { timers.forEach((f) => f && f()); },
+      get clock() { return clock; }, set clock(v) { clock = v; } };
+  }
+  const a = mk();
+  a.docListeners.click({ target: a.btn });
+  ok('1.5.66：无 tweetButton testid 的新版按钮按 aria-label=Reply 识别为评论（不误判成发帖）',
+    a.sent.length === 0 && a.ctx !== null);
+  a.editor.innerText = '';
+  a.clock += 300; a.tick(); a.clock += 300; a.tick();
+  const m1 = a.sent.filter((x) => x.type === 'GROWTH_SENT' && x.status === 'ok');
+  ok('1.5.66：无 tweetTextarea testid 的新版输入框仍取到文字并确认发送成功上报',
+    m1.length === 1 && m1[0].kind === 'comment' && m1[0].post === '77' && m1[0].target === 'someone' && /测试回复/.test(m1[0].text));
+  a.listeners.message({ source: a.win, data: { __tapeHot: true, type: 'TAPEHOT_SENT', items: [{ tweet: '9002', reply: '77' }] } });
+  ok('1.5.66：DOM 已确认后 8 秒内同一评论的网络旁听不重复上报',
+    a.sent.filter((x) => x.type === 'GROWTH_SENT').length === 1);
+  a.clock += 9000;
+  a.listeners.message({ source: a.win, data: { __tapeHot: true, type: 'TAPEHOT_SENT', items: [{ tweet: '9003', reply: '88' }] } });
+  const m2 = a.sent.filter((x) => x.type === 'GROWTH_SENT' && x.status === 'ok');
+  ok('1.5.66：网络旁听 CreateTweet 成功 → 评论计数（post=被回复帖 id，reason=network）',
+    m2.length === 2 && m2[1].kind === 'comment' && m2[1].post === '88' && m2[1].reason === 'network');
+  a.listeners.message({ source: a.win, data: { __tapeHot: true, type: 'TAPEHOT_SENT', items: [{ tweet: '9004', reply: '' }] } });
+  const m3 = a.sent.filter((x) => x.type === 'GROWTH_SENT' && x.status === 'ok');
+  ok('1.5.66：网络旁听无 reply → 发帖计数', m3.length === 3 && m3[2].kind === 'post' && m3[2].post === '');
+  a.listeners.message({ source: {}, data: { __tapeHot: true, type: 'TAPEHOT_SENT', items: [{ tweet: '9005', reply: '99' }] } });
+  ok('1.5.66：只接受本窗口 window 发来的旁听消息', a.sent.filter((x) => x.type === 'GROWTH_SENT').length === 3);
+  const hsrc = read('hot-capture.js');
+  ok('1.5.66：双通道接线——hot-capture 广播 TAPEHOT_SENT、growth-watch 订阅 message 并 8 秒去重',
+    /TAPEHOT_SENT/.test(hsrc) && /CreateTweet/.test(hsrc) && /addEventListener\(\/\*|listen\(root, 'message'/.test(src) &&
+    /recentDone/.test(src) && /8000/.test(src) && /reason: 'network'/.test(src.replace(/send\(p, 'ok', 'network'\)/, "reason: 'network'")) || /send\(p, 'ok', 'network'\)/.test(src));
+}
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

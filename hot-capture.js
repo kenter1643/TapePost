@@ -4,6 +4,9 @@
  * 只读观察 X 网页客户端「自己已经发出并收到」的 GraphQL 响应，把其中已经
  * 渲染给用户的公开帖子（正文 / 作者 / 发布时间 / 公开互动数）摘出来，
  * 用 window.postMessage 交给 ISOLATED world 的 hot-watch.js。
+ * 1.5.66：同一个观察点也确认用户自己发帖 / 回复是否成功（CreateTweet 响应里
+ * 带回新帖 rest_id 才算成功，只从请求体取 in_reply_to_tweet_id 区分类型），
+ * 以 TAPEHOT_SENT 交给 growth-watch.js 计入增长计划。
  *
  * 与 follow-capture.js 一致的硬边界：
  *   - 不发任何请求、不重放、不改参数、不读取 Authorization / ct0 / Cookie /
@@ -29,6 +32,12 @@
   var viewQueue = [];
   var viewSeen = Object.create(null);
   var viewSeenCount = 0;
+  /* 1.5.66：增长计划「发送成功」旁听——用户自己点 X 发布 / 回复后，X 会发一条
+   * CreateTweet（长文为 CreateNoteTweet）GraphQL 请求；响应里带回新帖 rest_id
+   * 才说明真的发出去了。只读请求体里的 in_reply_to_tweet_id 区分发帖 / 评论，
+   * 不保存正文、不读凭证、不改请求。 */
+  var sentQueue = [];
+  var sentSeen = Object.create(null);
   var timer = 0;
   var lastAt = 0;
 
@@ -98,10 +107,42 @@
     var s = String(u || '');
     return s.indexOf('/i/api/graphql/') !== -1 || s.indexOf('/graphql/') !== -1;
   }
+  function isCreateTweetUrl(u) {
+    return /\/(CreateTweet|CreateNoteTweet)(?:[/?#]|$)/i.test(String(u || ''));
+  }
+  function replyIdFromBody(body) {
+    try {
+      if (!body) return '';
+      var b = typeof body === 'string' ? JSON.parse(body) : body;
+      var v = b && typeof b === 'object' && b.variables && typeof b.variables === 'object' ? b.variables : {};
+      var r = v.reply && typeof v.reply === 'object' ? v.reply : {};
+      var id = r.in_reply_to_tweet_id || v.in_reply_to_tweet_id || v.reply_to_tweet_id || '';
+      return /^\d{1,25}$/.test(String(id)) ? String(id) : '';
+    } catch (e) { return ''; }
+  }
+  function createdTweetId(data) {
+    try {
+      var r = data && data.data && data.data.create_tweet && data.data.create_tweet.tweet_results &&
+        data.data.create_tweet.tweet_results.result;
+      if (!r) return '';
+      if (r.tweet && r.tweet.rest_id) r = r.tweet;
+      var id = r.rest_id != null ? String(r.rest_id) : '';
+      return /^\d{1,25}$/.test(id) ? id : '';
+    } catch (e) { return ''; }
+  }
+  function pushSent(tweet, reply) {
+    var t = String(tweet || '');
+    if (!/^\d{1,25}$/.test(t)) return false;
+    if (sentSeen[t]) return false;
+    sentSeen[t] = 1;
+    sentQueue.push({ tweet: t, reply: String(reply || '') });
+    if (sentQueue.length > 80) sentQueue.shift();
+    return true;
+  }
   function flush() {
     timer = 0;
-    var batch = queue, tbatch = trendQueue, vbatch = viewQueue, dbatch = diag;
-    queue = []; trendQueue = []; viewQueue = []; diag = [];
+    var batch = queue, tbatch = trendQueue, vbatch = viewQueue, sbatch = sentQueue, dbatch = diag;
+    queue = []; trendQueue = []; viewQueue = []; sentQueue = []; diag = [];
     if (batch.length) {
       try {
         window.postMessage({ [TAG]: true, type: 'TAPEHOT_DATA', items: batch, source: 'api', at: Date.now() }, '*');
@@ -115,6 +156,11 @@
     if (vbatch.length) {
       try {
         window.postMessage({ [TAG]: true, type: 'TAPEHOT_VIEWS', items: vbatch, source: 'api', at: Date.now() }, '*');
+      } catch (e) {}
+    }
+    if (sbatch.length) {
+      try {
+        window.postMessage({ [TAG]: true, type: 'TAPEHOT_SENT', items: sbatch, source: 'api', at: Date.now() }, '*');
       } catch (e) {}
     }
     if (dbatch.length) {
@@ -262,11 +308,18 @@
     })(data, 0);
     return st;
   }
-  function handleText(raw, url) {
+  function handleText(raw, url, body) {
     if (!raw || raw.length < 40 || !apiUrl(url)) return;
     if (raw.length > MAX_BYTES) { pushDiag({ p: shortPath(url), len: raw.length, skip: 'size' }); if (!timer) timer = setTimeout(flush, 500); return; }
     var data;
     try { data = JSON.parse(raw); } catch (e) { pushDiag({ p: shortPath(url), len: raw.length, skip: 'json' }); if (!timer) timer = setTimeout(flush, 500); return; }
+    var sentAdded = 0;
+    try {
+      if (isCreateTweetUrl(url)) {
+        var twId = createdTweetId(data);
+        if (twId && pushSent(twId, replyIdFromBody(body))) sentAdded = 1;
+      }
+    } catch (e) {}
     var out = [], trends = [];
     var vadded = 0;
     try { vadded = collectViews(data); } catch (e) {}
@@ -275,7 +328,7 @@
     var dg = { p: shortPath(url), len: raw.length, items: out.length, trends: trends.length, vw: vadded };
     try { var pr = probe(data); dg.lt = pr.lt; dg.li = pr.li; dg.vn = pr.vn; dg.vt = pr.vt; dg.tp = pr.tp; if (pr.lk) dg.lk = String(pr.lk).slice(0, 220); } catch (e) {}
     pushDiag(dg);
-    if (!out.length && !trends.length && !vadded) { if (!timer) timer = setTimeout(flush, 500); return; }
+    if (!out.length && !trends.length && !vadded && !sentAdded) { if (!timer) timer = setTimeout(flush, 500); return; }
     for (var i = 0; i < out.length; i++) {
       queue.push(out[i]);
       if (queue.length > QUEUE_CAP) queue.shift();
@@ -302,13 +355,22 @@
         try {
           var u = typeof input === 'string' ? input : (input && input.url);
           if (apiUrl(u) && p && typeof p.then === 'function') {
+            /* 只取发送请求体用于区分「发帖 / 回复哪条帖子」（in_reply_to_tweet_id），
+             * 不读取任何请求头、Cookie 或凭证，也不保存正文。 */
+            var bodyP = Promise.resolve('');
+            try {
+              if (init && typeof init.body === 'string') bodyP = Promise.resolve(init.body);
+              else if (init && init.body && typeof init.body.clone === 'function' && typeof init.body.text === 'function') bodyP = init.body.clone().text().catch(function () { return ''; });
+              else if (!init && input && typeof input === 'object' && typeof input.clone === 'function' && typeof input.text === 'function') bodyP = input.clone().text().catch(function () { return ''; });
+            } catch (e) {}
             p.then(function (res) {
               try {
                 if (!res || typeof res.clone !== 'function') return;
                 var ct = '';
                 try { ct = String(res.headers && res.headers.get && res.headers.get('content-type') || ''); } catch (e) {}
                 if (ct && ct.indexOf('json') === -1 && ct.indexOf('text') === -1) return;
-                res.clone().text().then(function (t) { handleText(t, u); }).catch(function () {});
+                var textP = res.clone().text().catch(function () { return ''; });
+                Promise.all([bodyP, textP]).then(function (pair) { handleText(pair[1], u, pair[0]); }).catch(function () {});
               } catch (e) {}
             }).catch(function () {});
           }
@@ -332,11 +394,12 @@
       };
       P.send = function () {
         try {
-          var self = this;
+          var self = this, body = arguments[0];
+          var bodyText = typeof body === 'string' ? body : '';
           this.addEventListener('load', function () {
             try {
               if (self.responseType === '' || self.responseType === 'text') {
-                handleText(String(self.responseText || ''), self.__tapeHotUrl);
+                handleText(String(self.responseText || ''), self.__tapeHotUrl, bodyText);
               }
             } catch (e) {}
           });
