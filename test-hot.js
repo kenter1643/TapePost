@@ -217,6 +217,27 @@ ok('有增速的同帖热度更高', Core.score(Object.assign(item(8), { velocit
 const vr = Core.rank(vs, NOW + 3 * HOUR, { limit: 5 });
 ok('rank 回传增速字段', vr.length === 1 && vr[0].velocity === 4000 && vr[0].velocityTier === 'rise');
 
+// 1.5.72：浏览流速（徽标用）纯函数
+const FM = 60000;
+let f1 = Core.flowAppend([], NOW, 1000);
+ok('1.5.72：flowAppend 首点记 [时间, 浏览量]、单点流速 0', f1.length === 1 && f1[0][0] === NOW && f1[0][1] === 1000 && Core.flowRate(f1, NOW) === 0);
+f1 = Core.flowAppend(f1, NOW + 60000, 1300);
+ok('1.5.72：2 分钟内只抬高末点值、不新增点', f1.length === 1 && f1[0][1] === 1300);
+f1 = Core.flowAppend(f1, NOW + 3 * FM, 1200);
+ok('1.5.72：浏览量未增长不记点', f1.length === 1);
+f1 = Core.flowAppend(f1, NOW + 3 * FM, 1600);
+ok('1.5.72：2 分钟后新增样本点', f1.length === 2 && f1[1][0] === NOW + 3 * FM && f1[1][1] === 1600);
+eq('1.5.72：flowRate 按每小时新增浏览算（3 分钟 +300 = 6000/h）', Core.flowRate(f1, NOW + 3 * FM), 6000);
+eq('1.5.72：flowTier 档位分界', [0, 199, 200, 1999, 2000, 19999, 20000].map(Core.flowTier).join(','), 'still,trickle,flow,flow,fast,fast,blast');
+eq('1.5.72：窗口不足 10 分钟向前补参照点（10 分钟 +1500 = 9000/h）', Core.flowRate([[NOW, 1000], [NOW + 3 * FM, 1600], [NOW + 10 * FM, 2500]], NOW + 10 * FM), 9000);
+eq('1.5.72：60 分钟窗口外旧点不参与（30 分钟 +1500 = 3000/h）', Core.flowRate([[NOW - 120 * FM, 100], [NOW - 30 * FM, 1000], [NOW, 2500]], NOW), 3000);
+eq('1.5.72：最新样本超过 45 分钟视为过期返回 0', Core.flowRate(f1, NOW + 3 * FM + 46 * FM), 0);
+eq('1.5.72：窗口内没有增长返回 0', Core.flowRate([[NOW - 20 * FM, 5000], [NOW, 5000]], NOW), 0);
+let fBig = [];
+for (let i = 0; i < 16; i++) fBig = Core.flowAppend(fBig, NOW + i * 3 * FM, 1000 + i * 100);
+ok('1.5.72：每条帖最多保留 12 个样本点且按时间升序', fBig.length === 12 && fBig.every((p, i) => i === 0 || p[0] > fBig[i - 1][0]));
+ok('1.5.72：flowClean 丢弃非法点并按时间排序', Core.flowClean([[NOW, 0], [NOW + 5, 'x'], [NOW + 10, 20], [NOW - 10, 10]]).map((p) => p[1]).join(',') === '10,20');
+
 console.log('== 5. 改写记录与通知 ==');
 const ent = Core.rewriteEntry(item(1), 'question', ['甲', '乙'], NOW);
 eq('rewriteEntry 记录风格', ent.styleLabel, '提问互动');
@@ -235,7 +256,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.71', CUR, '1.5.71');
+eq('manifest 版本 1.5.72', CUR, '1.5.72');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -264,7 +285,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.71'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.72'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -297,10 +318,16 @@ ok('1.5.60：正文文本不参与浏览量匹配（防把帖子内容里的数�
 ok('1.5.61：浏览量按 rest_id + views.count 独立收集（不依赖正文节点）并发 TAPEHOT_VIEWS', /function collectViews\(/.test(capture) && /function pushView\(/.test(capture) && /v\.views\.count/.test(capture) && /TAPEHOT_VIEWS/.test(capture) && /TAPEHOT_VIEWS/.test(watch) && /d\.type === 'TAPEHOT_VIEWS'/.test(watch) && /noteViews\(d\.items\)/.test(watch));
 ok('1.5.61：SSR 首屏内联 value:"..." 数据只读提取浏览量（不发请求）', /extractSsrHtml/.test(capture) && /scanSsrViews/.test(capture) && /scripts\[i\]\.textContent/.test(capture) && !/fetch\(location/.test(capture));
 ok('1.5.61：操作栏按 data-engagement-action / aria-label 定位，徽标插在点赞之后', /data-engagement-action="reply"/.test(read('content.js')) && /data-engagement-action="like"/.test(read('content.js')) && /function wbxLikeSlot/.test(read('content.js')) && /function wbxTrailingSlot/.test(read('content.js')) && /likeSlot\.nextSibling/.test(read('content.js')));
+ok('1.5.72：浏览流速采样 → 徽标流光 / 速度小字接线（hot-core / hot-watch / x-enhance / CSS）',
+  /function flowAppend/.test(read('hot-core.js')) && /function flowRate/.test(read('hot-core.js')) && /function flowTier/.test(read('hot-core.js')) &&
+  /window\.__tapeFlow/.test(watch) && /tapeViewFlowV1/.test(watch) && /function noteFlow/.test(watch) && /function flowMerge/.test(watch) && /FLOW_KEEP_ITEMS/.test(watch) && /persistFlowSoon/.test(watch) &&
+  /wbxArticleFlow/.test(read('content.js')) && /wbxFlowTier/.test(read('content.js')) && /wbxFlowDur/.test(read('content.js')) && /wbxFmtRate/.test(read('content.js')) && /window\.__tapeFlow/.test(read('content.js')) &&
+  /data-wbx-flow/.test(read('content.js')) && /wbx-vrate/.test(read('content.js')) && /--wbx-vdur/.test(read('content.js')) && /--wbx-vshine/.test(read('content.js')) &&
+  /wbxFlowSweep/.test(read('tapepost.css')) && /wbxFlowPulse/.test(read('tapepost.css')) && /\.wbx-vrate/.test(read('tapepost.css')) && /prefers-reduced-motion/.test(read('tapepost.css')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.71 主页大头像 / 侧栏账号头像挂载兜底说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.71') &&
-  /大头像/.test(listing.detailed_description[0]) && /火焰圈/.test(listing.detailed_description[0]) && /BEM/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.72 浏览流速 / 流光说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.72') &&
+  /流速/.test(listing.detailed_description[0]) && /流光/.test(listing.detailed_description[0]) && /速度/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
   /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
@@ -311,12 +338,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.71 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.71_store\.zip（67 文件/.test(x)));
+ok('发布清单指向 1.5.72 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.72_store\.zip（67 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.71', /适用版本：1\.5\.71/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.72', /适用版本：1\.5\.72/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -325,7 +352,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.71 / V2.0 / 今日热点章节', /version: 1\.5\.71/.test(tut) && /适用版本：\*\*v1\.5\.71\*\*/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.72 / V2.0 / 今日热点章节', /version: 1\.5\.72/.test(tut) && /适用版本：\*\*v1\.5\.72\*\*/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 
@@ -592,10 +619,103 @@ async function sentChecks() {
   ok('同一新帖 id 重复广播只发一次', dup.length === 1 && dup[0].items.length === 1);
 }
 
+// ---------------------------------------------------------------- 10. hot-watch 浏览流速采样离线模拟
+function watchChecks() {
+  console.log('== 10. 1.5.72 浏览流速采样 / 持久化 / 刷新续接 ==');
+  const T0 = Date.UTC(2026, 11, 22, 12, 0, 0);
+  function makeEnv(initial) {
+    let clock = T0;
+    const store = JSON.parse(JSON.stringify(initial || {}));
+    const timers = [];
+    const handlers = {};
+    const events = [];
+    const chromeMock = {
+      runtime: { lastError: undefined, onMessage: { addListener(fn) { handlers.msg = fn; } } },
+      storage: { local: {
+        get(keys, cb) {
+          const out = {};
+          [].concat(keys).forEach((k) => { if (k in store) out[k] = JSON.parse(JSON.stringify(store[k])); });
+          cb(out);
+        },
+        set(obj, cb) {
+          Object.keys(obj).forEach((k) => { store[k] = JSON.parse(JSON.stringify(obj[k])); });
+          if (cb) cb();
+        }
+      } }
+    };
+    const win = {
+      addEventListener(type, fn) { (handlers['w:' + type] = handlers['w:' + type] || []).push(fn); },
+      dispatchEvent(ev) { (handlers['w:' + ev.type] || []).forEach((f) => f(ev)); return true; }
+    };
+    win.addEventListener('tp-views-updated', () => events.push('updated'));
+    const sandbox = {
+      window: win, chrome: chromeMock, document: { hidden: true, querySelectorAll: () => [] },
+      TapeHotReader: () => ({ scanDom: () => [], scanTrends: () => [] }),
+      setTimeout: (fn) => { timers.push(fn); return timers.length; },
+      clearTimeout: () => {},
+      CustomEvent: function (type) { this.type = type; },
+      Date: { now: () => clock }
+    };
+    sandbox.globalThis = sandbox;
+    win.HotCore = Core;
+    vm.createContext(sandbox);
+    vm.runInContext(read('hot-watch.js'), sandbox);
+    return {
+      win, store, events,
+      setClock(v) { clock = v; },
+      flush() { let n = 0; while (timers.length && n++ < 50) { const f = timers.shift(); try { f(); } catch (e) {} } },
+      views(items) { win.dispatchEvent({ type: 'message', source: win, data: { __tapeHot: true, type: 'TAPEHOT_VIEWS', items } }); }
+    };
+  }
+  const e1 = makeEnv({});
+  ok('1.5.72：加载后 window.__tapeFlow 初始为空对象', e1.win.__tapeFlow && typeof e1.win.__tapeFlow === 'object' && Object.keys(e1.win.__tapeFlow).length === 0);
+  e1.views([{ id: '5550001', views: 1000 }]);
+  ok('1.5.72：首个浏览量记入 __tapeViews 与 __tapeFlow 单点样本', e1.win.__tapeViews['5550001'] === 1000 &&
+    e1.win.__tapeFlow['5550001'].s.length === 1 && e1.win.__tapeFlow['5550001'].s[0][0] === T0 && e1.win.__tapeFlow['5550001'].s[0][1] === 1000);
+  ok('1.5.72：首次样本触发 tp-views-updated 重绘事件', e1.events.length >= 1);
+  e1.flush();
+  ok('1.5.72：2.5 秒后把样本写入本机 tapeViewFlowV1（截图/刷新后仍可用）',
+    e1.store.tapeViewFlowV1 && e1.store.tapeViewFlowV1.items['5550001'] &&
+    e1.store.tapeViewFlowV1.items['5550001'].s.length === 1 && e1.store.tapeViewFlowV1.items['5550001'].s[0][1] === 1000);
+  e1.setClock(T0 + 3 * 60000);
+  e1.views([{ id: '5550001', views: 2500 }]);
+  ok('1.5.72：3 分钟后浏览量上涨 → 追加第二点样本', e1.win.__tapeFlow['5550001'].s.length === 2 &&
+    e1.win.__tapeFlow['5550001'].s[1][0] === T0 + 3 * 60000 && e1.win.__tapeFlow['5550001'].s[1][1] === 2500);
+  eq('1.5.72：__tapeFlow 两点样本经 HotCore.flowRate = 30000/h', Core.flowRate(e1.win.__tapeFlow['5550001'].s, T0 + 3 * 60000), 30000);
+  e1.setClock(T0 + 4 * 60000);
+  e1.views([{ id: '5550001', views: 3000 }]);
+  ok('1.5.72：距上一采样不足 2 分钟 → 只抬高末点值、不增点', e1.win.__tapeFlow['5550001'].s.length === 2 &&
+    e1.win.__tapeFlow['5550001'].s[1][1] === 3000);
+  e1.views([{ id: '5550001', views: 3000 }]);
+  ok('1.5.72：浏览量未变不重复记样本', e1.win.__tapeFlow['5550001'].s.length === 2);
+  e1.views([{ id: '5550002', views: 30 }]);
+  ok('1.5.72：不同帖子各自记录样本、互不干扰', e1.win.__tapeFlow['5550002'].s.length === 1 && e1.win.__tapeFlow['5550001'].s.length === 2);
+  e1.flush();
+  ok('1.5.72：写入本机时保留合并后的末点值', e1.store.tapeViewFlowV1.items['5550001'].s.length === 2 &&
+    e1.store.tapeViewFlowV1.items['5550001'].s[1][1] === 3000 && e1.store.tapeViewFlowV1.items['5550002'].s.length === 1);
+
+  // 刷新 / 重开页面：新环境只有本机存储，应从 tapeViewFlowV1 续接样本并立即重绘
+  const e2 = makeEnv(e1.store);
+  ok('1.5.72：刷新后续接本机样本与最新浏览量',
+    e2.win.__tapeFlow['5550001'] && e2.win.__tapeFlow['5550001'].s.length === 2 &&
+    e2.win.__tapeViews['5550001'] === 3000 && e2.win.__tapeViews['5550002'] === 30);
+  ok('1.5.72：恢复后立即通知徽标重绘', e2.events.length >= 1);
+  eq('1.5.72：恢复后流速仍可算（3 分钟 +2000 = 40000/h）', Core.flowRate(e2.win.__tapeFlow['5550001'].s, T0 + 4 * 60000), 40000);
+  // 本机存储里的脏数据兜底
+  const e3 = makeEnv({ tapeViewFlowV1: { version: 1, items: {
+    '5550003': { s: [[T0 - 1000, 50], [T0, 0], [T0 + 5, 'bad'], [T0 + 1000, 90]] },
+    '5550004': { s: 'oops' }
+  } } });
+  ok('1.5.72：恢复时清洗非法样本并忽略坏条目',
+    e3.win.__tapeFlow['5550003'] && e3.win.__tapeFlow['5550003'].s.length === 2 &&
+    e3.win.__tapeFlow['5550003'].s[1][1] === 90 && !e3.win.__tapeFlow['5550004']);
+}
+
 (async function () {
   await captureChecks().catch((e) => { failed++; console.log('  FAIL  采集模拟抛错 ' + e.message); });
   await sentChecks().catch((e) => { failed++; console.log('  FAIL  发送旁听模拟抛错 ' + e.message); });
   await bgChecks().catch((e) => { failed++; console.log('  FAIL  后台模拟抛错 ' + e.message); });
+  try { watchChecks(); } catch (e) { failed++; console.log('  FAIL  流速采样模拟抛错 ' + e.message); }
   console.log('\n== 结果 ==');
   console.log('PASS ' + passed + ' / ' + (passed + failed) + '，FAIL ' + failed);
   if (failed) process.exitCode = 1;

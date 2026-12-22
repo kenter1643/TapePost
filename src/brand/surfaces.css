@@ -125,6 +125,24 @@ body.tp-app{
 /* 1.5.63：连续色阶——x-enhance.js 按浏览量算出浅灰→鲜红的底色 / 文字 / 边框写进变量，
  * 覆盖上面四档固定色，数字差一档颜色就深一截，1k 与 10k 一眼可分 */
 .wbx-x-views[data-wbx-ramp="1"]{color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,rgba(123,138,151,.14));border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+/* 1.5.72：浏览流速——底色仍按浏览量连续色阶（浅灰→鲜红），流速用「流动的光带」表达：
+ * 流速越大（--wbx-vdur 越短）光带扫得越快、越亮（--wbx-vshine 透明度由档位决定）；
+ * 疾速加火色外发光，炽爆再加一圈脉冲光环；速度小字与主文字同色（--wbx-vrc）并垫一层半透明白底（--wbx-vrate-bg）做成速度胶囊。
+ * 没有足够样本（still）时不动、不显示速度小字。 */
+.wbx-x-views[data-wbx-flow="1"]{position:relative;isolation:isolate}
+.wbx-x-views[data-wbx-flow="1"] .wbx-vnum,.wbx-x-views[data-wbx-flow="1"] .wbx-vrate{position:relative;z-index:1}
+.wbx-x-views[data-wbx-flow="1"] .wbx-vrate{display:none;margin-left:4px;padding:0 3px;border-radius:999px;background:var(--wbx-vrate-bg,transparent);font-size:9.5px;font-weight:800;line-height:13px;letter-spacing:0;color:var(--wbx-vrc,inherit);opacity:.96}
+.wbx-x-views[data-wbx-flow="1"]:not([data-flow="still"]) .wbx-vrate{display:inline}
+.wbx-x-views[data-wbx-flow="1"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(108deg,transparent 24%,var(--wbx-vshine,transparent) 50%,transparent 76%);background-size:230% 100%;background-repeat:no-repeat;background-position:130% 0}
+.wbx-x-views[data-wbx-flow="1"]:not([data-flow="still"])::before{animation:wbxFlowSweep var(--wbx-vdur,3s) linear infinite}
+@keyframes wbxFlowSweep{0%{background-position:130% 0}100%{background-position:-130% 0}}
+.wbx-x-views[data-wbx-flow="1"][data-flow="fast"]{box-shadow:var(--wbx-vsh,none),0 0 9px rgba(255,96,30,.42)}
+.wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5);animation:wbxFlowPulse calc(var(--wbx-vdur,.6s) * 2.6) ease-out infinite}
+@keyframes wbxFlowPulse{0%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,.48)}70%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.35),0 0 0 4px rgba(255,96,30,0)}100%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,0)}}
+@media (prefers-reduced-motion: reduce){
+  .wbx-x-views[data-wbx-flow="1"]::before{animation:none!important;background-position:50% 0;opacity:.5}
+  .wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{animation:none!important}
+}
 
 /* TapePost · 头像火焰圈 */
 .tp-fire-settings {margin:0 0 12px;padding:9px 12px 8px;border:1px solid #f881313d;border-radius:14px;background:#ff851410}

@@ -37,6 +37,72 @@
     return t === 'hot' ? '🔥 爆发' : (t === 'rise' ? '🚀 升温' : '🌱 平缓');
   }
 
+  /* 1.5.72：浏览流速（徽标专用）。同一条帖子在本机不同时间看到浏览量上涨时
+   * 记一个样本点 [时间, 浏览量]：2 分钟内只把最后一个点的值抬高（不新增点），
+   * 每条帖最多留 12 个点。流速 = 最近 60 分钟窗口内的平均每小时新增浏览；
+   * 窗口内跨度不足 10 分钟就向前多带一个参照点，避免两点间隔太短把速度放大；
+   * 最新样本超过 45 分钟没更新视为过期（流速归 0），无增长也是 0。只算已看到
+   * 的数字，不猜、不补。档位：still / trickle(<200) / flow(<2000) / fast(<20000) / blast。 */
+  var FLOW = {
+    gap: 2 * 60000,
+    max: 12,
+    window: 60 * 60000,
+    minSpan: 10 * 60000,
+    stale: 45 * 60000,
+    tiers: [200, 2000, 20000]
+  };
+  function flowTier(rate) {
+    var n = Number(rate) || 0;
+    if (n <= 0) return 'still';
+    if (n < FLOW.tiers[0]) return 'trickle';
+    if (n < FLOW.tiers[1]) return 'flow';
+    if (n < FLOW.tiers[2]) return 'fast';
+    return 'blast';
+  }
+  function flowClean(samples) {
+    var out = [];
+    if (!Array.isArray(samples)) return out;
+    for (var i = 0; i < samples.length; i++) {
+      var p = samples[i];
+      var pt = Array.isArray(p) ? Number(p[0]) : Number(p && p.t);
+      var pv = Array.isArray(p) ? Number(p[1]) : Number(p && p.v);
+      if (!isFinite(pt) || !isFinite(pv) || pt <= 0 || pv <= 0) continue;
+      out.push([pt, pv]);
+    }
+    out.sort(function (a, b) { return a[0] - b[0]; });
+    return out;
+  }
+  function flowAppend(samples, t, v) {
+    var tt = Number(t) || Date.now();
+    var vv = num(v);
+    var out = flowClean(samples);
+    if (!vv) return out;
+    var last = out.length ? out[out.length - 1] : null;
+    if (!last) { out.push([tt, vv]); return out; }
+    if (vv <= last[1]) return out;
+    if (tt - last[0] < FLOW.gap) { last[1] = vv; return out; }
+    if (tt < last[0]) tt = last[0] + FLOW.gap;
+    out.push([tt, vv]);
+    if (out.length > FLOW.max) out = out.slice(-FLOW.max);
+    return out;
+  }
+  function flowRate(samples, now) {
+    var t = Number(now) || Date.now();
+    var s = flowClean(samples).filter(function (p) { return p[0] <= t + 60000; });
+    if (s.length < 2) return 0;
+    var last = s[s.length - 1];
+    if (t - last[0] > FLOW.stale) return 0;
+    var i = s.length - 1;
+    while (i > 0 && last[0] - s[i - 1][0] <= FLOW.window) i--;
+    if (last[0] - s[i][0] < FLOW.minSpan && i > 0) i--;
+    var a = s[i], b = last;
+    var dt = b[0] - a[0];
+    if (dt < FLOW.gap) return 0;
+    var dv = b[1] - a[1];
+    if (dv <= 0) return 0;
+    return Math.round(dv / (dt / HOUR));
+  }
+
   function num(v) {
     var n = Number(v);
     return isFinite(n) && n > 0 ? n : 0;
@@ -665,13 +731,14 @@
 
   return {
     CN_OFFSET: CN_OFFSET, DEFAULTS: DEFAULTS, TOPICS: TOPICS, STYLES: STYLES,
-    VELOCITY: VELOCITY, DEFAULT_HOT_PROMPT: DEFAULT_HOT_PROMPT,
+    VELOCITY: VELOCITY, FLOW: FLOW, DEFAULT_HOT_PROMPT: DEFAULT_HOT_PROMPT,
     dayKey: dayKey, toTime: toTime, toCount: toCount, num: num, text: text,
     classify: classify, topicLabel: topicLabel, styleLabel: styleLabel, isStyle: isStyle,
     buildPrompt: buildPrompt, parseRewrite: parseRewrite, rewriteEntry: rewriteEntry,
     normalizeConfig: normalizeConfig, emptyState: emptyState, normalizeState: normalizeState,
     cleanTweet: cleanTweet, mergeItem: mergeItem, ingest: ingest, score: score,
     velocityTier: velocityTier, velocityLabel: velocityLabel,
+    flowTier: flowTier, flowClean: flowClean, flowAppend: flowAppend, flowRate: flowRate,
     cleanTrend: cleanTrend, ingestTrends: ingestTrends, trendsOf: trendsOf, trendSummary: trendSummary,
     trendKeys: trendKeys, relatedPosts: relatedPosts, radar: radar,
     rank: rank, summary: summary, withRewrite: withRewrite, notifyText: notifyText

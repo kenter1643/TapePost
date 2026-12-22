@@ -6,6 +6,9 @@
  * 不发请求、不读凭证、不修改 X 原有文本；关掉开关会清掉自己加的徽标和样式类。 */
 var WBX_VIEW_BADGE = 'wbx-x-views';
 var WBX_VIEW_TIER = { low: '普通', mid: '活跃', warm: '升温', hot: '爆款' };
+/* 1.5.72：浏览流速档位（每小时新增浏览）——只影响徽标流光速度 / 强度与外发光，
+ * 底色仍由浏览量色阶决定；没有足够采样（<2 个点或样本过期）时保持 still。 */
+var WBX_FLOW_TIER = { still: '尚无流速', trickle: '涓流', flow: '流动', fast: '疾速', blast: '炽爆' };
 /* 1.5.61：X 2026-12-19 起操作栏按钮改挂 data-engagement-action="reply"/"like" 等，
  * 一批旧节点不再带 data-testid；同时保留旧选择器与 aria-label 兜底（页面语言
  * 中英文都可能出现）。 */
@@ -188,7 +191,7 @@ function wbxRgbLum(c) {
   }
   return out;
 }
-function wbxHeatPaint(views, likes, reposts, replies) {
+function wbxHeatPaint(views, likes, reposts, replies, rate) {
   var t = wbxRampPos(views, likes, reposts, replies);
   var c = wbxRampColor(t);
   var y = wbxRgbLum(c);
@@ -197,13 +200,69 @@ function wbxHeatPaint(views, likes, reposts, replies) {
   var darkGap = (y + 0.05) / (darkY + 0.05);
   var fg = whiteGap >= darkGap ? [255, 255, 255] : [11, 26, 43];
   var bd = y > 0.2 ? wbxRgbMix(c, [0, 0, 0], 0.18) : wbxRgbMix(c, [255, 255, 255], 0.22);
+  // 1.5.72：流速只改流光强度 / 颜色 / 周期与速度文字色，不改底色（底色=浏览量）
+  var flow = wbxFlowTier(rate);
+  var vop = flow === 'blast' ? 0.8 : flow === 'fast' ? 0.62 : flow === 'flow' ? 0.45 : flow === 'trickle' ? 0.3 : 0;
+  var shineRgb = fg[0] === 255 ? '255,255,255' : '236,35,52';
+  var rc = 'rgb(' + fg[0] + ',' + fg[1] + ',' + fg[2] + ')';
   return {
     t: t,
     bg: 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')',
     fg: 'rgb(' + fg[0] + ',' + fg[1] + ',' + fg[2] + ')',
     bd: 'rgb(' + bd[0] + ',' + bd[1] + ',' + bd[2] + ')',
-    sh: '0 1px ' + Math.round(4 + 6 * t) + 'px rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.16 + 0.22 * t).toFixed(2) + ')'
+    sh: '0 1px ' + Math.round(4 + 6 * t) + 'px rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.16 + 0.22 * t).toFixed(2) + ')',
+    flow: flow,
+    vop: vop,
+    shine: 'rgba(' + shineRgb + ',' + vop + ')',
+    rc: rc,
+    vrb: fg[0] === 255 ? 'rgba(255,255,255,.24)' : 'rgba(255,255,255,.34)',
+    dur: wbxFlowDur(rate)
   };
+}
+
+/* 1.5.72：浏览流速 —— hot-watch 把同一帖子多次看到的浏览量采样放在
+ * window.__tapeFlow[id].s = [[时间, 浏览量], ...]，这里用 HotCore.flowRate 算
+ * 「最近一小时新增浏览」；流速越大徽标流光扫得越快（--wbx-vdur）、越亮
+ * （--wbx-vshine），档位只影响动效与速度文字，不覆盖浏览量底色色阶。 */
+function wbxFlowTier(rate) {
+  var n = Number(rate) || 0;
+  if (n <= 0) return 'still';
+  if (n < 200) return 'trickle';
+  if (n < 2000) return 'flow';
+  if (n < 20000) return 'fast';
+  return 'blast';
+}
+/* 流速 → 流光周期（秒）：7s 起步，越快越短，下限 0.55s；连续变化而非四档跳变 */
+function wbxFlowDur(rate) {
+  var n = Math.max(0, Number(rate) || 0);
+  if (!n) return 0;
+  var s = 7 / Math.pow(1 + n / 300, 0.55);
+  return Math.max(0.55, Math.round(Math.min(7, s) * 100) / 100);
+}
+/* 流速 → 展示文字：10 以下留 1 位小数，1k / 1万 缩写，不显示 0 */
+function wbxFmtRate(n) {
+  n = Number(n) || 0;
+  if (n <= 0) return '0';
+  if (n < 10) return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿';
+  if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1) + '万';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(Math.round(n));
+}
+function wbxArticleFlow(article, now) {
+  var map = null;
+  try { map = window.__tapeFlow; } catch (e) { map = null; }
+  if (!map) return 0;
+  var id = wbxStatusId(article);
+  if (!id) return 0;
+  var ent = map[id];
+  var s = ent && ent.s;
+  if (!s || !s.length) return 0;
+  try {
+    var C = window.HotCore;
+    if (C && C.flowRate) return Number(C.flowRate(s, now || Date.now())) || 0;
+  } catch (e) {}
+  return 0;
 }
 
 /* 1.5.61：从回复按钮往上找同时包含点赞按钮、且不包含正文的那一行（操作栏）。
@@ -276,12 +335,23 @@ function decorateXViews() {
     }
     var bar = wbxActionBar(art);
     if (!bar) continue;
-    if (!badge || !badge.parentNode || (badge.closest && badge.closest('article') !== art)) {
+    if (!badge || !badge.parentNode || !badge.__wbxNum || (badge.closest && badge.closest('article') !== art)) {
+      if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
       badge = document.createElement('span');
       badge.className = WBX_VIEW_BADGE;
       badge.setAttribute('data-wbx-views', '1');
       badge.setAttribute('data-wbx-ramp', '1');
+      badge.setAttribute('data-wbx-flow', '1');
       badge.__wbxPaint = '';
+      var numEl = document.createElement('span');
+      numEl.className = 'wbx-vnum';
+      var rateEl = document.createElement('span');
+      rateEl.className = 'wbx-vrate';
+      rateEl.setAttribute('aria-hidden', 'true');
+      badge.appendChild(numEl);
+      badge.appendChild(rateEl);
+      badge.__wbxNum = numEl;
+      badge.__wbxRate = rateEl;
       art.__wbxViews = badge;
     }
     // 1.5.61：紧跟点赞之后（与原版浏览量位置一致），找不到点赞格就放到尾部固定组之前
@@ -293,12 +363,18 @@ function decorateXViews() {
     var replies = wbxReadMetric(art, WBX_SEL_REPLY);
     var tier = wbxHeatTier(views, likes, reposts, replies);
     var text = '浏览 ' + wbxFmtCount(views);
-    if (badge.textContent !== text) badge.textContent = text;
+    if (badge.__wbxNum.textContent !== text) badge.__wbxNum.textContent = text;
+    // 1.5.72：流速 → 速度小字 + data-flow 档位 + 流光周期 / 强度变量
+    var rate = wbxArticleFlow(art);
+    var flowTier = wbxFlowTier(rate);
+    var rateText = rate > 0 ? '↑' + wbxFmtRate(rate) + '/h' : '';
+    if (badge.__wbxRate.textContent !== rateText) badge.__wbxRate.textContent = rateText;
     if (badge.getAttribute('data-tier') !== tier) badge.setAttribute('data-tier', tier);
+    if (badge.getAttribute('data-flow') !== flowTier) badge.setAttribute('data-flow', flowTier);
     // 1.5.63：连续色阶——按浏览量 + 互动的对数位置算出底色 / 文字 / 边框，写进 CSS 变量
-    var paint = wbxHeatPaint(views, likes, reposts, replies);
+    var paint = wbxHeatPaint(views, likes, reposts, replies, rate);
     var depth = Math.round(paint.t * 100);
-    var pkey = paint.bg + '|' + paint.fg + '|' + paint.bd + '|' + paint.sh + '|' + depth;
+    var pkey = paint.bg + '|' + paint.fg + '|' + paint.bd + '|' + paint.sh + '|' + depth + '|' + flowTier + '|' + rate + '|' + paint.dur;
     if (badge.__wbxPaint !== pkey) {
       badge.__wbxPaint = pkey;
       if (badge.style && badge.style.setProperty) {
@@ -306,10 +382,17 @@ function decorateXViews() {
         badge.style.setProperty('--wbx-vfg', paint.fg);
         badge.style.setProperty('--wbx-vbd', paint.bd);
         badge.style.setProperty('--wbx-vsh', paint.sh);
+        badge.style.setProperty('--wbx-vshine', paint.shine);
+        badge.style.setProperty('--wbx-vrc', paint.rc);
+        badge.style.setProperty('--wbx-vrate-bg', paint.vrb);
+        badge.style.setProperty('--wbx-vdur', paint.dur + 's');
       }
     }
     if (badge.getAttribute('data-depth') !== String(depth)) badge.setAttribute('data-depth', String(depth));
-    var tip = '访问量 ' + wbxFmtCount(views) + ' · 热度：' + (WBX_VIEW_TIER[tier] || '') + ' · 深度 ' + depth + '%（颜色越深浏览量越高，按页面可见的浏览量与互动估算）';
+    if (badge.getAttribute('data-vel') !== String(rate)) badge.setAttribute('data-vel', String(rate));
+    var tip = '访问量 ' + wbxFmtCount(views) + ' · 热度：' + (WBX_VIEW_TIER[tier] || '') +
+      (rate > 0 ? ' · 流速 ' + wbxFmtRate(rate) + '/小时（' + (WBX_FLOW_TIER[flowTier] || '') + '）' : ' · 流速：有待多次看到后估算') +
+      ' · 深度 ' + depth + '%（颜色越深浏览量越高，流光越快涨得越快，按页面可见数与本机前后两次变化估算）';
     if (badge.title !== tip) badge.title = tip;
     if (badge.getAttribute('aria-label') !== tip) badge.setAttribute('aria-label', tip);
   }
@@ -327,5 +410,15 @@ try {
     window.addEventListener('tp-views-updated', function () {
       try { decorateXViews(); } catch (e) {}
     });
+  }
+} catch (e) {}
+
+/* 1.5.72：流速会随时间自然过期（45 分钟没有新样本 → 归 0），每 30 秒轻量重绘一次，
+ * 页面不可见时跳过；只更新已有徽标的档位 / 速度文字 / 变量，不重建节点。 */
+try {
+  if (typeof window !== 'undefined' && window.setInterval) {
+    window.setInterval(function () {
+      try { if (!document.hidden) decorateXViews(); } catch (e) {}
+    }, 30000);
   }
 } catch (e) {}
