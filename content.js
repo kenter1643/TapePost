@@ -16,7 +16,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.68';
+  return 'v1.5.69';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================
@@ -2307,7 +2307,7 @@ function bluevPool() {
 }
 
 /* 蓝V独立于 T 的复制开关。扩展本地仅记录语料序号，不保存帖子、草稿或自定义文本。 */
-let bluevRound = { key: '', ids: [], last: -1 };
+let bluevRound = { key: '', ids: [], last: -1, day: '', dayIds: [] };
 try {
   if (SITE && SITE.id === 'x') {
     chrome.storage.local.get('bluevRound', data => {
@@ -2316,7 +2316,7 @@ try {
     });
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.bluevRound) {
-        bluevRound = changes.bluevRound.newValue || { key: '', ids: [], last: -1 };
+        bluevRound = changes.bluevRound.newValue || { key: '', ids: [], last: -1, day: '', dayIds: [] };
       }
     });
   }
@@ -2334,17 +2334,40 @@ function findTrailingBluev(full) {
   return last && bluevPool().includes(last) ? last : '';
 }
 
+/* 1.5.69：本地日期键。蓝V语料 1000 条，同一天内随机且不重复；跨天重新开一轮。 */
+function bluevDayKey() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
 function nextBluevLine(prev, tail) {
   const pool = bluevPool();
+  if (!pool.length) return '';
   const key = settings.bluevCustom?.trim() ? 'custom-' + pool.length : 'welcome-' + pool.length;
-  const saved = bluevRound.key === key ? bluevRound : { ids: [], last: -1 };
+  const today = bluevDayKey();
+  const base = bluevRound && typeof bluevRound === 'object' ? bluevRound : {};
+  const saved = base.key === key && base.day === today
+    ? base : { key, ids: [], last: -1, day: today, dayIds: [] };
+  let dayUsed = new Set((Array.isArray(saved.dayIds) ? saved.dayIds : [])
+    .filter(i => Number.isInteger(i) && i >= 0 && i < pool.length));
+  let avail = pool.map((_, i) => i).filter(i => !dayUsed.has(i));
+  // 当天池用尽（或旧记录异常）时清空当天记录重新开始，不把按钮卡死
+  if (!avail.length) { dayUsed = new Set(); avail = pool.map((_, i) => i); }
   const ids = saved.ids.length >= pool.length ? [] : saved.ids.slice();
-  const history = ids.map(i => pool[i]);
+  const history = ids.map(i => pool[i]).filter(Boolean);
   const avoid = tail || (pool.length > 1 ? prev || pool[saved.last] : '');
-  const line = TapeBlueV.draw(pool, history, avoid);
+  const availLines = avail.map(i => pool[i]);
+  const fresh = availLines.filter(x => x && x !== avoid);
+  let line = TapeBlueV.draw(fresh.length ? fresh : availLines, history, avoid);
+  if (!line) {
+    // 极端情况：当天只剩被避开的那一句，则无视避开，仍在当天未用句里选
+    line = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)]
+      : availLines[Math.floor(Math.random() * availLines.length)] || '';
+  }
   if (!line) return '';
   const last = pool.indexOf(line);
-  bluevRound = { key, ids: [...ids, last], last };
+  bluevRound = { key, ids: [...ids, last], last, day: today, dayIds: [...dayUsed, last] };
   try {
     chrome.storage.local.set({ bluevRound }).catch(() => {});
   } catch (e) { /* 仍保留本页的去重记录 */ }

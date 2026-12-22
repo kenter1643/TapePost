@@ -435,7 +435,7 @@
 
   // ---------------------------------------------------------------- 绑定（只绑一次）
   $('growthVer').textContent = 'v' + (function () {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.68'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.69'; }
   })();
   $('cards').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null;

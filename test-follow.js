@@ -194,8 +194,8 @@ ok('上架资料保留 1.5.26 增长计划段，以及高亮 / DOM 兼容 / ERRO
   /MutationObserver/.test(D('1.5.25')) &&
   /findUserCells\(\)/.test(D('1.5.24')) &&
   /Unchecked runtime\.lastError/.test(D('1.5.23')));
-ok('上架资料首条为 ' + CUR + ' TapeOut 成员 / BEM 帽子 / 任务中心说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
-  /TapeOut 成员/.test(D(CUR)) && /BEM/.test(D(CUR)) && /任务中心/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
+ok('上架资料首条为 ' + CUR + ' 蓝V 1000 条原创鼓励语料说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
+  /1000 条/.test(D(CUR)) && /原创/.test(D(CUR)) && /同一天内不重复/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
   /上下文评论/.test(D('1.5.39')) && /三模式/.test(D('1.5.39')) && /五维策略/.test(D('1.5.39')) &&
   /不新增固定权限/.test(D('1.5.39')) && /题材/.test(D('1.5.38')) &&
   /产品更名为/.test(D('1.5.36')) &&
@@ -496,7 +496,7 @@ if (fs.existsSync(zipPath)) {
     off = start + csize;
   }
   const names = Object.keys(entries);
-  eq('商店包 67 文件（1.5.68 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
+  eq('商店包 67 文件（1.5.69 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
   ok('全部新增运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => names.includes(f)));
   ok('测试脚本不进包', names.every((n) => !n.startsWith('test-')));
   ok('根目录即 manifest.json', names.includes('manifest.json'));

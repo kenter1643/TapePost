@@ -5,11 +5,18 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.68**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.68_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件，较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.69**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.69_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：67 文件（与 1.5.68 文件清单一致；1.5.69 只更新蓝V语料与抽取逻辑，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.69：蓝V话术改为鼓励作者发原创作品（1000 条 · 同一天随机不重复）
+
+- **语料换方向**：蓝V回复语料由 120 条新朋友互动句替换为 **1000 条鼓励作者发布原创作品的短句**（围绕原创、亲手创作、继续更新、下一件作品等方向），仍统一以「蓝V新人，」开头，单句不超过 110 字，不含链接、价格、收益承诺或诱导互动。
+- **同一天不重复**：评论弹窗自动复制、点「蓝V」换句都从当天未用过的句子里随机抽取，按本机自然日记录已用序号（`bluevRound.day` / `dayIds`），同一天内不重复，跨天重新开一轮；当天 1000 条都用完后才从头开始。
+- **自定义与边界不变**：自定义话术仍可整体覆盖内置语料（最多 100 行）；只在本机内容脚本读取静态语料与扩展存储，不新增请求、权限（仍 9 项 / 34 条固定主机）、content_scripts（3 段）、后台 listener（7 个）或外发数据；商店包仍 67 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.69）→ 打开回复弹窗应自动复制一句「蓝V新人，…」且内容在鼓励原创；连续点「蓝V」或用双击换句多次，内容各不相同；弹窗里的蓝V预览也应显示原创鼓励方向。
 
 ### 1.5.68：TapeOut 成员名单扩至 70 位 · BEM 帽子 / 头像火焰圈 · 后台任务中心
 

@@ -736,7 +736,7 @@ function previewBluev() {
   const pool = TapeBlueV.pool(custom);
   const lines = [];
   while (lines.length < Math.min(3, pool.length)) lines.push(TapeBlueV.draw(pool, lines));
-  box.textContent = '蓝V · 给新朋友的互动回复（统一以「蓝V新人，」开头）\n\n' +
+  box.textContent = '蓝V · 鼓励原创作品的回复（统一以「蓝V新人，」开头）\n\n' +
     lines.map((l, i) => `候选 ${i + 1} → ${l}`).join('\n\n');
   box.style.display = 'block';
 }
@@ -1089,7 +1089,7 @@ if (priceApi) {
 }
 
 /* 1.4.19：标题旁的版本号以 manifest 为准，升版本时不会漏改静态文案。
- * HTML 里已写死 v1.5.68 作兜底，即使这段没跑到也不会空白。 */
+ * HTML 里已写死 v1.5.69 作兜底，即使这段没跑到也不会空白。 */
 (function showAppVersion() {
   try {
     const v = chrome.runtime.getManifest && chrome.runtime.getManifest().version;

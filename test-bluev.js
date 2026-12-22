@@ -1,4 +1,4 @@
-/* TapePost 1.5.67 · 蓝V新人 互动语料 + 写入与复制 + X 改版回复框判定专项自检
+/* TapePost 1.5.69 · 蓝V新人 1000 条鼓励原创语料（同一天随机不重复）+ 写入与复制 + X 改版回复框判定专项自检
  * 运行：node test-bluev.js   （不进 Chrome Web Store 商店包）
  * 方式：require 真实 bluev.js / sites.js；vm 加载从 content.js 抽取的真实判定函数。
  */
@@ -18,9 +18,9 @@ const eq = (name, a, b) => ok(name, a === b, String(a) + ' !== ' + String(b));
 
 // ---------------------------------------------------------------- 1. 语料合规
 const B = require('./bluev.js');
-ok('内置语料 120 句（六类各 20 句）', B.LINES.length === 120 &&
-  Object.keys(B.CATEGORIES).length === 6 &&
-  Object.values(B.CATEGORIES).every((x) => x.length === 20));
+ok('内置语料 1000 句（单一原创鼓励主题池）', B.LINES.length === 1000 &&
+  Object.keys(B.CATEGORIES).length === 1 &&
+  B.CATEGORIES.original.length === 1000);
 eq('语料无重复', new Set(B.LINES).size, B.LINES.length);
 ok('单句不超过 110 字', B.LINES.every((l) => B.cpLen(l) <= B.MAX_LINE_CHARS));
 ok('全文不超过 260 字上限', B.MAX_CHARS === 260);
@@ -28,15 +28,19 @@ ok('全文不超过 260 字上限', B.MAX_CHARS === 260);
 const RISK = /https?:\/\/|www\.|\.com|\.cn\b|价格|涨幅|收益|稳赚|包赚|买入|卖出|投资建议|加我|私信|转发抽奖|点赞抽奖| guaranteed/i;
 ok('内置语料不含链接 / 收益承诺 / 导流 / 诱导互动',
   B.LINES.every((l) => !RISK.test(l)), B.LINES.filter((l) => RISK.test(l)).join(' | '));
-ok('内置语料是向新人提问的短句（统一加前缀后由 B.pool 输出）', B.LINES.every(l => l.endsWith('？') && !l.includes('蓝V新人')));
+ok('内置语料全部以 ？/！ 结尾且不带前缀（统一加前缀后由 B.pool 输出）',
+  B.LINES.every(l => /[？！]$/.test(l) && !l.includes('蓝V新人')));
 ok('1.5.55：输出统一以「蓝V新人，」开头（内置与自定义都加）',
   B.PREFIX === '蓝V新人，' && B.pool({}).every(l => l.startsWith('蓝V新人，')) &&
   B.pool({ bluevCustom: '甲\n乙' }).every(l => l.startsWith('蓝V新人，')) &&
   B.pool({ bluevCustom: '蓝V新人，已有前缀\n乙' })[0] === '蓝V新人，已有前缀');
-ok('欢迎、鼓励、赞美和故事提问', ['欢迎','加油','喜欢','故事'].every(k => B.LINES.some(l => l.includes(k))));
+ok('1.5.69：语料围绕鼓励发布原创作品（原创/创作/作品高频出现）',
+  B.LINES.filter(l => /原创|创作|作品/.test(l)).length >= 500 &&
+  B.LINES.filter(l => /原创|创作|作品|动笔|亲手|自己拍|自己写|自己剪|自己构思|自己动手|自己产出|自己制作|分享/.test(l)).length >= 850 &&
+  ['原创','创作','作品','继续','期待'].every(k => B.LINES.some(l => l.includes(k))));
 eq('自定义相同句去重', B.pool({bluevCustom:'甲\n甲'}).length,1);
 // ---------------------------------------------------------------- 2. 自定义与随机
-eq('自定义空时回退内置 120 句', B.pool({ bluevCustom: '' }).length, 120);
+eq('自定义空时回退内置 1000 句', B.pool({ bluevCustom: '' }).length, 1000);
 eq('自定义按行解析、去空行、统一加前缀', B.pool({ bluevCustom: '甲句\n\n乙句\n  丙句  ' }).join('|'), '蓝V新人，甲句|蓝V新人，乙句|蓝V新人，丙句');
 eq('自定义已有前缀不重复加', B.pool({ bluevCustom: '蓝V新人，甲句' })[0], '蓝V新人，甲句');
 ok('自定义超过 100 行截断', B.parseCustom(Array.from({ length: 120 }, (_, i) => '句' + i).join('\n')).length === B.MAX_CUSTOM_LINES);
@@ -55,7 +59,8 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.68', manifest.version, '1.5.68');
+eq('manifest 版本 1.5.69', manifest.version, '1.5.69');
+ok('弹窗说明写明 1000 句 + 同一天不重复', /内置 1000 句/.test(popupHtml) && /同一天内随机不重复/.test(popupHtml));
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
   return js.includes('bluev.js') && js.indexOf('bluev.js') < js.indexOf('content.js');
@@ -296,7 +301,7 @@ function makeBluevEnv(opts) {
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-(async function tests1567() {
+const p1567 = (async function tests1567() {
   // 评论弹窗（回复弹窗）打开：自动复制一句、不写入回复框、只一次
   const e = makeBluevEnv({ dialog: true });
   const host = e.makeNode('div');
@@ -348,7 +353,46 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
     /function maybeAutoCopyBluev/.test(content) && /function copyBluevAuto/.test(content) &&
     /Number\(e\.detail\) > 1/.test(content) && /data-testid="reply"/.test(content) &&
     /已自动复制蓝V回复/.test(content) && /maybeAutoCopyBluev\(c, bar\)/.test(content));
-})().then(() => {
+})();
+
+// ---------------------------------------------------------------- 1.5.69 1000条语料 + 同一天内随机不重复
+function tests1569() {
+  let saved;
+  let now = new Date(2026, 11, 22, 10, 0, 0).getTime();
+  class FakeDate extends Date {
+    constructor(...a) { if (!a.length) super(now); else super(...a); }
+    static now() { return now; }
+  }
+  const ctx = {
+    SITE: { id: 'x' }, WBX_VERSION: '', TapeBlueV: B, TapePromo: require('./promo.js'),
+    settings: { bluevQuickButtons: true, bluevCustom: '' },
+    document: { createElement: () => ({ children: [], appendChild() {}, addEventListener() {} }) },
+    Date: FakeDate,
+    chrome: { storage: { local: {
+      get(k, cb) { cb({ bluevRound: saved }); },
+      async set(d) { saved = d.bluevRound; }
+    }, onChanged: { addListener() {} } } }
+  };
+  vm.runInNewContext(grab('normReplyText') + read('src/content/bluev.js'), ctx);
+  const seen = new Set();
+  for (let i = 0; i < 1000; i++) seen.add(ctx.nextBluevLine('', ''));
+  eq('1.5.69：同一天内 1000 次抽取全部不重复', seen.size, 1000);
+  ok('1.5.69：当天记录写入本地（date + 已用序号）',
+    saved && saved.day === '2026-12-22' && Array.isArray(saved.dayIds) && saved.dayIds.length === 1000);
+  const extra = ctx.nextBluevLine('', '');
+  ok('1.5.69：当天池用尽后仍可继续抽取（自动开新轮）',
+    B.contains(extra) && extra.startsWith('蓝V新人，'));
+  now = new Date(2026, 11, 23, 9, 0, 0).getTime();
+  const nextDay = new Set();
+  for (let i = 0; i < 1000; i++) nextDay.add(ctx.nextBluevLine('', ''));
+  eq('1.5.69：跨天后重新开一轮且当天仍不重复', nextDay.size, 1000);
+  eq('1.5.69：跨天后记录日期更新', saved.day, '2026-12-23');
+  const src = read('src/content/bluev.js');
+  ok('1.5.69：构建产物 content.js 含按天不重复逻辑',
+    /function bluevDayKey/.test(content) && /dayIds/.test(content) && /dayIds/.test(src));
+}
+
+p1567.then(tests1569).then(() => {
   console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败' + (fail === 0 ? ' ✓' : ''));
   process.exit(fail ? 1 : 0);
 });
