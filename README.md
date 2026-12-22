@@ -5,11 +5,18 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.70**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.70_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件（与 1.5.69 文件清单一致；1.5.70 只更新蓝V自动复制提示、增长统计长文旁听与去重修复，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.71**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.71_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：67 文件（与 1.5.70 文件清单一致；1.5.71 只更新头像挂载兜底逻辑、样式与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.71：个人主页大头像 / 侧栏账号头像恢复火焰圈与 BEM 帽
+
+- **问题**：X 的个人主页大头像和侧栏左下角账号头像不带 `UserAvatar-Container-<handle>` 容器，旧逻辑只认这种容器或「position 非 static 且 overflow visible 的方形外层」，找不到挂载点，导致这两处头像的火焰圈 / BEM 帽消失（信息流与帖子内头像正常）。
+- **修复**：新增头像挂载兜底——从头像 `img` 向上找最外层的同尺寸方形包装层作为挂载点；主页大头像若没有可用 `img` 节点，则按 `a[href="/<handle>/photo"]` / `aria-label="Opens profile photo"` 链接兜底；侧栏账号切换按钮里的头像从按钮文本 `@handle` 解析账号。挂载点若 `position:static` 自动补 `tp-fire-pos` 类作为定位基准，并保持 `overflow:visible` 让火焰伸出圆外；原有的容器识别路径与信息流行为不变。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；只在本机内容脚本读当前 X 页面 DOM 与扩展存储（成员名单 / 头像开关），不新增请求、主机、权限、外发或第三方接收方；商店包仍 67 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → 打开自己的主页按 ⌘⇧R 强刷（弹窗底部显示 v1.5.71）→ 主页大头像应出现火焰圈 + BEM 帽（1 万+ 粉丝为蓝焰 3 星），侧栏左下角自己的头像也应带帽；信息流与帖子内头像效果照旧。
 
 ### 1.5.70：蓝V自动复制不再弹提示 · 增长统计补齐长文发帖与评论去重
 

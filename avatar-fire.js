@@ -194,7 +194,79 @@
   }
   const selector = '[data-testid^="UserAvatar-Container-"]';
   const profileImage = 'img[src*="pbs.twimg.com/profile_images/"],img[src*="pbs.twimg.com/sticky/default_profile_images/"]';
-  const candidates = selector + ',' + profileImage + ',a[href$="/followers"],a[href$="/verified_followers"]';
+  const photoLinks = 'a[href$="/photo"],a[aria-label="Opens profile photo"]';
+  const candidates = selector + ',' + profileImage + ',' + photoLinks + ',a[href$="/followers"],a[href$="/verified_followers"]';
+  // 1.5.71：主页大头像 / 侧栏账号头像不一定带 UserAvatar-Container 容器，原逻辑只认
+  // 带 data-testid 的容器或「position 非 static 且 overflow visible」的方形外层，
+  // X 换成普通方形容器后这类头像找不到挂载点 → 效果消失。这里按「头像方形包装层」兜底：
+  // 从 img / 头像链接向上找第一个宽高≈头像尺寸的方形块，不要求它已定位或已裁切；
+  // 画的时候再给挂载点补 tp-fire-pos（仅 position:static 时）和 overflow:visible。
+  function handleFromHref(href) {
+    try {
+      const m = new URL(href, location.origin).pathname.match(/^\/([a-z0-9_]{1,15})(?:\/photo)?\/?$/i);
+      return m ? m[1].toLowerCase() : '';
+    } catch (e) { return ''; }
+  }
+  function squareAround(node, maxDepth) {
+    const w0 = node.offsetWidth || 0;
+    if (w0 < 24) return null;
+    // 取最外层的方形包装（仍与头像同尺寸）：它才是 X 用来裁圆的那层，列进
+    // tp-fire-host 后 overflow:visible 才能让火焰伸出圆外，不被内层裁掉。
+    let found = null;
+    let el = node.parentElement;
+    for (let d = 0; el && d < maxDepth; d++, el = el.parentElement) {
+      const w = el.offsetWidth;
+      if (w < 24 || Math.abs(w - el.offsetHeight) > 2) continue;
+      if (Math.abs(w - w0) > Math.max(2, w0 * 0.2)) continue;
+      found = el;
+    }
+    return found;
+  }
+  function coveredByHost(el, hosts) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (hosts.has(n)) return true;
+    for (const k of hosts.keys()) if (k !== el && el.contains(k)) return true;
+    return false;
+  }
+  function fallbackAvatars(hosts) {
+    for (const img of document.querySelectorAll(profileImage)) {
+      const w = img.offsetWidth || 0;
+      if (w < 24 || coveredByHost(img, hosts)) continue;
+      let handle = '';
+      const link = img.closest('a[href]');
+      if (link) handle = handleFromHref(link.getAttribute('href') || '');
+      if (!handle) {
+        const tagged = img.closest(selector);
+        const tm = tagged && (tagged.getAttribute('data-testid') || '').match(/^UserAvatar-Container-([a-z0-9_]{1,15})$/i);
+        if (tm) handle = tm[1].toLowerCase();
+      }
+      if (!handle) {
+        // 侧栏左下角账号切换（button aria-label="Account menu"）里的头像
+        const holder = img.closest('button[aria-label="Account menu"],[data-testid="SideNav_AccountSwitcher_Button"]');
+        const txt = holder ? (holder.getAttribute('aria-label') || '') + ' ' + (holder.textContent || '') : '';
+        const m = txt.match(/@([a-z0-9_]{1,15})\b/i);
+        if (m) handle = m[1].toLowerCase();
+      }
+      if (!handle) continue;
+      const big = w >= 80;
+      const host = squareAround(img, big ? 7 : 4) || (big && link) || img.parentElement;
+      if (!host || hosts.has(host)) continue;
+      hosts.set(host, handle);
+      sizes.set(host, big ? 'profile' : 'feed');
+    }
+    // 主页大头像若是背景图 / 无 pbs img 节点，则直接按「查看头像」链接兜底
+    for (const a of document.querySelectorAll(photoLinks)) {
+      if (coveredByHost(a, hosts)) continue;
+      const handle = handleFromHref(a.getAttribute('href') || '');
+      if (!handle) continue;
+      const img = a.querySelector('img');
+      const w = Math.max(a.offsetWidth || 0, img ? img.offsetWidth || 0 : 0);
+      if (w < 60) continue;
+      const host = (img && squareAround(img, 7)) || squareAround(a, 4) || a;
+      if (!host || hosts.has(host)) continue;
+      hosts.set(host, handle);
+      sizes.set(host, 'profile');
+    }
+  }
   function avatars() {
     const hosts = new Map();
     const photo = location.pathname.match(/^\/([a-z0-9_]{1,15})\/photo\/?$/i)?.[1].toLowerCase();
@@ -228,6 +300,7 @@
         break;
       }
     }
+    fallbackAvatars(hosts);
     return hosts;
   }
   let enabled = false, pending = false;
@@ -249,7 +322,12 @@
           old.dataset.member === String(member) && old.dataset.size === size) continue;
       old?.remove();
       host.classList.toggle('tp-fire-host', !!tier || member);
-      if (tier || member) host.append(ring(tier,member,size));
+      if (tier || member) {
+        if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
+        host.append(ring(tier,member,size));
+      } else {
+        host.classList.remove('tp-fire-pos');
+      }
     }
   }
   function schedule() {
@@ -280,7 +358,7 @@
     } else {
       document.querySelectorAll('.tp-fire-host').forEach(host => {
         host.querySelector(':scope > .tp-avatar-fire')?.remove();
-        host.classList.remove('tp-fire-host');
+        host.classList.remove('tp-fire-host','tp-fire-pos');
       });
     }
   }

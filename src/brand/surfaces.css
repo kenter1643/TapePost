@@ -133,6 +133,7 @@ body.tp-app{
 #tp-fire-preview span {display:grid;justify-items:center;gap:11px;font:11px/1.4 system-ui;min-width:0}
 #tp-fire-preview i {position:relative;display:block;width:23px;height:23px;border-radius:50%;background:#382119 url('icons/icon48.png') center/cover}
 .tp-fire-host {overflow:visible!important}
+.tp-fire-host.tp-fire-pos {position:relative!important}
 .tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1

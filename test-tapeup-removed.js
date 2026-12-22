@@ -170,7 +170,7 @@ if (fs.existsSync(zip)) {
   }
   const names = entries.map((e) => e.name);
   ok('商店包不含 tapeup-price.js', !names.includes('tapeup-price.js'));
-  eq('商店包 67 文件（1.5.70 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
+  eq('商店包 67 文件（1.5.71 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
   const manEntry = entries.find((e) => e.name === 'manifest.json');
   ok('包内根目录有 manifest.json', !!manEntry);
   if (manEntry) {

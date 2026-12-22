@@ -20,3 +20,18 @@ test('public follower counts support both X profile formats without polluting re
   assert.deepEqual(signals,pickRelationSignals(data));
   assert.deepEqual(signals.map(s=>s.handle),['second']);
 });
+
+// 1.5.71：个人主页大头像 / 侧栏账号头像挂载兜底（静态接线校验；渲染行为另用 mock 页实测）
+const fs = require('node:fs');
+const path = require('node:path');
+test('1.5.71 profile / account-menu avatar fallback host', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  assert.match(src, /function fallbackAvatars\(hosts\)/);
+  assert.match(src, /function squareAround\(node, maxDepth\)/);
+  assert.match(src, /a\[href\$="\/photo"\],a\[aria-label="Opens profile photo"\]/);
+  assert.match(src, /button\[aria-label="Account menu"\]/);
+  assert.match(src, /tp-fire-pos/);
+  assert.match(src, /fallbackAvatars\(hosts\);/);
+  assert.match(css, /\.tp-fire-host\.tp-fire-pos\s*\{position:relative!important\}/);
+});
