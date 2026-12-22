@@ -108,26 +108,78 @@
     return s.indexOf('/i/api/graphql/') !== -1 || s.indexOf('/graphql/') !== -1;
   }
   function isCreateTweetUrl(u) {
-    return /\/(CreateTweet|CreateNoteTweet)(?:[/?#]|$)/i.test(String(u || ''));
+    // 1.5.70：新版可能给操作名加后缀（CreateTweetV2 / CreateNoteTweet 等）一并识别
+    return /\/(Create(?:Note)?Tweet[A-Za-z0-9_]*)(?:[/?#]|$)/i.test(String(u || ''));
   }
+  /* 1.5.70：回复对象从请求体 variables 里任意层级找 in_reply_to_tweet_id（新版可能包在
+   * reply / noteTweet / note_tweet 等对象内），只取纯数字 id，不读正文、不读凭证。 */
   function replyIdFromBody(body) {
     try {
       if (!body) return '';
       var b = typeof body === 'string' ? JSON.parse(body) : body;
-      var v = b && typeof b === 'object' && b.variables && typeof b.variables === 'object' ? b.variables : {};
-      var r = v.reply && typeof v.reply === 'object' ? v.reply : {};
-      var id = r.in_reply_to_tweet_id || v.in_reply_to_tweet_id || v.reply_to_tweet_id || '';
-      return /^\d{1,25}$/.test(String(id)) ? String(id) : '';
+      if (!b || typeof b !== 'object') return '';
+      var v = b.variables && typeof b.variables === 'object' ? b.variables : b;
+      var stack = [v], seen = (typeof WeakSet === 'function') ? new WeakSet() : { has: function () { return false; }, add: function () {} };
+      var steps = 0;
+      while (stack.length && steps < 2000) {
+        var n = stack.pop(); steps++;
+        if (!n || typeof n !== 'object') continue;
+        if (seen.has(n)) continue;
+        if (seen.add) { try { seen.add(n); } catch (e) {} }
+        if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) stack.push(n[i]); continue; }
+        var keys = ['in_reply_to_tweet_id', 'reply_to_tweet_id', 'in_reply_to_status_id', 'reply_to_status_id'];
+        for (var k = 0; k < keys.length; k++) {
+          var id = n[keys[k]];
+          if (/^\d{1,25}$/.test(String(id == null ? '' : id))) return String(id);
+        }
+        for (var key in n) {
+          if (!Object.prototype.hasOwnProperty.call(n, key)) continue;
+          var child = n[key];
+          if (child && typeof child === 'object') stack.push(child);
+        }
+      }
+      return '';
     } catch (e) { return ''; }
   }
+  /* 1.5.70：普通帖返回 data.create_tweet，长文（CreateNoteTweet）返回 data.notetweet_create /
+   * data.create_note_tweet，结构都是 *create*.tweet_results.result.rest_id；这里不再写死键名，
+   * 在 data.data 里按层找第一个带 tweet_results.result.rest_id 的对象。 */
   function createdTweetId(data) {
     try {
-      var r = data && data.data && data.data.create_tweet && data.data.create_tweet.tweet_results &&
-        data.data.create_tweet.tweet_results.result;
-      if (!r) return '';
-      if (r.tweet && r.tweet.rest_id) r = r.tweet;
-      var id = r.rest_id != null ? String(r.rest_id) : '';
-      return /^\d{1,25}$/.test(id) ? id : '';
+      var root = data && data.data;
+      if (!root || typeof root !== 'object') return '';
+      function idOf(node) {
+        if (!node || typeof node !== 'object') return '';
+        var tr = node.tweet_results;
+        if (tr && typeof tr === 'object' && tr.result) {
+          var r = tr.result.tweet && tr.result.tweet.rest_id != null ? tr.result.tweet : tr.result;
+          var v = r && r.rest_id != null ? String(r.rest_id) : '';
+          if (/^\d{1,25}$/.test(v)) return v;
+        }
+        return '';
+      }
+      var pref = ['create_tweet', 'notetweet_create', 'create_note_tweet', 'create_long_tweet'];
+      for (var i = 0; i < pref.length; i++) {
+        var hit = root[pref[i]] ? idOf(root[pref[i]]) : '';
+        if (hit) return hit;
+      }
+      var stack = [root], seen = (typeof WeakSet === 'function') ? new WeakSet() : { has: function () { return false; }, add: function () {} };
+      var steps = 0;
+      while (stack.length && steps < 3000) {
+        var n = stack.pop(); steps++;
+        if (!n || typeof n !== 'object') continue;
+        if (seen.has(n)) continue;
+        if (seen.add) { try { seen.add(n); } catch (e) {} }
+        if (Array.isArray(n)) { for (var j = 0; j < n.length; j++) stack.push(n[j]); continue; }
+        var got = idOf(n);
+        if (got) return got;
+        var keys = Object.keys(n);
+        for (var ki = 0; ki < keys.length; ki++) {
+          var c = n[keys[ki]];
+          if (c && typeof c === 'object') stack.push(c);
+        }
+      }
+      return '';
     } catch (e) { return ''; }
   }
   function pushSent(tweet, reply) {

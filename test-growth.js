@@ -759,10 +759,52 @@ console.log('== 1.5.66 X 2026 新 DOM 识别 + 网络旁听成功计数 ==');
   ok('1.5.66：网络旁听无 reply → 发帖计数', m3.length === 3 && m3[2].kind === 'post' && m3[2].post === '');
   a.listeners.message({ source: {}, data: { __tapeHot: true, type: 'TAPEHOT_SENT', items: [{ tweet: '9005', reply: '99' }] } });
   ok('1.5.66：只接受本窗口 window 发来的旁听消息', a.sent.filter((x) => x.type === 'GROWTH_SENT').length === 3);
+  ok('1.5.70：弹窗内没原帖链接时用 /作者/status/id 页面路径补回被回复帖 id', (function () {
+    const call = (href, path) => W.classify({ path: path || '/someone/status/555', inDialog: true,
+      dialogHasTweet: false, dialogHasStatusLink: false, dialogText: 'Post your reply', dialogStatusHref: href || '' });
+    const a = call('', '/someone/status/555');
+    return a.kind === 'comment' && a.post === '555' && a.target === 'someone';
+  })());
   const hsrc = read('hot-capture.js');
   ok('1.5.66：双通道接线——hot-capture 广播 TAPEHOT_SENT、growth-watch 订阅 message 并 8 秒去重',
     /TAPEHOT_SENT/.test(hsrc) && /CreateTweet/.test(hsrc) && /addEventListener\(\/\*|listen\(root, 'message'/.test(src) &&
     /recentDone/.test(src) && /8000/.test(src) && /reason: 'network'/.test(src.replace(/send\(p, 'ok', 'network'\)/, "reason: 'network'")) || /send\(p, 'ok', 'network'\)/.test(src));
+}
+
+console.log('== 1.5.70 评论双通道去重 / 长文发帖计数 ==');
+{
+  // DOM 先报（没有帖子 id）→ 网络旁听带帖子 id 补回：只算一条，并补全 id 与作者
+  let st = G.recordSent(G.emptyState(), 'comment', { target: '', post: '' }, NOON).state;
+  ok('1.5.70：DOM 确认先记 1 条', st.today.comment === 1 && st.events.length === 1);
+  const dup = G.recordSent(st, 'comment', { target: 'dunzaier', post: '2135365879030497642' }, NOON + 500);
+  ok('1.5.70：500ms 后网络旁听带回帖子 id → 判重复不重复计数', dup.counted === false && dup.reason === 'duplicate-send' &&
+    dup.state.today.comment === 1 && dup.state.today.commentSent === 1);
+  ok('1.5.70：合并后事件补回帖子 id 与作者', dup.state.events.length === 1 &&
+    dup.state.events[0].post === '2135365879030497642' && dup.state.events[0].target === 'dunzaier');
+  // 超过 4 秒（旧 sendDedupeMs）但在 12 秒配对窗内也合并
+  const late = G.recordSent(st, 'comment', { target: '', post: '2139999999999999999' }, NOON + 6000);
+  ok('1.5.70：6 秒后网络旁听到达仍与空 id 的 DOM 记录合并', late.counted === false && late.state.today.comment === 1);
+  // 不同帖子 id 的快速连续评论不合并
+  let st2 = G.recordSent(G.emptyState(), 'comment', { target: 'aaa', post: '111' }, NOON).state;
+  const diff = G.recordSent(st2, 'comment', { target: 'bbb', post: '222' }, NOON + 1500);
+  ok('1.5.70：不同帖子 id 的评论各算一条', diff.counted === true && diff.state.today.comment === 2);
+  // 旧数据成对重复修复（幂等）
+  // 用 record() 直接构造旧版会落下的两条重复事件（DOM 空 id + 网络带 id）
+  let bad = G.record(G.emptyState(), 'comment', 'send:comment::100', NOON, { source: 'send', target: '', post: '' }).state;
+  bad = G.record(bad, 'comment', 'send:comment:2135365879030497642:200', NOON + 1000, { source: 'send', target: 'dunzaier', post: '2135365879030497642' }).state;
+  ok('模拟旧版重复：两次都算进今日评论', bad.today.comment === 2 && bad.events.length === 2);
+  const fixed = G.repairDuplicateSends(bad, NOON + 2000);
+  ok('1.5.70：修复把 DOM 空 id + 网络带 id 成对合并，今日评论扣回 1 条',
+    fixed.merged === 1 && fixed.state.today.comment === 1 && fixed.state.today.commentSent === 1 &&
+    fixed.state.events.length === 1 && fixed.state.events[0].post === '2135365879030497642' &&
+    fixed.state.events[0].target === 'dunzaier');
+  const again = G.repairDuplicateSends(fixed.state, NOON + 3000);
+  ok('1.5.70：重复执行修复不再变化', again.merged === 0 && again.state.today.comment === 1);
+  ok('1.5.70：后台读取增长状态时调用修复，且长文发帖响应可解析', (function () {
+    const bg = read('src/background/growth.js');
+    const hc = read('hot-capture.js');
+    return /repairDuplicateSends/.test(bg) && /notetweet_create/.test(hc) && /Create\(\?:Note\)\?Tweet/.test(hc);
+  })());
 }
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');

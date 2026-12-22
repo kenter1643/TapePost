@@ -235,7 +235,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.69', CUR, '1.5.69');
+eq('manifest 版本 1.5.70', CUR, '1.5.70');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -264,7 +264,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.69'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.70'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -299,8 +299,8 @@ ok('1.5.61：SSR 首屏内联 value:"..." 数据只读提取浏览量（不发�
 ok('1.5.61：操作栏按 data-engagement-action / aria-label 定位，徽标插在点赞之后', /data-engagement-action="reply"/.test(read('content.js')) && /data-engagement-action="like"/.test(read('content.js')) && /function wbxLikeSlot/.test(read('content.js')) && /function wbxTrailingSlot/.test(read('content.js')) && /likeSlot\.nextSibling/.test(read('content.js')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.69 蓝V 1000 条原创鼓励语料说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.69') &&
-  /1000 条/.test(listing.detailed_description[0]) && /原创/.test(listing.detailed_description[0]) && /同一天内不重复/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.70 蓝V自动复制去提示 + 增长统计修准说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.70') &&
+  /蓝V自动复制/.test(listing.detailed_description[0]) && /长文/.test(listing.detailed_description[0]) && /去重/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
   /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
@@ -311,12 +311,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.69 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.69_store\.zip（67 文件/.test(x)));
+ok('发布清单指向 1.5.70 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.70_store\.zip（67 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.69', /适用版本：1\.5\.69/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.70', /适用版本：1\.5\.70/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -325,7 +325,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.69 / V2.0 / 今日热点章节', /version: 1\.5\.69/.test(tut) && /适用版本：\*\*v1\.5\.69\*\*/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·35、1\.5\.68/.test(tut.replace('·三十五','·35')) &&
+  ok('Obsidian 教程版本与 1.5.70 / V2.0 / 今日热点章节', /version: 1\.5\.70/.test(tut) && /适用版本：\*\*v1\.5\.70\*\*/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 
@@ -568,6 +568,23 @@ async function sentChecks() {
   ok('发帖：无 reply → reply 为空字符串', two.length === 1 && two[0].items[0].tweet === '9000000000000000002' && two[0].items[0].reply === '');
   const note = await run([{ url: 'https://x.com/i/api/graphql/Abc/CreateNoteTweet', body: { variables: { reply: { in_reply_to_tweet_id: 777 } } }, response: okBody('9000000000000000003', true) }]);
   ok('长文 CreateNoteTweet 也识别，数字型 reply id 转成字符串', note.length === 1 && note[0].items[0].tweet === '9000000000000000003' && note[0].items[0].reply === '777');
+  // 1.5.70：长文发帖真实返回结构（notetweet_create.tweet_results.result.rest_id）不再漏计
+  const noteShape = (id) => ({ data: { notetweet_create: { tweet_results: { result: {
+    __typename: 'Tweet', rest_id: id, tweet: { rest_id: id, legacy: { full_text: '长文内容', id_str: id } } } } } } });
+  const longPost = await run([{ url: 'https://x.com/i/api/graphql/Abc/CreateNoteTweet',
+    body: { variables: { tweet_text: '长文内容', noteTweet: { in_reply_to_tweet_id: '' } } }, response: noteShape('9000000000000000010') }]);
+  ok('1.5.70：CreateNoteTweet 返回 notetweet_create.rest_id → 识别为发帖（无 reply）',
+    longPost.length === 1 && longPost[0].items.length === 1 && longPost[0].items[0].tweet === '9000000000000000010' && longPost[0].items[0].reply === '');
+  const longReply = await run([{
+    url: 'https://x.com/i/api/graphql/Abc/CreateNoteTweet',
+    body: { variables: { noteTweet: { reply: { in_reply_to_tweet_id: '2135000000000000001' } } } },
+    response: { data: { notetweet_create: { tweet_results: { result: { rest_id: '9000000000000000011' } } } } }
+  }]);
+  ok('1.5.70：长文回复的 in_reply_to_tweet_id 嵌套在 variables 任意层也能取到',
+    longReply.length === 1 && longReply[0].items[0].tweet === '9000000000000000011' && longReply[0].items[0].reply === '2135000000000000001');
+  const v2 = await run([{ url: 'https://x.com/i/api/graphql/Abc/CreateTweetV2',
+    body: { variables: {} }, response: okBody('9000000000000000012', false) }]);
+  ok('1.5.70：CreateTweetV2 等带后缀操作名也识别', v2.length === 1 && v2[0].items[0].tweet === '9000000000000000012');
   const bad = await run([{ url: base, body: { variables: { tweet_text: 'x' } }, response: { errors: [{ message: 'fail' }] } }]);
   ok('响应没有 create_tweet / rest_id → 不算成功', bad.length === 0);
   const dup = await run([{ url: base, body: { variables: {} }, response: okBody('9000000000000000004', false) },

@@ -45,10 +45,12 @@
       // X 的回复弹窗会把被回复的原帖（article[data-testid="tweet"]）放在输入框上方；
       // 1.5.66：新版弹窗如果没有 article / data-testid=tweet，只要弹窗里有原帖链接
       // 或「Replying to / 回复」文案也按评论算，避免把回复误记成发帖。
+      // 1.5.70：新版弹窗常不渲染原帖链接，但 X 会把地址栏改成 /<作者>/status/<id>，
+      // 用页面路径兜底取回被回复帖 id（DOM 与网络两路去重才对得上）。
       var hasOrig = ctx.dialogHasTweet || ctx.dialogHasStatusLink ||
         /Replying to|Post your reply|Reply to|回复给|发布回复|撰写回复|正在回复|回复/i.test(String(ctx.dialogText || ''));
-      if (hasOrig) {
-        var st = statusFrom(ctx.dialogStatusHref);
+      var st = statusFrom(ctx.dialogStatusHref) || statusFrom(ctx.path);
+      if (hasOrig || st) {
         return { kind: 'comment', target: st ? st.author : '', post: st ? st.id : '' };
       }
       return { kind: 'post', target: '', post: '' };
@@ -544,7 +546,10 @@
     if (!pending.length || !e.key) return;
     if (e.key === 'Backspace' || e.key === 'Delete' || e.key.length === 1) {
       var a = document.activeElement;
-      if (a && a.getAttribute && /^tweetTextarea_\d+$/.test(a.getAttribute('data-testid') || '')) {
+      if (!a) return;
+      var isEditor = false;
+      try { isEditor = isEditorNode(a) || !!(a.closest && a.closest(EDITOR_SEL)); } catch (err) {}
+      if (isEditor) {
         pending.forEach(function (p) { p.userEdited = true; });
       }
     }

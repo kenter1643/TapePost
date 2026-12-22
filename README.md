@@ -5,11 +5,20 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.69**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.69_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件（与 1.5.68 文件清单一致；1.5.69 只更新蓝V语料与抽取逻辑，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.70**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.70_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：67 文件（与 1.5.69 文件清单一致；1.5.70 只更新蓝V自动复制提示、增长统计长文旁听与去重修复，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.70：蓝V自动复制不再弹提示 · 增长统计补齐长文发帖与评论去重
+
+- **蓝V自动复制静默**：打开回复弹窗自动复制蓝V回复后不再弹「已自动复制蓝V回复…」提示，直接 ⌘V / Ctrl+V 粘贴即可；只有自动复制失败时才显示手动复制提示。
+- **长文发帖漏计修复**：X 对超过 280 字的帖子 / 回复走 `CreateNoteTweet`，响应键是 `notetweet_create`（不是 `create_tweet`）；现在按响应结构在 `data.data` 内通用查找 `tweet_results.result.rest_id`，并兼容 `CreateTweetV2` 等带后缀操作名与任意层级的 `in_reply_to_tweet_id`，长文发帖 / 回复都能正常计数。
+- **评论重复计数修复**：弹窗内 DOM 确认先记一条（可能拿不到被回复帖 id），随后网络旁听带帖子 id 再确认一次时，旧版去重没对上会算两条。现在评论弹窗用页面路径 `/<作者>/status/<id>` 补回被回复帖 id；`recordSent()` 对「空帖 id + 带帖 id」在 12 秒窗口内按同一条合并并补全 id / 作者；后台读取状态时幂等修复历史上已成对的重复记录（今日计数同步扣回）。
+- **手动改字判定放宽**：新版 `contenteditable` / `aria-label="Post text"` 输入框里按删除键也按「用户手动改字」处理，避免把人工删字误判成发送成功。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；不新增请求、主机、存储种类或第三方接收方；商店包仍 67 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.70）→ 打开回复弹窗自动复制时不再出现「已自动复制蓝V回复」提示；发长文帖后增长面板发帖数应 +1；同一条评论只计 1 次。
 
 ### 1.5.69：蓝V话术改为鼓励作者发原创作品（1000 条 · 同一天随机不重复）
 

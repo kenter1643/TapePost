@@ -1,4 +1,4 @@
-/* TapePost 1.5.69 · 蓝V新人 1000 条鼓励原创语料（同一天随机不重复）+ 写入与复制 + X 改版回复框判定专项自检
+/* TapePost 1.5.70 · 蓝V新人 1000 条鼓励原创语料（同一天随机不重复）+ 写入与复制 + X 改版回复框判定专项自检
  * 运行：node test-bluev.js   （不进 Chrome Web Store 商店包）
  * 方式：require 真实 bluev.js / sites.js；vm 加载从 content.js 抽取的真实判定函数。
  */
@@ -34,7 +34,7 @@ ok('1.5.55：输出统一以「蓝V新人，」开头（内置与自定义都加
   B.PREFIX === '蓝V新人，' && B.pool({}).every(l => l.startsWith('蓝V新人，')) &&
   B.pool({ bluevCustom: '甲\n乙' }).every(l => l.startsWith('蓝V新人，')) &&
   B.pool({ bluevCustom: '蓝V新人，已有前缀\n乙' })[0] === '蓝V新人，已有前缀');
-ok('1.5.69：语料围绕鼓励发布原创作品（原创/创作/作品高频出现）',
+ok('1.5.70：语料围绕鼓励发布原创作品（原创/创作/作品高频出现）',
   B.LINES.filter(l => /原创|创作|作品/.test(l)).length >= 500 &&
   B.LINES.filter(l => /原创|创作|作品|动笔|亲手|自己拍|自己写|自己剪|自己构思|自己动手|自己产出|自己制作|分享/.test(l)).length >= 850 &&
   ['原创','创作','作品','继续','期待'].every(k => B.LINES.some(l => l.includes(k))));
@@ -59,7 +59,7 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.69', manifest.version, '1.5.69');
+eq('manifest 版本 1.5.70', manifest.version, '1.5.70');
 ok('弹窗说明写明 1000 句 + 同一天不重复', /内置 1000 句/.test(popupHtml) && /同一天内随机不重复/.test(popupHtml));
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
@@ -313,7 +313,8 @@ const p1567 = (async function tests1567() {
   const first = e.copiedLog[0] || '';
   ok('1.5.67：自动复制的是带「蓝V新人，」前缀的合规语料', B.contains(first) && first.startsWith('蓝V新人，'));
   eq('1.5.67：自动复制不往回复框写文字', e.input.innerText, '');
-  ok('1.5.67：提示写明直接粘贴 + 双击换句', /已自动复制蓝V回复/.test(e.toasts.join('|')) && /双击/.test(e.toasts.join('|')));
+  eq('1.5.70：自动复制成功不弹任何提示（去掉「已自动复制蓝V回复…」提示）', e.toasts.length, 0);
+  eq('1.5.70：自动复制成功也不弹手动复制通知', e.notices.length, 0);
 
   // 同一弹窗内的后续扫描 / 重渲染：不重复覆盖剪贴板
   e.ctx.injectBluevBar({ host, input: e.input, scope: null });
@@ -349,13 +350,14 @@ const p1567 = (async function tests1567() {
   eq('1.5.67：按钮监听后自动复制同样不写入回复框', armed.input.innerText, '');
 
   // 静态检查
-  ok('1.5.67：构建产物 content.js 含自动复制 / 双击去重 / 回复按钮旁听',
+  ok('1.5.70：构建产物 content.js 含自动复制 / 双击去重 / 回复按钮旁听，且不再含成功提示',
     /function maybeAutoCopyBluev/.test(content) && /function copyBluevAuto/.test(content) &&
     /Number\(e\.detail\) > 1/.test(content) && /data-testid="reply"/.test(content) &&
-    /已自动复制蓝V回复/.test(content) && /maybeAutoCopyBluev\(c, bar\)/.test(content));
+    !/已自动复制蓝V回复/.test(content) && /maybeAutoCopyBluev\(c, bar\)/.test(content) &&
+    /if \(!copied\) \{\s*showNotice/.test(read('src/content/bluev.js')));
 })();
 
-// ---------------------------------------------------------------- 1.5.69 1000条语料 + 同一天内随机不重复
+// ---------------------------------------------------------------- 1.5.70 1000条语料 + 同一天内随机不重复
 function tests1569() {
   let saved;
   let now = new Date(2026, 11, 22, 10, 0, 0).getTime();
@@ -376,19 +378,19 @@ function tests1569() {
   vm.runInNewContext(grab('normReplyText') + read('src/content/bluev.js'), ctx);
   const seen = new Set();
   for (let i = 0; i < 1000; i++) seen.add(ctx.nextBluevLine('', ''));
-  eq('1.5.69：同一天内 1000 次抽取全部不重复', seen.size, 1000);
-  ok('1.5.69：当天记录写入本地（date + 已用序号）',
+  eq('1.5.70：同一天内 1000 次抽取全部不重复', seen.size, 1000);
+  ok('1.5.70：当天记录写入本地（date + 已用序号）',
     saved && saved.day === '2026-12-22' && Array.isArray(saved.dayIds) && saved.dayIds.length === 1000);
   const extra = ctx.nextBluevLine('', '');
-  ok('1.5.69：当天池用尽后仍可继续抽取（自动开新轮）',
+  ok('1.5.70：当天池用尽后仍可继续抽取（自动开新轮）',
     B.contains(extra) && extra.startsWith('蓝V新人，'));
   now = new Date(2026, 11, 23, 9, 0, 0).getTime();
   const nextDay = new Set();
   for (let i = 0; i < 1000; i++) nextDay.add(ctx.nextBluevLine('', ''));
-  eq('1.5.69：跨天后重新开一轮且当天仍不重复', nextDay.size, 1000);
-  eq('1.5.69：跨天后记录日期更新', saved.day, '2026-12-23');
+  eq('1.5.70：跨天后重新开一轮且当天仍不重复', nextDay.size, 1000);
+  eq('1.5.70：跨天后记录日期更新', saved.day, '2026-12-23');
   const src = read('src/content/bluev.js');
-  ok('1.5.69：构建产物 content.js 含按天不重复逻辑',
+  ok('1.5.70：构建产物 content.js 含按天不重复逻辑',
     /function bluevDayKey/.test(content) && /dayIds/.test(content) && /dayIds/.test(src));
 }
 

@@ -332,6 +332,7 @@
    *     → 只把它标成「已发送」，不重复 +1；
    *   - 否则说明是用户自己手写直接发的 → 记一条（来源 send），并给清单里的大 V 记进度。
    * 扩展只是旁听这次点击，不阻止、不代点、不调任何写接口。 */
+  var PAIR_MERGE_MS = 12000;   // 1.5.70：DOM 先确认（未带帖子 id）与网络旁听补回帖子 id 的成对合并窗口
   function recordSent(state, kind, ctx, now) {
     var s = normalizeState(state, now);
     if (KINDS.indexOf(kind) < 0) return { state: s, counted: false, reason: 'unknown-kind' };
@@ -343,12 +344,26 @@
     for (var i = s.events.length - 1; i >= 0; i--) {
       var e = s.events[i];
       if (e.kind !== kind) continue;
-      var justSent = (e.source === 'send' && t - e.at < DEFAULTS.sendDedupeMs) ||
+      var gap = t - e.at;
+      var justSent = (e.source === 'send' && gap < DEFAULTS.sendDedupeMs) ||
         (e.sent && e.sentAt && t - e.sentAt < DEFAULTS.sendDedupeMs);
-      if (justSent && (kind === 'post' || !post || e.post === post)) {
+      // 1.5.70：评论的 DOM 确认常拿不到帖子 id（post=''），随后网络旁听带回帖子 id；
+      // 两条其实是同一笔，空帖子 id 视为通配，在合并窗口内只算一条并补回 id / 作者。
+      var sameSend = kind === 'comment' && post && !e.post && gap >= 0 && gap < PAIR_MERGE_MS;
+      if (justSent && (kind === 'post' || !post || !e.post || e.post === post)) {
+        if (kind === 'comment' && post && !e.post) {
+          e.post = post;
+          if (!e.target && target) e.target = target;
+        }
         return { state: s, counted: false, reason: 'duplicate-send' };
       }
-      if (t - e.at > win) break;
+      if (sameSend) {
+        e.post = post;
+        if (!e.target && target) e.target = target;
+        s.updatedAt = t;
+        return { state: s, counted: false, reason: 'duplicate-send' };
+      }
+      if (gap > win) break;
       if (e.sent || e.source !== 'assist') continue;
       if (kind === 'comment' && post && e.post && e.post !== post) continue;
       e.sent = true; e.sentAt = t;
@@ -365,6 +380,45 @@
     var r = record(s, kind, ref, t, { target: target, post: post, source: 'send' });
     r.reason = r.counted ? 'manual' : r.reason;
     return r;
+  }
+
+  /* 1.5.70：幂等修复历史重复——同一条评论先被 DOM 提示确认（post 为空）随后又被
+   * 网络旁听确认（post 为被回复帖 id），旧版去重没对上会算两次。这里按时间顺序把
+   * 「空 post 的 comment 事件」与 12 秒内后一条「带 post 的 comment 事件」配对合并，
+   * 去掉前一条并扣回今天的计数 / 去重 id；重复调用不会继续变化。 */
+  function repairDuplicateSends(state, now) {
+    var s = normalizeState(state, now);
+    var ev = s.events.slice().sort(function (a, b) { return a.at - b.at; });
+    var used = Object.create(null), drop = [];
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      if (e.kind !== 'comment' || e.post) continue;
+      for (var j = i + 1; j < ev.length; j++) {
+        var f = ev[j];
+        if (f.at - e.at > PAIR_MERGE_MS) break;
+        if (f.kind !== 'comment' || !f.post) continue;
+        // 只把「紧邻的一对」当作同一笔：中间不能夹着另一条带 post 的评论
+        var between = false;
+        for (var k = i + 1; k < j; k++) if (ev[k].kind === 'comment' && ev[k].post) { between = true; break; }
+        if (between) break;
+        used[j] = true;
+        drop.push(e);
+        if (!f.target && e.target) f.target = e.target;
+        break;
+      }
+    }
+    if (!drop.length) return { state: s, merged: 0 };
+    var dropRefs = Object.create(null);
+    drop.forEach(function (e) { dropRefs[e.ref] = true; });
+    s.events = s.events.filter(function (e) { return !dropRefs[e.ref]; });
+    s.commentIds = s.commentIds.filter(function (id) { return !dropRefs[id]; });
+    var todayDropped = drop.filter(function (e) { return e.day === s.today.day; }).length;
+    if (todayDropped) {
+      s.today.comment = Math.max(0, s.today.comment - todayDropped);
+      s.today.commentSent = Math.max(0, s.today.commentSent - todayDropped);
+    }
+    s.updatedAt = Date.now ? nowMs(now) : s.updatedAt;
+    return { state: s, merged: drop.length };
   }
 
   /* 1.5.28：清单里点「手动记一条」——给这个大 V 记进度，同时算一条评论
@@ -924,6 +978,7 @@
     reminderText: reminderText,
     // 1.5.28
     recordSent: recordSent,
+    repairDuplicateSends: repairDuplicateSends,
     manualComment: manualComment,
     addTarget: addTarget,
     removeTarget: removeTarget,

@@ -2752,10 +2752,10 @@ function registerCreator(name) {
   }
   async function growthState() {
     const r = await readLocal([K_GROWTH]);
-    const s = GrowthCore.normalizeState(r[K_GROWTH], Date.now());
-    // 跨天 / 首次加载时把规范后的状态写回，保证历史与今日计数一致
-    if (!r[K_GROWTH] || JSON.stringify(GrowthCore.normalizeState(r[K_GROWTH], Date.now())) !==
-        JSON.stringify(r[K_GROWTH])) {
+    const fixed = GrowthCore.repairDuplicateSends(r[K_GROWTH], Date.now());
+    const s = fixed.state;
+    // 跨天 / 首次加载 / 1.5.70 去重修复时把规范后的状态写回，保证历史与今日计数一致
+    if (!r[K_GROWTH] || fixed.merged || JSON.stringify(s) !== JSON.stringify(r[K_GROWTH])) {
       await TapeTasks.store({ [K_GROWTH]: s });
     }
     return s;

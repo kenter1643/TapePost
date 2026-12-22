@@ -16,7 +16,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.69';
+  return 'v1.5.70';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================
@@ -2416,9 +2416,8 @@ function bluevDialogOf(c) {
 async function copyBluevAuto(line) {
   let copied = false;
   try { copied = !!(await copyTextFallback(line)); } catch (e) { copied = false; }
-  if (copied) {
-    showToast('已自动复制蓝V回复，直接按 ⌘V / Ctrl+V 粘贴；不满意双击「蓝V」换一句。', 5000);
-  } else {
+  // 1.5.70：自动复制成功不弹任何提示（直接粘贴即可）；只有复制失败才提示手动复制。
+  if (!copied) {
     showNotice('蓝V · 手动复制', line, '自动复制失败，选中文字后按 ⌘C 或 Ctrl+C；也可点「蓝V」重试。');
   }
 }
