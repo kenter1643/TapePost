@@ -31,7 +31,7 @@
     // 跨天 / 首次加载时把规范后的状态写回，保证历史与今日计数一致
     if (!r[K_GROWTH] || JSON.stringify(GrowthCore.normalizeState(r[K_GROWTH], Date.now())) !==
         JSON.stringify(r[K_GROWTH])) {
-      await writeLocal({ [K_GROWTH]: s });
+      await TapeTasks.store({ [K_GROWTH]: s });
     }
     return s;
   }
@@ -82,7 +82,7 @@
   }
   async function pruneGrowthLog() {
     if (!LogDB) return;
-    try { await LogDB.pruneBefore(Date.now() - GrowthCore.DEFAULTS.logKeepDays * 86400000); } catch (e) {}
+    await LogDB.pruneBefore(Date.now() - GrowthCore.DEFAULTS.logKeepDays * 86400000);
   }
   async function readGrowthLog(wantDay) {
     const today = GrowthCore.dayKey(Date.now());
@@ -105,68 +105,81 @@
   }
   async function saveState(s) {
     s.updatedAt = Date.now();
-    await writeLocal({ [K_GROWTH]: s });
+    await TapeTasks.store({ [K_GROWTH]: s });
     return GrowthCore.summary(s, Date.now());
   }
 
   /* ---------- 监督提醒（北京时间，30 分钟一查，未达标每天只提醒一次） ---------- */
   function growthNotify(id, text, priority) {
-    try {
-      chrome.notifications.create(prefix + id, {
+    return chrome.notifications.create(prefix + id, {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: (owner ? "@"+owner+" · " : "") + text.title, message: text.message, contextMessage: text.contextMessage, priority: priority
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+    });
   }
   async function maybeGrowthRemind() {
     let s = await growthState();
     // 1.5.28：定时提醒（可设多个时间点 + 到点应完成的百分比）
+    if (!s.config.reminderEnabled) {
+      return {text:'提醒已关闭 · 发帖 '+s.today.post+'/'+s.config.postGoal+' · 评论 '+s.today.comment+'/'+s.config.commentGoal};
+    }
     const due = GrowthCore.dueReminder(s, Date.now());
     if (due) {
       s = GrowthCore.markReminders(s, due.covers, Date.now());
       const sum = await saveState(s);
       if (due.reasons.length) {
-        growthNotify('tapegrowth-' + s.today.day + '-' + due.time.replace(':', ''),
+        await growthNotify('tapegrowth-' + s.today.day + '-' + due.time.replace(':', ''),
           GrowthCore.reminderText(due.reasons, sum, due), 1);
       }
-      return;
+      return {text:due.reasons.length ? '已触发定点提醒' : '已完成本时段目标'};
     }
     // 提醒时间之前，明显落后节奏时最多 3 小时提醒一次
     const pr = GrowthCore.paceReminderReasons(s, Date.now());
-    if (!pr.length) return;
+    if (!pr.length) return {text:'当前无需提醒'};
     s.config.paceLastAt = Date.now();
     const sum = await saveState(s);
-    growthNotify('tapegrowth-pace-' + Date.now(), GrowthCore.paceReminderText(pr, sum), 0);
+    await growthNotify('tapegrowth-pace-' + Date.now(), GrowthCore.paceReminderText(pr, sum), 0);
+    return {text:'已触发进度提醒'};
   }
   /* 每 30 分钟兜底检查一次；另外按下一个提醒时间设一个精确闹钟，到点准时响 */
   const GROWTH_ALARM_AT = prefix + 'tapeGrowthReminderAt';
-  async function scheduleGrowthReminder(state) {
-    try {
-      const s = state || await growthState();
-      const at = GrowthCore.nextReminderAt(s, Date.now());
-      if (!at) { chrome.alarms.clear(GROWTH_ALARM_AT, function () { void (chrome.runtime && chrome.runtime.lastError); }); return; }
-      const p = chrome.alarms.create(GROWTH_ALARM_AT, { when: at + 1000 });
-      if (p && typeof p.catch === 'function') p.catch(function () {});
-    } catch (e) {}
-  }
-  async function growthTick() {
-    await maybeGrowthRemind();
-    await scheduleGrowthReminder();
-    try { await migrateGrowthLog(); } catch (e) {}
-    await pruneGrowthLog();
-  }
-  function ensureGrowthAlarm() {
-    try {
-      var p = chrome.alarms.create(GROWTH_ALARM, { delayInMinutes: 1, periodInMinutes: 30 });
-      if (p && typeof p.catch === 'function') p.catch(function () {});
-    } catch (e) {}
-    growthSerial(async function () {
+  const scheduleGrowthReminder = () => TapeTasks.schedule(GROWTH_ALARM_AT);
+  TapeTasks.add(GROWTH_ALARM_AT,{
+    once:true,
+    async read() {
+      const raw = (await readLocal([K_GROWTH]))[K_GROWTH];
+      const state = GrowthCore.normalizeState(raw,Date.now());
+      const at = GrowthCore.nextReminderAt(state,Date.now());
+      return {enabled:state.config.reminderEnabled,reminders:state.config.reminders,when:at ? at+1000 : 0};
+    },
+    save: ({enabled,reminders}) => growthSerial(async()=>{
+      const list = GrowthCore.normalizeReminders(reminders);
+      if (list.length !== reminders.length || (enabled && !list.length) ||
+          reminders.some(r=>!Number.isInteger(r.pct) || r.pct<1 || r.pct>100)) {
+        throw Error('请填写 1 至 8 个不重复的提醒时间和 1 至 100 的目标比例');
+      }
+      let s = await growthState();
+      s.config = GrowthCore.normalizeConfig({...s.config,reminderEnabled:enabled,reminders:list});
+      s = GrowthCore.skipPastReminders(s,Date.now());
+      await saveState(s);
+    }),
+    execute: () => growthSerial(maybeGrowthRemind)
+  });
+  TapeTasks.add(GROWTH_ALARM,{
+    options:[15,30,60,120],
+    async read() {
+      const cfg = await TapeTasks.settings(GROWTH_ALARM);
+      return {enabled:cfg.enabled !== false,minutes: cfg.minutes || 30};
+    },
+    save: ({enabled,minutes}) => TapeTasks.periodic(GROWTH_ALARM,minutes,enabled),
+    execute: () => growthSerial(async()=>{
+      const result = await maybeGrowthRemind();
       await scheduleGrowthReminder();
-      try { await migrateGrowthLog(); } catch (e) {}
-    }).catch(function () {});
-  }
-  ensureGrowthAlarm();
-  const tick = () => growthSerial(growthTick).catch(() => {});
+      await migrateGrowthLog();
+      await pruneGrowthLog();
+      return {text:'已检查日志 · '+result.text};
+    })
+  });
+  growthSerial(migrateGrowthLog).catch(()=>{});
   /* ---------- 消息路由 ---------- */
   function handle(msg, sendResponse) {
     // 1.5.28：所有「读-改-写」串行执行，「写入回复框」紧接着「点回复」时两条不会互相覆盖
@@ -227,7 +240,7 @@
         // 1.5.28：改了提醒时间 / 开关后，今天已经过去的时间点不补响，只等之后的
         if (JSON.stringify(next.reminders) + next.reminderEnabled !== before) s = GrowthCore.skipPastReminders(s, Date.now());
         const summary = await saveState(s);
-        await scheduleGrowthReminder(s);
+        await scheduleGrowthReminder();
         sendResponse({ ok: true, summary: summary });
       } else if (t === 'GROWTH_IMPORT') {
         const r = await readLocal([K_GROWTH, K_FOLLOW]);
@@ -257,7 +270,7 @@
       try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
     });
   }
-  return {handle, tick};
+  return {handle};
   }
   const resolve = creatorRegistry(createAccount, ['tapeGrowthDailyCheck','tapeGrowthReminderAt'], 'growth', 'tapegrowth-');
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {

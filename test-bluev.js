@@ -55,7 +55,7 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.67', manifest.version, '1.5.67');
+eq('manifest 版本 1.5.68', manifest.version, '1.5.68');
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
   return js.includes('bluev.js') && js.indexOf('bluev.js') < js.indexOf('content.js');

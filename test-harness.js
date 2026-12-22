@@ -3021,7 +3021,7 @@ async function runPrice1413Checks() {
     snapNoCache.items.up.value === null && snapNoCache.items.up.stale === true);
 
   // ---- 后台源码段：真实消息链路 ----
-  const marker = '/* =====================================================================\n * 1.4.13';
+  const marker = '// src/background/tasks.js';
   const bgPriceSrc = bgJs.slice(bgJs.indexOf(marker));
   let syncStore = { priceSettings: T.normalizeSettings(null) };
   let localStore = {};

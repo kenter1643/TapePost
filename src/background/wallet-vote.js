@@ -258,39 +258,46 @@
   }
 
   /* ---------- 打卡提醒 ---------- */
+  async function reminderState() {
+    const raw = (await readLocal([K_VOTE]))[K_VOTE] || {};
+    return {...raw,history:raw.history || {},config:Vote.normalizeConfig(raw.config)};
+  }
   async function maybeRemind() {
-    const s = await voteState();
+    const s = await reminderState();
     const cfg = s.config;
-    if (!cfg.reminderEnabled) return;
     const day = Vote.dayKey();
-    if (!Vote.needsCheckin(s.history, day)) return;
-    if (cfg.reminderLastDay === day) return;
+    if (!Vote.needsCheckin(s.history, day)) return {text:'今日已打卡'};
+    if (cfg.reminderLastDay === day) return {text:'今日已提醒'};
     /* 闹钟每 30 分钟醒一次，用「已到或已过设定小时」而不是等于：
      * 用户安装时刻未必整点，等于判断可能永远碰不上 20 点整。 */
-    if (Vote.beijingHour() < cfg.reminderHour) return;
-    cfg.reminderLastDay = day;
-    s.config = cfg;
-    await writeLocal({ [K_VOTE]: s });
-    try {
-      chrome.notifications.create('bemvote-' + day, {
+    if (Vote.beijingHour() < cfg.reminderHour) return {text:'尚未到提醒时间'};
+    await chrome.notifications.create('bemvote-' + day, {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: 'TapePost · $BEM 信仰者今天还没打卡',
         message: '连接钱包后为 $BEM 打卡：昵称、头像与一句随机激励话语会记入全网账本，按天累计。',
         contextMessage: '点击查看全网账本 · TapeOut 涨粉神器', priority: 1
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+      });
+    const latest = await reminderState();
+    latest.config.reminderLastDay = day;
+    await TapeTasks.store({[K_VOTE]:latest});
+    return {text:'已发送打卡提醒'};
   }
-  function ensureVoteAlarm() {
-    try {
-      var vp = chrome.alarms.create(VOTE_ALARM, { delayInMinutes: 1, periodInMinutes: 30 });
-      if (vp && typeof vp.catch === 'function') vp.catch(function () {}); // 1.5.23
-    } catch (e) {}
-  }
-  if (chrome.alarms && chrome.alarms.onAlarm) {
-    chrome.alarms.onAlarm.addListener(function (a) {
-      if (a && a.name === VOTE_ALARM) maybeRemind().catch(function () {});
-    });
-  }
+  TapeTasks.add(VOTE_ALARM,{
+    options:[5,15,30,60],
+    async read() {
+      const {config} = await reminderState();
+      const cfg = await TapeTasks.settings(VOTE_ALARM);
+      return {enabled:config.reminderEnabled,hour:config.reminderHour,minutes:cfg.minutes || 30};
+    },
+    async save({enabled,minutes,hour}) {
+      if (!Number.isInteger(hour) || hour<0 || hour>23) throw Error('提醒小时须在 0 到 23 之间');
+      const st = await reminderState();
+      st.config = Vote.normalizeConfig({...st.config,reminderEnabled:enabled,reminderHour:hour});
+      await TapeTasks.store({[K_VOTE]:st});
+      await TapeTasks.periodic(VOTE_ALARM,minutes,enabled);
+    },
+    execute: maybeRemind
+  });
   if (chrome.notifications && chrome.notifications.onClicked) {
     chrome.notifications.onClicked.addListener(function (id) {
       if (!/^bemvote-/.test(String(id || ''))) return;
@@ -304,9 +311,9 @@
       }).catch(function () {}); // 1.5.29：解密失败等 rejection 不能变成 SW 未处理错误
     });
   }
+  const ensureVoteAlarm = () => TapeTasks.schedule(VOTE_ALARM).catch(()=>{});
   chrome.runtime.onInstalled.addListener(ensureVoteAlarm);
   chrome.runtime.onStartup.addListener(ensureVoteAlarm);
-  ensureVoteAlarm();
 
   /* ---------- 消息路由 ---------- */
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -362,6 +369,7 @@
         }
         st.config = next;
         await writeLocal({ [K_VOTE]: st });
+        await TapeTasks.schedule(VOTE_ALARM);
         sendResponse({ ok: true, summary: Vote.summary(st) });
       } else if (msg.type === 'VOTE_PROFILE') {
         /* 1.5.7：名片随时可改可存，且改动要立刻反映到当天已公开的信仰者墙。 */

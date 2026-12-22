@@ -209,6 +209,11 @@ try {
   if (typeof VdlCapture === 'undefined' && typeof importScripts === 'function') importScripts('video-dl-capture.js');
 } catch (e) {}
 
+// Seed the extension-local TapeOut roster even when no X tab is open.
+if (typeof importScripts === 'function' && typeof navigator !== 'undefined' && navigator.locks) {
+  importScripts('members.js');
+}
+
 // src/core/ai-protocol.js
 const GROK_DEFAULTS = {
   grokProtocol: 'chat',              // chat = /chat/completions（OpenAI 兼容）；responses = /responses
@@ -1271,6 +1276,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   sendResponse = guardedResponse(sendResponse);
   if (msg.type === 'TAPE_WAKE') return false; // 已由文件顶部的早期监听器应答
 
+  if (msg.type === 'TP_TASKS') {
+    if (sender.url !== chrome.runtime.getURL('tasks.html')) return false;
+    TapeTasks.handle(msg).then(data => sendResponse({ok:true,...data}),
+      err => sendResponse({ok:false,error:TapeTasks.message(err)}));
+    return true;
+  }
+
   if (msg.type === 'OFFSCREEN_READY') {
     offscreenReady = true;
     return false;
@@ -1722,6 +1734,144 @@ chrome.runtime.onStartup.addListener(() => { installRefererRules().catch(() => {
 installRefererRules().catch(() => {});
 purgeTmp(false).catch(() => {});   // Service Worker 每次唤醒也顺带清一次过期临时文件
 
+// src/background/tasks.js
+// One alarm name per task and account. Keep scheduling independent of worker lifetime.
+const TapeTasks = (() => {
+  const jobs = new Map(), factories = new Map(), running = new Map();
+  const journals = new Map(), plans = new Map(), failures = new Map(), edits = new Map();
+  const globalNames = ['tapePricePoll', 'bemVoteDailyCheck'];
+  const localNames = ['tapeHotScan', 'tapeGrowthDailyCheck', 'tapeGrowthReminderAt'];
+  const key = name => 'tpTaskLog:' + name;
+  const option = name => 'tpTaskOption:' + name;
+  const message = e => String(e?.message || e || '执行失败').replace(/https?:\/\/\S+/g,'[链接]').slice(0,160);
+  async function store(values) {
+    if (!await writeLocal(values)) throw Error('本地存储写入失败');
+  }
+  async function settings(name) {
+    return (await readLocal([option(name)]))[option(name)] || {};
+  }
+  function serial(queue, name, fn) {
+    const next = (queue.get(name) || Promise.resolve()).then(fn,fn);
+    queue.set(name,next);
+    const clear = () => { if (queue.get(name) === next) queue.delete(name); };
+    next.then(clear,clear);
+    return next;
+  }
+  // A pending entry survives a worker shutdown. Only a live in-memory job is still running.
+  function append(name, event) {
+    return serial(journals,name,async()=>{
+      const k = key(name);
+      const previous = (await readLocal([k]))[k] || [];
+      const list = event.status === 'busy' ? previous : previous.filter(e=>!event.runId || e.runId !== event.runId);
+      await store({[k]:[event,...list].slice(0,50)});
+    });
+  }
+  function history(name,list) {
+    return list.map(e=>e.status === 'busy' && e.runId !== running.get(name)?.runId
+      ? {...e,status:'error',text:'后台已中断，未收到完成结果'} : e);
+  }
+  function schedule(name) {
+    return serial(plans,name,async () => {
+      const cfg = await jobs.get(name).read();
+      const existing = await chrome.alarms.get?.(name);
+      if (!cfg.enabled || (!cfg.minutes && !cfg.when)) {
+        await chrome.alarms.clear(name);
+      } else if (cfg.minutes) {
+        if (existing?.periodInMinutes !== cfg.minutes) {
+          await chrome.alarms.create(name,{delayInMinutes:1,periodInMinutes:cfg.minutes});
+        }
+      } else if (existing?.scheduledTime !== cfg.when) {
+        await chrome.alarms.create(name,{when:cfg.when});
+      }
+      failures.delete(name);
+    }).catch(async error => {
+      failures.set(name,message(error));
+      try { await append(name,{at:Date.now(),source:'调度',status:'error',text:message(error)}); } catch {}
+      throw error;
+    });
+  }
+  function add(name,job) {
+    jobs.set(name,job);
+    schedule(name).catch(()=>{});
+  }
+  function run(name,source='定时') {
+    if (running.has(name)) return running.get(name);
+    const job = jobs.get(name);
+    const at = Date.now();
+    const runId = at+'-'+Math.random();
+    const work = (async () => {
+      let result;
+      try {
+        const cfg = await job.read();
+        if (!cfg.enabled && source !== '手动') return;
+        await append(name,{at,source,runId,status:'busy',text:'执行中'});
+        result = await job.execute(source);
+        if (job.once) await schedule(name);
+      } catch (err) {
+        result = {status:'error',text:message(err)};
+        if (job.once) await schedule(name).catch(()=>{});
+      }
+      const event = {at,source,runId,ms:Date.now()-at,status:'ok',...result};
+      await append(name,event);
+      return event;
+    })().finally(()=>running.delete(name));
+    work.runId = runId;
+    running.set(name,work);
+    return work;
+  }
+  function fire(name,source) {
+    run(name,source).catch(e=>failures.set(name,message(e)));
+  }
+  function periodic(name, minutes, enabled=true) {
+    return store({[option(name)]:{minutes,enabled}});
+  }
+  // Only the dedicated extension page can run jobs or change their schedules.
+  async function handle(msg) {
+    const state = await readLocal(['tpActive','tpAccounts']);
+    const accounts = Object.keys(state.tpAccounts || {}).filter(a=>a && CreatorKeys.handle(a)===a);
+    const owner = msg.owner ?? (accounts.includes(state.tpActive) ? state.tpActive : '');
+    if (owner !== '' && !accounts.includes(owner)) throw Error('账号不存在，请刷新');
+    const prefix = CreatorKeys.prefix(owner);
+    for (const factory of factories.values()) factory(owner);
+    const names = globalNames.concat(localNames.map(id=>prefix+id));
+    if (msg.action === 'list') {
+      await Promise.allSettled(names.map(name=>plans.get(name)));
+      const logs = await readLocal(names.map(key));
+      const tasks = await Promise.all(names.map(async (name,i) => {
+        const row = {id:[...globalNames,...localNames][i],events:history(name,logs[key(name)] || []),running:running.has(name)};
+        const job = jobs.get(name);
+        if (!job) return {...row,error:'模块未加载'};
+        try {
+          const cfg = await job.read();
+          const alarm = await chrome.alarms.get(name);
+          const missing = cfg.enabled && (cfg.minutes || cfg.when) && !alarm;
+          return {...row,...cfg,next:alarm?.scheduledTime,options:job.options,
+            error:failures.get(name) || (missing ? '未找到定时器，请重新保存设置' : '')};
+        } catch (err) { return {...row,error:message(err)}; }
+      }));
+      return {tasks,accounts,owner};
+    }
+    const name = globalNames.includes(msg.id) ? msg.id : prefix + msg.id;
+    const job = jobs.get(name);
+    if (!names.includes(name) || !job) throw Error('找不到任务');
+    if (msg.action === 'run') return {event:await run(name,'手动')};
+    if (msg.action !== 'save') throw Error('未知操作');
+    return serial(edits,name,async()=>{
+      const cfg = await job.read();
+      const enabled = msg.enabled ?? cfg.enabled;
+      const minutes = msg.minutes ?? cfg.minutes;
+      if (typeof enabled !== 'boolean' || (job.options && !job.options.includes(minutes))) throw Error('无效的任务周期');
+      await job.save({...cfg,enabled,minutes,reminders:msg.reminders ?? cfg.reminders,hour:msg.hour ?? cfg.hour});
+      await schedule(name);
+      return {};
+    });
+  }
+  chrome.alarms?.onAlarm?.addListener(alarm=>{
+    if (globalNames.includes(alarm.name) && jobs.has(alarm.name)) fire(alarm.name);
+  });
+  return {add,settings,periodic,schedule,fire,store,factories,handle,message};
+})();
+
 // src/background/price.js
 /* =====================================================================
  * 1.4.13：TapeOut 行情卡片 + 价格上下限提醒
@@ -1766,6 +1916,7 @@ function guardedResponse(sendResponse) {
   var LINK_KEY = 'tapePriceNotifLinks';     // storage.local：通知 id → 交易所链接
   var ALARM = 'tapePricePoll';
   var busy = null;
+  let refreshError;
 
   function syncGet(key) {
     return new Promise(function (resolve) {
@@ -1790,16 +1941,17 @@ function guardedResponse(sendResponse) {
       var upCache = await localGet('tapeupPriceCache', null);
       var snap = await TapePrice.fetchSnapshot(fetch, prev, upCache);
       var out = {}; out[SNAP_KEY] = snap;
-      await writeLocal(out);
+      await TapeTasks.store(out);
       var cfg = await readSettings();
       var state = await localGet(STATE_KEY, {});
       var ev = TapePrice.evaluateAlerts(snap, cfg, state, Date.now());
       var st = {}; st[STATE_KEY] = ev.state;
-      await writeLocal(st);
+      await TapeTasks.store(st);
       if (ev.alerts.length) await fire(ev.alerts, cfg);
       return snap;
     })().catch(function (e) {
       console.log('[bg][price] 刷新失败: ' + String(e && e.message || e));
+      refreshError = e;
       return null;
     }).then(function (v) {
       busy = null;
@@ -1818,13 +1970,13 @@ function guardedResponse(sendResponse) {
       await writeLocal(lm);
       if (cfg.notify !== false && chrome.notifications && chrome.notifications.create) {
         try {
-          chrome.notifications.create(id, {
+          await chrome.notifications.create(id, {
             type: 'basic', iconUrl: 'icons/icon128.png',
             title: a.title, message: a.message,
             contextMessage: '点击打开 Firsto 交易所 · TapeOut 涨粉神器',
             priority: 2
-          }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-        } catch (e) {}
+          });
+        } catch (e) { if (cfg.toast !== false) broadcast(a); throw e; }
       }
       if (cfg.toast !== false) broadcast(a);
     }
@@ -1867,23 +2019,31 @@ function guardedResponse(sendResponse) {
     });
   }
 
-  function ensureAlarm() {
-    if (!chrome.alarms || !chrome.alarms.create) return Promise.resolve();
-    // 返回 Promise：保存设置后必须等闹钟真正重注册完再回包，
-    // 否则用户改了间隔、面板显示「已保存」，后台却还在按旧周期跑。
-    return readSettings().then(function (cfg) {
-      try {
-        var ap = chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: cfg.pollMinutes });
-        if (ap && typeof ap.catch === 'function') ap.catch(function () {}); // 1.5.23
+  TapeTasks.add(ALARM,{
+    options:[1,5,15,30],
+    async read() {
+      return {enabled:(await TapeTasks.settings(ALARM)).enabled !== false,minutes:(await readSettings()).pollMinutes};
+    },
+    async save({enabled,minutes}) {
+      const current = await chrome.storage.sync.get(SET_KEY);
+      if (current[SET_KEY]?.pollMinutes !== minutes) {
+        await chrome.storage.sync.set({[SET_KEY]:{...current[SET_KEY],pollMinutes:minutes}});
       }
-      catch (e) { /* Chrome < 120 不允许小于 1 分钟的周期，这里最小也是 1 */ }
-    });
-  }
-  if (chrome.alarms && chrome.alarms.onAlarm) {
-    chrome.alarms.onAlarm.addListener(function (a) {
-      if (a && a.name === ALARM) refresh().catch(function () {});
-    });
-  }
+      await TapeTasks.periodic(ALARM,minutes,enabled);
+    },
+    async execute() {
+      const snap = await refresh();
+      if (!snap) throw refreshError || Error('刷新失败，请检查网络或本地存储');
+      const items = Object.entries(snap.items).filter(([key])=>key !== 'up');
+      const count = items.filter(([,v])=>!v.stale && v.value != null).length;
+      if (!count) throw Error('未取得最新行情，请检查网络或行情接口');
+      return {status:count === items.length ? 'ok' : 'warn',text:'已更新 '+count+' / '+items.length+' 项行情'};
+    }
+  });
+  const ensureAlarm = () => TapeTasks.schedule(ALARM);
+  chrome.storage.onChanged?.addListener((changes,area)=>{
+    if (area === 'sync' && changes[SET_KEY]) ensureAlarm().catch(()=>{});
+  });
 
   /* 1.5.16：TapeUP 网页采集已全部下线。
    * tapeup.io 整站 Cloudflare（实测后台 fetch 403）；TapeAPI 公开服务只有链上只读方法，
@@ -1903,7 +2063,7 @@ function guardedResponse(sendResponse) {
         var age = cached ? (Date.now() - Date.parse(cached.updatedAt)) : Infinity;
         // 2 分钟内的缓存直接给面板，避免每次点开弹窗都打两个接口；
         // 但内盘价可能刚在 tapeup.io 页面刷新，单独套用最新缓存，避免面板落后
-        var base = (age < 120000) ? cached : await refresh();
+        var base = (age < 120000 || (await TapeTasks.settings(ALARM)).enabled === false) ? cached : await refresh();
         var upCache = await localGet('tapeupPriceCache', null);
         var snap = TapePrice.withUp(base, upCache);
         sendResponse({ ok: true, snapshot: snap, settings: await readSettings() });
@@ -1955,9 +2115,8 @@ function guardedResponse(sendResponse) {
     return true; // 保持消息通道，异步回包
   });
 
-  chrome.runtime.onInstalled.addListener(function () { ensureAlarm().catch(function () {}); refresh().catch(function () {}); });
-  chrome.runtime.onStartup.addListener(function () { ensureAlarm().catch(function () {}); refresh().catch(function () {}); });
-  ensureAlarm().catch(function () {});
+  chrome.runtime.onInstalled.addListener(function () { ensureAlarm().catch(()=>{}); TapeTasks.fire(ALARM,'启动'); });
+  chrome.runtime.onStartup.addListener(function () { ensureAlarm().catch(()=>{}); TapeTasks.fire(ALARM,'启动'); });
 })();
 
 // src/background/local-store.js
@@ -2244,39 +2403,46 @@ function writeLocal(values) {
   }
 
   /* ---------- 打卡提醒 ---------- */
+  async function reminderState() {
+    const raw = (await readLocal([K_VOTE]))[K_VOTE] || {};
+    return {...raw,history:raw.history || {},config:Vote.normalizeConfig(raw.config)};
+  }
   async function maybeRemind() {
-    const s = await voteState();
+    const s = await reminderState();
     const cfg = s.config;
-    if (!cfg.reminderEnabled) return;
     const day = Vote.dayKey();
-    if (!Vote.needsCheckin(s.history, day)) return;
-    if (cfg.reminderLastDay === day) return;
+    if (!Vote.needsCheckin(s.history, day)) return {text:'今日已打卡'};
+    if (cfg.reminderLastDay === day) return {text:'今日已提醒'};
     /* 闹钟每 30 分钟醒一次，用「已到或已过设定小时」而不是等于：
      * 用户安装时刻未必整点，等于判断可能永远碰不上 20 点整。 */
-    if (Vote.beijingHour() < cfg.reminderHour) return;
-    cfg.reminderLastDay = day;
-    s.config = cfg;
-    await writeLocal({ [K_VOTE]: s });
-    try {
-      chrome.notifications.create('bemvote-' + day, {
+    if (Vote.beijingHour() < cfg.reminderHour) return {text:'尚未到提醒时间'};
+    await chrome.notifications.create('bemvote-' + day, {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: 'TapePost · $BEM 信仰者今天还没打卡',
         message: '连接钱包后为 $BEM 打卡：昵称、头像与一句随机激励话语会记入全网账本，按天累计。',
         contextMessage: '点击查看全网账本 · TapeOut 涨粉神器', priority: 1
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+      });
+    const latest = await reminderState();
+    latest.config.reminderLastDay = day;
+    await TapeTasks.store({[K_VOTE]:latest});
+    return {text:'已发送打卡提醒'};
   }
-  function ensureVoteAlarm() {
-    try {
-      var vp = chrome.alarms.create(VOTE_ALARM, { delayInMinutes: 1, periodInMinutes: 30 });
-      if (vp && typeof vp.catch === 'function') vp.catch(function () {}); // 1.5.23
-    } catch (e) {}
-  }
-  if (chrome.alarms && chrome.alarms.onAlarm) {
-    chrome.alarms.onAlarm.addListener(function (a) {
-      if (a && a.name === VOTE_ALARM) maybeRemind().catch(function () {});
-    });
-  }
+  TapeTasks.add(VOTE_ALARM,{
+    options:[5,15,30,60],
+    async read() {
+      const {config} = await reminderState();
+      const cfg = await TapeTasks.settings(VOTE_ALARM);
+      return {enabled:config.reminderEnabled,hour:config.reminderHour,minutes:cfg.minutes || 30};
+    },
+    async save({enabled,minutes,hour}) {
+      if (!Number.isInteger(hour) || hour<0 || hour>23) throw Error('提醒小时须在 0 到 23 之间');
+      const st = await reminderState();
+      st.config = Vote.normalizeConfig({...st.config,reminderEnabled:enabled,reminderHour:hour});
+      await TapeTasks.store({[K_VOTE]:st});
+      await TapeTasks.periodic(VOTE_ALARM,minutes,enabled);
+    },
+    execute: maybeRemind
+  });
   if (chrome.notifications && chrome.notifications.onClicked) {
     chrome.notifications.onClicked.addListener(function (id) {
       if (!/^bemvote-/.test(String(id || ''))) return;
@@ -2290,9 +2456,9 @@ function writeLocal(values) {
       }).catch(function () {}); // 1.5.29：解密失败等 rejection 不能变成 SW 未处理错误
     });
   }
+  const ensureVoteAlarm = () => TapeTasks.schedule(VOTE_ALARM).catch(()=>{});
   chrome.runtime.onInstalled.addListener(ensureVoteAlarm);
   chrome.runtime.onStartup.addListener(ensureVoteAlarm);
-  ensureVoteAlarm();
 
   /* ---------- 消息路由 ---------- */
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -2348,6 +2514,7 @@ function writeLocal(values) {
         }
         st.config = next;
         await writeLocal({ [K_VOTE]: st });
+        await TapeTasks.schedule(VOTE_ALARM);
         sendResponse({ ok: true, summary: Vote.summary(st) });
       } else if (msg.type === 'VOTE_PROFILE') {
         /* 1.5.7：名片随时可改可存，且改动要立刻反映到当天已公开的信仰者墙。 */
@@ -2508,6 +2675,7 @@ function creatorRegistry(build, alarmNames, page, notificationPrefix) {
     if (!instances.has(owner)) instances.set(owner, build(owner, CreatorKeys.prefix(owner)));
     return instances.get(owner);
   }
+  TapeTasks.factories.set(page,get);
   async function resolve(msg, sender) {
     if (msg.account === undefined && !/^https?:/.test(sender?.url || '')) {
       const last = await readLocal(['tpActive']);
@@ -2519,7 +2687,10 @@ function creatorRegistry(build, alarmNames, page, notificationPrefix) {
   }
   chrome.alarms?.onAlarm?.addListener(alarm => {
     const match = /^(?:tp:(\w+):)?(\w+)$/.exec(alarm.name);
-    if (match && alarmNames.includes(match[2])) get(match[1] || '').tick();
+    if (match && alarmNames.includes(match[2])) {
+      get(match[1] || '');
+      TapeTasks.fire(alarm.name);
+    }
   });
   chrome.notifications?.onClicked?.addListener(id => {
     const match = /^(?:tp:(\w+):)?(.+)$/.exec(id);
@@ -2585,7 +2756,7 @@ function registerCreator(name) {
     // 跨天 / 首次加载时把规范后的状态写回，保证历史与今日计数一致
     if (!r[K_GROWTH] || JSON.stringify(GrowthCore.normalizeState(r[K_GROWTH], Date.now())) !==
         JSON.stringify(r[K_GROWTH])) {
-      await writeLocal({ [K_GROWTH]: s });
+      await TapeTasks.store({ [K_GROWTH]: s });
     }
     return s;
   }
@@ -2636,7 +2807,7 @@ function registerCreator(name) {
   }
   async function pruneGrowthLog() {
     if (!LogDB) return;
-    try { await LogDB.pruneBefore(Date.now() - GrowthCore.DEFAULTS.logKeepDays * 86400000); } catch (e) {}
+    await LogDB.pruneBefore(Date.now() - GrowthCore.DEFAULTS.logKeepDays * 86400000);
   }
   async function readGrowthLog(wantDay) {
     const today = GrowthCore.dayKey(Date.now());
@@ -2659,68 +2830,81 @@ function registerCreator(name) {
   }
   async function saveState(s) {
     s.updatedAt = Date.now();
-    await writeLocal({ [K_GROWTH]: s });
+    await TapeTasks.store({ [K_GROWTH]: s });
     return GrowthCore.summary(s, Date.now());
   }
 
   /* ---------- 监督提醒（北京时间，30 分钟一查，未达标每天只提醒一次） ---------- */
   function growthNotify(id, text, priority) {
-    try {
-      chrome.notifications.create(prefix + id, {
+    return chrome.notifications.create(prefix + id, {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: (owner ? "@"+owner+" · " : "") + text.title, message: text.message, contextMessage: text.contextMessage, priority: priority
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+    });
   }
   async function maybeGrowthRemind() {
     let s = await growthState();
     // 1.5.28：定时提醒（可设多个时间点 + 到点应完成的百分比）
+    if (!s.config.reminderEnabled) {
+      return {text:'提醒已关闭 · 发帖 '+s.today.post+'/'+s.config.postGoal+' · 评论 '+s.today.comment+'/'+s.config.commentGoal};
+    }
     const due = GrowthCore.dueReminder(s, Date.now());
     if (due) {
       s = GrowthCore.markReminders(s, due.covers, Date.now());
       const sum = await saveState(s);
       if (due.reasons.length) {
-        growthNotify('tapegrowth-' + s.today.day + '-' + due.time.replace(':', ''),
+        await growthNotify('tapegrowth-' + s.today.day + '-' + due.time.replace(':', ''),
           GrowthCore.reminderText(due.reasons, sum, due), 1);
       }
-      return;
+      return {text:due.reasons.length ? '已触发定点提醒' : '已完成本时段目标'};
     }
     // 提醒时间之前，明显落后节奏时最多 3 小时提醒一次
     const pr = GrowthCore.paceReminderReasons(s, Date.now());
-    if (!pr.length) return;
+    if (!pr.length) return {text:'当前无需提醒'};
     s.config.paceLastAt = Date.now();
     const sum = await saveState(s);
-    growthNotify('tapegrowth-pace-' + Date.now(), GrowthCore.paceReminderText(pr, sum), 0);
+    await growthNotify('tapegrowth-pace-' + Date.now(), GrowthCore.paceReminderText(pr, sum), 0);
+    return {text:'已触发进度提醒'};
   }
   /* 每 30 分钟兜底检查一次；另外按下一个提醒时间设一个精确闹钟，到点准时响 */
   const GROWTH_ALARM_AT = prefix + 'tapeGrowthReminderAt';
-  async function scheduleGrowthReminder(state) {
-    try {
-      const s = state || await growthState();
-      const at = GrowthCore.nextReminderAt(s, Date.now());
-      if (!at) { chrome.alarms.clear(GROWTH_ALARM_AT, function () { void (chrome.runtime && chrome.runtime.lastError); }); return; }
-      const p = chrome.alarms.create(GROWTH_ALARM_AT, { when: at + 1000 });
-      if (p && typeof p.catch === 'function') p.catch(function () {});
-    } catch (e) {}
-  }
-  async function growthTick() {
-    await maybeGrowthRemind();
-    await scheduleGrowthReminder();
-    try { await migrateGrowthLog(); } catch (e) {}
-    await pruneGrowthLog();
-  }
-  function ensureGrowthAlarm() {
-    try {
-      var p = chrome.alarms.create(GROWTH_ALARM, { delayInMinutes: 1, periodInMinutes: 30 });
-      if (p && typeof p.catch === 'function') p.catch(function () {});
-    } catch (e) {}
-    growthSerial(async function () {
+  const scheduleGrowthReminder = () => TapeTasks.schedule(GROWTH_ALARM_AT);
+  TapeTasks.add(GROWTH_ALARM_AT,{
+    once:true,
+    async read() {
+      const raw = (await readLocal([K_GROWTH]))[K_GROWTH];
+      const state = GrowthCore.normalizeState(raw,Date.now());
+      const at = GrowthCore.nextReminderAt(state,Date.now());
+      return {enabled:state.config.reminderEnabled,reminders:state.config.reminders,when:at ? at+1000 : 0};
+    },
+    save: ({enabled,reminders}) => growthSerial(async()=>{
+      const list = GrowthCore.normalizeReminders(reminders);
+      if (list.length !== reminders.length || (enabled && !list.length) ||
+          reminders.some(r=>!Number.isInteger(r.pct) || r.pct<1 || r.pct>100)) {
+        throw Error('请填写 1 至 8 个不重复的提醒时间和 1 至 100 的目标比例');
+      }
+      let s = await growthState();
+      s.config = GrowthCore.normalizeConfig({...s.config,reminderEnabled:enabled,reminders:list});
+      s = GrowthCore.skipPastReminders(s,Date.now());
+      await saveState(s);
+    }),
+    execute: () => growthSerial(maybeGrowthRemind)
+  });
+  TapeTasks.add(GROWTH_ALARM,{
+    options:[15,30,60,120],
+    async read() {
+      const cfg = await TapeTasks.settings(GROWTH_ALARM);
+      return {enabled:cfg.enabled !== false,minutes: cfg.minutes || 30};
+    },
+    save: ({enabled,minutes}) => TapeTasks.periodic(GROWTH_ALARM,minutes,enabled),
+    execute: () => growthSerial(async()=>{
+      const result = await maybeGrowthRemind();
       await scheduleGrowthReminder();
-      try { await migrateGrowthLog(); } catch (e) {}
-    }).catch(function () {});
-  }
-  ensureGrowthAlarm();
-  const tick = () => growthSerial(growthTick).catch(() => {});
+      await migrateGrowthLog();
+      await pruneGrowthLog();
+      return {text:'已检查日志 · '+result.text};
+    })
+  });
+  growthSerial(migrateGrowthLog).catch(()=>{});
   /* ---------- 消息路由 ---------- */
   function handle(msg, sendResponse) {
     // 1.5.28：所有「读-改-写」串行执行，「写入回复框」紧接着「点回复」时两条不会互相覆盖
@@ -2781,7 +2965,7 @@ function registerCreator(name) {
         // 1.5.28：改了提醒时间 / 开关后，今天已经过去的时间点不补响，只等之后的
         if (JSON.stringify(next.reminders) + next.reminderEnabled !== before) s = GrowthCore.skipPastReminders(s, Date.now());
         const summary = await saveState(s);
-        await scheduleGrowthReminder(s);
+        await scheduleGrowthReminder();
         sendResponse({ ok: true, summary: summary });
       } else if (t === 'GROWTH_IMPORT') {
         const r = await readLocal([K_GROWTH, K_FOLLOW]);
@@ -2811,7 +2995,7 @@ function registerCreator(name) {
       try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
     });
   }
-  return {handle, tick};
+  return {handle};
   }
   const resolve = creatorRegistry(createAccount, ['tapeGrowthDailyCheck','tapeGrowthReminderAt'], 'growth', 'tapegrowth-');
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -2859,76 +3043,122 @@ function registerCreator(name) {
   }
   async function saveHot(s) {
     s.updatedAt = Date.now();
-    await writeLocal({ [K_HOT]: s });
+    await TapeTasks.store({ [K_HOT]: s });
     return HotCore.summary(s, Date.now());
   }
   function hotNotify(txt) {
-    try {
-      chrome.notifications.create(prefix + 'tapehot-' + Date.now(), {
+    return chrome.notifications.create(prefix + 'tapehot-' + Date.now(), {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: (owner ? "@"+owner+" · " : "") + txt.title, message: txt.message, contextMessage: txt.contextMessage, priority: 0
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+    });
   }
 
-  /* 定时检索：只向已经打开的 X 标签发一条「读本页已渲染帖子」的内部消息。
-   * 浏览器没开 X 时不新建标签、不打扰用户，保留上次榜单并标注时间。 */
-  async function scanTabs() {
-    let tabs = [];
-    try {
-      tabs = (await chrome.tabs.query({ url: ['https://x.com/*', 'https://twitter.com/*'] })) || [];
-    } catch (e) { tabs = []; }
-    let scanned = 0, trends = 0, alive = 0;
-    for (const t of tabs.slice(0, 4)) {
-      if (!t || typeof t.id !== 'number') continue;
-      try {
-        const r = await new Promise(function (resolve) {
-          try {
-            chrome.tabs.sendMessage(t.id, { type: 'HOT_SCAN', account: owner }, function (resp) {
-              void (chrome.runtime && chrome.runtime.lastError);
-              resolve(resp || null);
-            });
-          } catch (e) { resolve(null); }
-          setTimeout(function () { resolve(null); }, 3000);
-        });
-        if (r && r.ok) { alive++; scanned += Number(r.scanned) || 0; trends += Number(r.trends) || 0; }
-      } catch (e) {}
-    }
-    const s = await hotState();
-    s.lastScanAt = Date.now();
-    await writeLocal({ [K_HOT]: s });
-    return { tabs: alive, scanned: scanned, trends: trends, noTab: tabs.length === 0, lastScanAt: s.lastScanAt };
-  }
-  /* 只读写 alarm，不进 hotSerial：HOT_CONFIG / HOT_CLEAR 会 await 它，
-   * 保证回包前新频率的闹钟已经建好，也不会和消息串行链互相等待。 */
-  async function ensureHotAlarm(forceConfig) {
-    let cfg = forceConfig;
-    if (!cfg) {
-      try { cfg = (await hotState()).config; } catch (e) { cfg = HotCore.DEFAULTS; }
-    }
-    try {
-      if (!cfg.enabled) {
-        chrome.alarms.clear(HOT_ALARM, function () { void (chrome.runtime && chrome.runtime.lastError); });
-        return;
+  // Old tabs can lose their message receiver after an extension reload. Read only
+  // the already-rendered main frame, without reloading X or starting another watcher.
+  async function recover(tabId) {
+    if (!owner) return {reason:'unassigned'};
+    if (!chrome.scripting?.executeScript) return {reason:'blocked'};
+    const target = {tabId,frameIds:[0]};
+    await chrome.scripting.executeScript({target,files:['hot-core.js','hot-reader.js']});
+    const [frame] = await chrome.scripting.executeScript({
+      target,args:[owner],func:account=>{
+        if (!['x.com','twitter.com','www.x.com','www.twitter.com'].includes(location.hostname)) return {reason:'other'};
+        const reader = globalThis.TapeHotReader(account);
+        if (reader.reason) return {reason:reader.reason};
+        return {ok:true,items:reader.scanDom(),topics:reader.scanTrends()};
       }
-      const p = chrome.alarms.create(HOT_ALARM, {
-        delayInMinutes: 1, periodInMinutes: cfg.intervalMinutes
-      });
-      if (p && typeof p.catch === 'function') await p.catch(function () {});
-    } catch (e) {}
+    });
+    return frame?.result || {reason:'blocked'};
   }
-  ensureHotAlarm().catch(() => {});
-  function tick() {
-      hotSerial(async function () {
-        const s = await hotState();
-        if (!s.config.enabled) return;
-        const r = await scanTabs();
-        if (s.config.notify && r.scanned > 0) {
-          const sum = HotCore.summary(s, Date.now());
-          hotNotify(HotCore.notifyText(sum, sum.top && sum.top[0]));
+  async function readTab(tab) {
+    let timer;
+    try {
+      const request = new Promise(resolve=>{
+        try {
+          chrome.tabs.sendMessage(tab.id,{type:'HOT_SCAN',account:owner},response=>{
+            void chrome.runtime.lastError;
+            resolve(response);
+          });
+        } catch { resolve(null); }
+      }).then(response=>response?.ok ? response : recover(tab.id));
+      return await Promise.race([request,new Promise(resolve=>{
+        timer = setTimeout(()=>resolve({reason:'timeout'}),3000);
+      })]);
+    } catch { return {reason:'blocked'}; }
+    finally { clearTimeout(timer); }
+  }
+  async function scanTabs() {
+    const open = await chrome.tabs.query({url:['https://x.com/*','https://twitter.com/*',
+      'https://www.x.com/*','https://www.twitter.com/*']});
+    const tabs = open.filter(t=>Number.isInteger(t.id) && !t.discarded && !t.frozen)
+      .sort((a,b)=>Number(!!b.active)-Number(!!a.active) || (b.lastAccessed||0)-(a.lastAccessed||0));
+    const reasons = new Set();
+    let scanned=0, trends=0, alive=0, recovered=0;
+    let s = await hotState();
+    // Limit successful scans, not candidate tabs. Stop before the worker's event timeout.
+    const deadline = Date.now()+15000;
+    for (let i=0;i<tabs.length && alive<4;) {
+      if (Date.now()>=deadline) { reasons.add('timeout'); break; }
+      const batch = tabs.slice(i,i+4-alive);
+      i+=batch.length;
+      for (const r of await Promise.all(batch.map(readTab))) {
+        if (!r.ok) { reasons.add(r.reason); continue; }
+        alive++;
+        if (Array.isArray(r.items) && Array.isArray(r.topics)) {
+          recovered++;
+          s = HotCore.ingest(s,r.items,Date.now()).state;
+          if (r.topics.length) s = HotCore.ingestTrends(s,r.topics,Date.now()).state;
+          scanned+=r.items.length;
+          trends+=r.topics.length;
+        } else {
+          scanned+=Number(r.scanned)||0;
+          trends+=Number(r.trends)||0;
         }
-      }).catch(function () {});
+      }
+    }
+    let status='ok',text='';
+    if (alive) {
+      s.lastScanAt=Date.now();
+      await TapeTasks.store({[K_HOT]:s});
+      text=(recovered?'已恢复只读扫描 · ':'')+'扫描 '+alive+' 个标签页 · '+scanned+' 条帖子 · '+trends+' 个趋势';
+    } else {
+      status='skip';
+      if (!open.length) text='没有打开的 X 标签页';
+      else if (!tabs.length) text='X 页面已休眠，请切换到该标签页';
+      else if (reasons.has('timeout')) {status='warn';text='X 页面响应超时，请稍后重试';}
+      else if (reasons.has('blocked')) {status='warn';text='无法读取 X 页面，请检查扩展的站点访问权限';}
+      else if (reasons.has('unknown')) text='尚未识别登录账号，请打开已登录的 X 首页';
+      else if (reasons.has('unassigned')) text='请选择具体 X 账号，本机未分配记录不跨账号采集';
+      else text='当前没有 @'+owner+' 的 X 页面，已保留原榜单';
+    }
+    return {tabs:alive,scanned,trends,noTab:!open.length,lastScanAt:s.lastScanAt,status,text};
   }
+  const ensureHotAlarm = () => TapeTasks.schedule(HOT_ALARM);
+  TapeTasks.add(HOT_ALARM,{
+    options:[15,30,60,120],
+    async read() {
+      const {config} = await hotState();
+      return {enabled:config.enabled,minutes:config.intervalMinutes};
+    },
+    save: ({enabled,minutes}) => hotSerial(async()=>{
+      const s = await hotState();
+      s.config = HotCore.normalizeConfig({...s.config,enabled,intervalMinutes:minutes});
+      if (!enabled) manualScanUntil = 0;
+      await saveHot(s);
+    }),
+    execute: source => hotSerial(async()=>{
+      const s = await hotState();
+      if (source === '手动') manualScanUntil = Date.now()+30000;
+      else if (!s.config.enabled) return {status:'skip',text:'已暂停'};
+      const r = await scanTabs();
+      if (!r.tabs) return {status:r.status,text:r.text};
+      if (source !== '手动' && s.config.notify && r.scanned > 0) {
+        const sum = HotCore.summary(await hotState(),Date.now());
+        await hotNotify(HotCore.notifyText(sum,sum.top && sum.top[0]));
+      }
+      return {text:r.text};
+    })
+  });
   /* 改写用的供应商：热点模块优先 DeepSeek（用户可在 AI 设置里自定义提示词），
    * 只有显式选了 xAI API 且填了 xAI Key 才走 xAI；没 Key 一律不调用。 */
   function pickRewriteProvider(cfg) {
@@ -3039,13 +3269,13 @@ function registerCreator(name) {
         const r = await scanTabs();
         const s = await hotState();
         sendResponse({ ok: true, tabs: r.tabs, scanned: r.scanned, trends: r.trends, noTab: r.noTab,
-          lastScanAt: r.lastScanAt, summary: HotCore.summary(s, Date.now()) });
+          lastScanAt: r.lastScanAt, reason:r.text, summary: HotCore.summary(s, Date.now()) });
       } else if (t === 'HOT_CONFIG') {
         const s = await hotState();
         s.config = HotCore.normalizeConfig(Object.assign({}, s.config, msg.config || {}));
         if (s.config.enabled === false) manualScanUntil = 0;   // 关掉定时即撤销之前的手动补采窗口
         const summary = await saveHot(s);
-        await ensureHotAlarm(s.config);
+        await ensureHotAlarm();
         sendResponse({ ok: true, summary: summary });
       } else if (t === 'HOT_REWRITE') {
         const r = await rewriteHot(msg);
@@ -3057,7 +3287,7 @@ function registerCreator(name) {
       } else if (t === 'HOT_CLEAR') {
         const s = HotCore.emptyState(Date.now());
         s.config = (await hotState()).config;
-        await ensureHotAlarm(s.config);
+        await ensureHotAlarm();
         sendResponse({ ok: true, summary: await saveHot(s) });
       } else {
         sendResponse({ ok: false, error: '未知消息类型' });
@@ -3066,7 +3296,7 @@ function registerCreator(name) {
       try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
     });
   }
-  return {handle, tick};
+  return {handle};
   }
   const resolve = creatorRegistry(createAccount, ['tapeHotScan'], 'hot', 'tapehot-');
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {

@@ -175,8 +175,8 @@ ok('credential_handling_note 说明 follow-capture / follow-overlay 不读凭证
   /follow-overlay\.js/.test(listing.credential_handling_note) &&
   /不读取任何请求头/.test(listing.credential_handling_note));
 ok('data_usage_form_answers 以 1.5.26 补充开头', listing.data_usage_form_answers.startsWith('【' + CUR + ' 补充】'));
-ok('发布清单指向 ' + CUR + ' 包 / 59 文件', listing.pre_submit_checklist.some((x) =>
-  vRe('TapePost_', '_store\\.zip（59 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 67 文件', listing.pre_submit_checklist.some((x) =>
+  vRe('TapePost_', '_store\\.zip（67 文件').test(x)));
 ok('发布清单新增页面扫描浮层核对项', listing.pre_submit_checklist.some((x) =>
   /页面内扫描浮层/.test(x) && /绝不自动取F/.test(x)));
 ok('发布清单新增F注分析核对项', listing.pre_submit_checklist.some((x) =>
@@ -194,8 +194,8 @@ ok('上架资料保留 1.5.26 增长计划段，以及高亮 / DOM 兼容 / ERRO
   /MutationObserver/.test(D('1.5.25')) &&
   /findUserCells\(\)/.test(D('1.5.24')) &&
   /Unchecked runtime\.lastError/.test(D('1.5.23')));
-ok('上架资料首条为 ' + CUR + ' 多站视频下载说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
-  /蓝V/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
+ok('上架资料首条为 ' + CUR + ' TapeOut 成员 / BEM 帽子 / 任务中心说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
+  /TapeOut 成员/.test(D(CUR)) && /BEM/.test(D(CUR)) && /任务中心/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
   /上下文评论/.test(D('1.5.39')) && /三模式/.test(D('1.5.39')) && /五维策略/.test(D('1.5.39')) &&
   /不新增固定权限/.test(D('1.5.39')) && /题材/.test(D('1.5.38')) &&
   /产品更名为/.test(D('1.5.36')) &&
@@ -496,7 +496,7 @@ if (fs.existsSync(zipPath)) {
     off = start + csize;
   }
   const names = Object.keys(entries);
-  eq('商店包 59 文件（1.5.49 新增 bluev.js，1.5.53 新增 creator.js 和 tapepost.css）', names.length, 59);
+  eq('商店包 67 文件（1.5.68 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
   ok('全部新增运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => names.includes(f)));
   ok('测试脚本不进包', names.every((n) => !n.startsWith('test-')));
   ok('根目录即 manifest.json', names.includes('manifest.json'));
@@ -2144,18 +2144,19 @@ function creatorChecks() {
     ok('1.5.58：看板样式精修——16px 圆角与柔和阴影，去掉旧 20px 20px 20px 5px 直角', /section\{border-radius:16px/.test(board) && /--shadow:/.test(board) && !/border-radius:20px 20px 20px 5px/.test(board));
     ok('1.5.59：看板爆款雷达——右侧展开 X 榜单、关联帖子与参考改写', /id="radarBtn"/.test(board) && /id="radar"/.test(board) && /data-trend=/.test(board) && /data-rw=/.test(board) && /参考改写/.test(board) && /HOT_RADAR/.test(board) && /HOT_REWRITE/.test(board) && /topPosts/.test(board));
     const cjs = read('content.js'), tcss = read('tapepost.css'), pop = read('popup.html');
-    ok('1.5.59：X 页面拓宽与访问量徽标——primaryColumn 放宽、四档热度颜色、弹窗开关', /wbx-x-wide/.test(cjs) && /wbx-x-views/.test(cjs) && /wbxHeatTier/.test(cjs) && /wbxReadViews/.test(cjs) &&
-      /html\.wbx-x-wide \[data-testid="primaryColumn"\]/.test(tcss) && /\.wbx-x-views\[data-tier="hot"\]/.test(tcss) && /\.wbx-x-views\[data-tier="warm"\]/.test(tcss) &&
-      /wbxClearViewBadges/.test(cjs) && /id="xWide"/.test(pop) && /id="xViews"/.test(pop) && /xWide: true/.test(read('src/content/settings.js')));
+    ok('1.5.59：保留 X 原生列宽与访问量徽标、四档热度颜色、弹窗开关', !/wbx-x-wide/.test(cjs) && /wbx-x-views/.test(cjs) && /wbxHeatTier/.test(cjs) && /wbxReadViews/.test(cjs) &&
+      !/html\.wbx-x-wide \[data-testid="primaryColumn"\]/.test(tcss) && /\.wbx-x-views\[data-tier="hot"\]/.test(tcss) && /\.wbx-x-views\[data-tier="warm"\]/.test(tcss) &&
+      /wbxClearViewBadges/.test(cjs) && !/id="xWide"/.test(pop) && /id="xViews"/.test(pop) && !/xWide/.test(read('src/content/settings.js')));
     ok('1.5.60：X 时间线浏览量改用本页只读映射（DOM 读不到时按帖子 id 取 X 自身响应里的 views.count）', /wbxLocalViews/.test(cjs) && /wbxArticleViews/.test(cjs) && /wbxStatusId/.test(cjs) && /window\.__tapeViews/.test(cjs) && /tp-views-updated/.test(cjs) &&
       /__tapeViews/.test(read('hot-watch.js')) && /function noteViews\(/.test(read('hot-watch.js')) && /TAPEHOT_DIAG/.test(read('hot-watch.js')) &&
       /MAX_ITEMS = 160/.test(read('hot-capture.js')) && /MAX_BYTES = 32 \* 1024 \* 1024/.test(read('hot-capture.js')) && /core\.screen_name/.test(read('hot-capture.js')));
     ok('1.5.65：色带改为浅灰→光亮鲜红（WBX_RAMP 首尾停靠点为浅灰 232,235,238 与鲜红 225,29,46），并加固上下文失效兜底（全局 error / unhandledrejection 拦截、start 捕获失效即 dead）', /\[232, 235, 238\]/.test(cjs) && /\[225, 29, 46\]/.test(cjs) && /\[251, 125, 130\]/.test(cjs) && /浅灰 → 光亮鲜红/.test(cjs) && /unhandledrejection/.test(read('creator.js')) && /stopImmediatePropagation/.test(read('creator.js')) && /noteStale\(error\)/.test(read('creator.js'))),
     ok('1.5.63：访问量徽标连续色阶——按 log10(浏览量) 取位置、色带亮度单调下降、变量写入徽标并由 CSS 覆盖旧四档色', /var WBX_RAMP/.test(cjs) && /function wbxRampPos/.test(cjs) && /function wbxRampColor/.test(cjs) && /function wbxRgbLum/.test(cjs) && /function wbxHeatPaint/.test(cjs) && /data-wbx-ramp/.test(cjs) && /--wbx-vbg/.test(cjs) && /--wbx-vfg/.test(cjs) && /data-depth/.test(cjs) && /\.wbx-x-views\[data-wbx-ramp="1"\]/.test(tcss) && /color:var\(--wbx-vfg/.test(tcss)),
     ok('1.5.62：上下文失效保护——creator.js 捕获 Extension context invalidated 并在失效后停止后续 chrome 调用，clipboard 下载通知补同步 try/catch', /function safe\(/.test(read('creator.js')) && /noteStale/.test(read('creator.js')) && /Extension context invalidated/.test(read('creator.js')) && /1\.5\.62/.test(read('content.js'))),
-    ok('1.5.61：X 改版适配——浏览量按 rest_id + views.count 收集（含 SSR 内联数据只读）、操作栏用 data-engagement-action / aria-label 定位并插在点赞后、拓宽同步包装层', /function collectViews\(/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-capture.js')) && /extractSsrHtml/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-watch.js')) &&
-      /function wbxActionBar/.test(cjs) && /data-engagement-action="reply"/.test(cjs) && /function wbxLikeSlot/.test(cjs) && /function wbxTrailingSlot/.test(cjs) && /function layoutXWide/.test(cjs) && /data-tpw-group/.test(cjs) && /data-tpw-nav/.test(cjs) && /--tpw-col-w/.test(cjs) &&
-      /html\.wbx-x-wide \[data-tpw-group\]/.test(tcss) && /html\.wbx-x-wide header\[data-tpw-nav\]/.test(tcss) && /\.r-1ye8kvj/.test(tcss));
+    ok('1.5.61：X 改版适配——浏览量按 rest_id + views.count 收集（含 SSR 内联数据只读）、操作栏用 data-engagement-action / aria-label 定位并插在点赞后，不修改包装层', /function collectViews\(/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-capture.js')) && /extractSsrHtml/.test(read('hot-capture.js')) && /TAPEHOT_VIEWS/.test(read('hot-watch.js')) &&
+      /function wbxActionBar/.test(cjs) && /data-engagement-action="reply"/.test(cjs) && /function wbxLikeSlot/.test(cjs) && /function wbxTrailingSlot/.test(cjs) &&
+      !/layoutXWide|data-tpw-group|data-tpw-nav|--tpw-col-w/.test(cjs) &&
+      !/wbx-x-wide|data-tpw-group|data-tpw-nav|--tpw-col-w/.test(tcss));
   });
 }
 

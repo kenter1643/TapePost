@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TapePost · TapeOut 成员</title>
+<link rel="stylesheet" href="tapepost.css">
+<link rel="stylesheet" href="members.css">
+<body class="tp-app">
+<header><img src="icons/icon48.png" width="32" alt=""><h1><span class="brand-word">TapePost</span></h1></header>
+<main>
+<div class="hero"><div><h2 style="font-size:28px">TapeOut 成员</h2>
+<p>BEM 帽子仅标记本机名单中的账号，不代表官方认证。<br>名单来自<a href="https://x.com/BruceBlue/article/2113531131593412696" target="_blank" rel="noopener noreferrer">公开的社区建设者介绍 ↗</a>与公开讨论 TapeOut 的社区账号，首次使用时写入；升级时会一次性补入新增名单，手动移除的账号不会再回填。</p></div>
+<i id="tp-cap-preview" class="tp-fire-host"></i></div>
+<section><h2>导入账号</h2>
+<p>粘贴 @用户名、账号或 X 主页链接，用换行或逗号分隔。文件每行一个账号，无表头。导入会去重并保留现有成员。</p>
+<textarea id="handles" rows="5" aria-label="X 账号名单" placeholder="@用户名&#10;https://x.com/用户名"></textarea>
+<footer><label>选择文件<input id="file" type="file" accept=".txt,.csv,text/plain,text/csv"></label><button id="seed">填入初始名单</button><button id="merge">合并导入</button></footer>
+<output id="status" role="status"></output></section>
+<footer><h2>本机名单 <strong id="total"></strong></h2><input type="search" id="filter" aria-label="查找账号" placeholder="查找账号"></footer>
+<ul id="list"></ul><p id="empty" hidden>没有匹配的账号</p>
+</main><script src="avatar-fire.js"></script><script src="members.js"></script>
+</body></html>

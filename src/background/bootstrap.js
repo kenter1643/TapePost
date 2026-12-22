@@ -206,3 +206,8 @@ try {
 try {
   if (typeof VdlCapture === 'undefined' && typeof importScripts === 'function') importScripts('video-dl-capture.js');
 } catch (e) {}
+
+// Seed the extension-local TapeOut roster even when no X tab is open.
+if (typeof importScripts === 'function' && typeof navigator !== 'undefined' && navigator.locks) {
+  importScripts('members.js');
+}

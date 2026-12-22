@@ -298,7 +298,7 @@ refreshTmpStatus();
   if (!checkbox) return;
   chrome.storage.sync.get(['creatorBoard'], s => { void chrome.runtime.lastError; checkbox.checked = s?.creatorBoard !== false; });
   checkbox.addEventListener('change', () => chrome.storage.sync.set({creatorBoard:checkbox.checked}).catch(() => {checkbox.checked = !checkbox.checked;}));
-  ['xWide', 'xViews'].forEach((id) => {
+  ['xViews', 'xAvatarFire'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     chrome.storage.sync.get([id], (r) => { void chrome.runtime.lastError; el.checked = r[id] !== false; });

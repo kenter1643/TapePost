@@ -5,6 +5,7 @@ function creatorRegistry(build, alarmNames, page, notificationPrefix) {
     if (!instances.has(owner)) instances.set(owner, build(owner, CreatorKeys.prefix(owner)));
     return instances.get(owner);
   }
+  TapeTasks.factories.set(page,get);
   async function resolve(msg, sender) {
     if (msg.account === undefined && !/^https?:/.test(sender?.url || '')) {
       const last = await readLocal(['tpActive']);
@@ -16,7 +17,10 @@ function creatorRegistry(build, alarmNames, page, notificationPrefix) {
   }
   chrome.alarms?.onAlarm?.addListener(alarm => {
     const match = /^(?:tp:(\w+):)?(\w+)$/.exec(alarm.name);
-    if (match && alarmNames.includes(match[2])) get(match[1] || '').tick();
+    if (match && alarmNames.includes(match[2])) {
+      get(match[1] || '');
+      TapeTasks.fire(alarm.name);
+    }
   });
   chrome.notifications?.onClicked?.addListener(id => {
     const match = /^(?:tp:(\w+):)?(.+)$/.exec(id);

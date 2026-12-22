@@ -37,7 +37,6 @@ const DEFAULTS = Object.assign({
   grokFastMode: true,            // AI 评论非思考快速模式
   commentCount: 5,               // 1.5.15：每次生成的候选条数（1~10，默认 5）
   commentStyle: 'auto',          // 1.5.54：AI 评论风格预设（auto = 多风格混搭）
-  xWide: true,                   // 1.5.59：拓宽 X 时间线列
   xViews: true                   // 1.5.59：X 帖子访问量徽标（按热度分色）
 }, PAGE_DEFAULTS);
 
@@ -226,8 +225,6 @@ function load() {
     // 1.5.49：蓝V合规回复术语
     const bluevOn = document.getElementById('bluevQuickButtons');
     if (bluevOn) bluevOn.checked = s.bluevQuickButtons !== false;
-    const xWideOn = document.getElementById('xWide');
-    if (xWideOn) xWideOn.checked = s.xWide !== false;
     const xViewsOn = document.getElementById('xViews');
     if (xViewsOn) xViewsOn.checked = s.xViews !== false;
     const bluevCustom = document.getElementById('bluevCustom');
@@ -317,7 +314,6 @@ function save() {
     promoCustomTapeOut: (document.getElementById('promoCustomTapeOut') || {}).value || '',
     promoCustomBEM: (document.getElementById('promoCustomBEM') || {}).value || '',
     bluevQuickButtons: (document.getElementById('bluevQuickButtons') || { checked: true }).checked !== false,
-    xWide: (document.getElementById('xWide') || { checked: true }).checked !== false,
     xViews: (document.getElementById('xViews') || { checked: true }).checked !== false,
     bluevCustom: (document.getElementById('bluevCustom') || {}).value || '',
     replyInputSelector: (document.getElementById('replyInputSelector') || {}).value || '',
@@ -873,7 +869,7 @@ refreshTmpStatus();
   if (!checkbox) return;
   chrome.storage.sync.get(['creatorBoard'], s => { void chrome.runtime.lastError; checkbox.checked = s?.creatorBoard !== false; });
   checkbox.addEventListener('change', () => chrome.storage.sync.set({creatorBoard:checkbox.checked}).catch(() => {checkbox.checked = !checkbox.checked;}));
-  ['xWide', 'xViews'].forEach((id) => {
+  ['xViews', 'xAvatarFire'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     chrome.storage.sync.get([id], (r) => { void chrome.runtime.lastError; el.checked = r[id] !== false; });
@@ -1093,7 +1089,7 @@ if (priceApi) {
 }
 
 /* 1.4.19：标题旁的版本号以 manifest 为准，升版本时不会漏改静态文案。
- * HTML 里已写死 v1.5.67 作兜底，即使这段没跑到也不会空白。 */
+ * HTML 里已写死 v1.5.68 作兜底，即使这段没跑到也不会空白。 */
 (function showAppVersion() {
   try {
     const v = chrome.runtime.getManifest && chrome.runtime.getManifest().version;

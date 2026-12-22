@@ -554,7 +554,7 @@
   function triBool(v) {
     return v === true ? true : (v === false ? false : null);
   }
-  function pickRelationSignals(payload) {
+  function pickRelationSignals(payload, onAudience) {
     var data = payload;
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch (e) { return []; }
@@ -569,6 +569,26 @@
       var v = cur.v;
       if (!v || typeof v !== 'object') continue;
       if (++count > MAX_NODES) break;
+      // Reuse the same traversal. Modern X splits identity and public counts.
+      if (onAudience && (!v.__typename || v.__typename === 'User' || v.__typename === 'UserUnion')) {
+        var profile = legacyOf(v) || v;
+        var username = lowerHandle((v.core && v.core.screen_name) || profile.screen_name || v.screen_name);
+        var total = profile.followers_count ?? v.followers_count ?? profile.followers ?? v.followers;
+        if (total == null && validHandle(username)) {
+          // Current X places public metrics in a sibling of core, without legacy.
+          for (var field of Object.keys(v)) {
+            if (BANNED_KEYS.test(field)) continue;
+            var metrics = v[field];
+            if (metrics && typeof metrics === 'object' && !Array.isArray(metrics) &&
+                !metrics.screen_name && !metrics.core && metrics.followers != null) {
+              total = metrics.followers;
+              break;
+            }
+          }
+        }
+        if (typeof total === 'string' && /^\d+$/.test(total)) total = Number(total);
+        if (Number.isSafeInteger(total) && total >= 0 && validHandle(username)) onAudience(username, total);
+      }
       if (!Array.isArray(v) && looksLikeUser(v)) {
         var lg = legacyOf(v) || {};
         var handle = lowerHandle(lg.screen_name || v.screen_name);

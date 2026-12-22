@@ -3,6 +3,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   sendResponse = guardedResponse(sendResponse);
   if (msg.type === 'TAPE_WAKE') return false; // 已由文件顶部的早期监听器应答
 
+  if (msg.type === 'TP_TASKS') {
+    if (sender.url !== chrome.runtime.getURL('tasks.html')) return false;
+    TapeTasks.handle(msg).then(data => sendResponse({ok:true,...data}),
+      err => sendResponse({ok:false,error:TapeTasks.message(err)}));
+    return true;
+  }
+
   if (msg.type === 'OFFSCREEN_READY') {
     offscreenReady = true;
     return false;

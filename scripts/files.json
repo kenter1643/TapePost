@@ -1,5 +1,6 @@
 [
   "account.js",
+  "avatar-fire.js",
   "background.js",
   "bem-quotes.js",
   "bluev.js",
@@ -27,6 +28,7 @@
   "hot-capture.js",
   "hot-core.js",
   "hot-watch.js",
+  "hot-reader.js",
   "hot.html",
   "hot.js",
   "icons/icon128.png",
@@ -35,6 +37,9 @@
   "icons/icon48.png",
   "inpaint.js",
   "manifest.json",
+  "members.css",
+  "members.html",
+  "members.js",
   "offscreen.html",
   "offscreen.js",
   "panel.html",
@@ -57,5 +62,8 @@
   "vote.js",
   "wallet.js",
   "creator.js",
+  "tasks.html",
+  "tasks.js",
+  "tasks.css",
   "tapepost.css"
 ]

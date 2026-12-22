@@ -41,6 +41,7 @@ function guardedResponse(sendResponse) {
   var LINK_KEY = 'tapePriceNotifLinks';     // storage.local：通知 id → 交易所链接
   var ALARM = 'tapePricePoll';
   var busy = null;
+  let refreshError;
 
   function syncGet(key) {
     return new Promise(function (resolve) {
@@ -65,16 +66,17 @@ function guardedResponse(sendResponse) {
       var upCache = await localGet('tapeupPriceCache', null);
       var snap = await TapePrice.fetchSnapshot(fetch, prev, upCache);
       var out = {}; out[SNAP_KEY] = snap;
-      await writeLocal(out);
+      await TapeTasks.store(out);
       var cfg = await readSettings();
       var state = await localGet(STATE_KEY, {});
       var ev = TapePrice.evaluateAlerts(snap, cfg, state, Date.now());
       var st = {}; st[STATE_KEY] = ev.state;
-      await writeLocal(st);
+      await TapeTasks.store(st);
       if (ev.alerts.length) await fire(ev.alerts, cfg);
       return snap;
     })().catch(function (e) {
       console.log('[bg][price] 刷新失败: ' + String(e && e.message || e));
+      refreshError = e;
       return null;
     }).then(function (v) {
       busy = null;
@@ -93,13 +95,13 @@ function guardedResponse(sendResponse) {
       await writeLocal(lm);
       if (cfg.notify !== false && chrome.notifications && chrome.notifications.create) {
         try {
-          chrome.notifications.create(id, {
+          await chrome.notifications.create(id, {
             type: 'basic', iconUrl: 'icons/icon128.png',
             title: a.title, message: a.message,
             contextMessage: '点击打开 Firsto 交易所 · TapeOut 涨粉神器',
             priority: 2
-          }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-        } catch (e) {}
+          });
+        } catch (e) { if (cfg.toast !== false) broadcast(a); throw e; }
       }
       if (cfg.toast !== false) broadcast(a);
     }
@@ -142,23 +144,31 @@ function guardedResponse(sendResponse) {
     });
   }
 
-  function ensureAlarm() {
-    if (!chrome.alarms || !chrome.alarms.create) return Promise.resolve();
-    // 返回 Promise：保存设置后必须等闹钟真正重注册完再回包，
-    // 否则用户改了间隔、面板显示「已保存」，后台却还在按旧周期跑。
-    return readSettings().then(function (cfg) {
-      try {
-        var ap = chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: cfg.pollMinutes });
-        if (ap && typeof ap.catch === 'function') ap.catch(function () {}); // 1.5.23
+  TapeTasks.add(ALARM,{
+    options:[1,5,15,30],
+    async read() {
+      return {enabled:(await TapeTasks.settings(ALARM)).enabled !== false,minutes:(await readSettings()).pollMinutes};
+    },
+    async save({enabled,minutes}) {
+      const current = await chrome.storage.sync.get(SET_KEY);
+      if (current[SET_KEY]?.pollMinutes !== minutes) {
+        await chrome.storage.sync.set({[SET_KEY]:{...current[SET_KEY],pollMinutes:minutes}});
       }
-      catch (e) { /* Chrome < 120 不允许小于 1 分钟的周期，这里最小也是 1 */ }
-    });
-  }
-  if (chrome.alarms && chrome.alarms.onAlarm) {
-    chrome.alarms.onAlarm.addListener(function (a) {
-      if (a && a.name === ALARM) refresh().catch(function () {});
-    });
-  }
+      await TapeTasks.periodic(ALARM,minutes,enabled);
+    },
+    async execute() {
+      const snap = await refresh();
+      if (!snap) throw refreshError || Error('刷新失败，请检查网络或本地存储');
+      const items = Object.entries(snap.items).filter(([key])=>key !== 'up');
+      const count = items.filter(([,v])=>!v.stale && v.value != null).length;
+      if (!count) throw Error('未取得最新行情，请检查网络或行情接口');
+      return {status:count === items.length ? 'ok' : 'warn',text:'已更新 '+count+' / '+items.length+' 项行情'};
+    }
+  });
+  const ensureAlarm = () => TapeTasks.schedule(ALARM);
+  chrome.storage.onChanged?.addListener((changes,area)=>{
+    if (area === 'sync' && changes[SET_KEY]) ensureAlarm().catch(()=>{});
+  });
 
   /* 1.5.16：TapeUP 网页采集已全部下线。
    * tapeup.io 整站 Cloudflare（实测后台 fetch 403）；TapeAPI 公开服务只有链上只读方法，
@@ -178,7 +188,7 @@ function guardedResponse(sendResponse) {
         var age = cached ? (Date.now() - Date.parse(cached.updatedAt)) : Infinity;
         // 2 分钟内的缓存直接给面板，避免每次点开弹窗都打两个接口；
         // 但内盘价可能刚在 tapeup.io 页面刷新，单独套用最新缓存，避免面板落后
-        var base = (age < 120000) ? cached : await refresh();
+        var base = (age < 120000 || (await TapeTasks.settings(ALARM)).enabled === false) ? cached : await refresh();
         var upCache = await localGet('tapeupPriceCache', null);
         var snap = TapePrice.withUp(base, upCache);
         sendResponse({ ok: true, snapshot: snap, settings: await readSettings() });
@@ -230,7 +240,6 @@ function guardedResponse(sendResponse) {
     return true; // 保持消息通道，异步回包
   });
 
-  chrome.runtime.onInstalled.addListener(function () { ensureAlarm().catch(function () {}); refresh().catch(function () {}); });
-  chrome.runtime.onStartup.addListener(function () { ensureAlarm().catch(function () {}); refresh().catch(function () {}); });
-  ensureAlarm().catch(function () {});
+  chrome.runtime.onInstalled.addListener(function () { ensureAlarm().catch(()=>{}); TapeTasks.fire(ALARM,'启动'); });
+  chrome.runtime.onStartup.addListener(function () { ensureAlarm().catch(()=>{}); TapeTasks.fire(ALARM,'启动'); });
 })();

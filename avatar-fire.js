@@ -1,0 +1,312 @@
+// TapePost · fan counts stay in this tab. No profile lookups or persistent cache.
+(() => {
+  'use strict';
+  // Visual rank and orbit speed advance independently inside the blue band.
+  const tiers = [
+    {min:0,       level:0, seconds:0,    label:'<100'},
+    {min:100,     level:1, seconds:0,    label:'100+'},
+    {min:1000,    level:2, seconds:7.2,  label:'1千+'},
+    {min:3000,    level:2, seconds:3.6,  label:'3千+'},
+    {min:5000,    level:2, seconds:2.4,  label:'5千+'},
+    {min:8000,    level:2, seconds:1.8,  label:'8千+'},
+    {min:10000,   level:3, seconds:1.44, label:'1万+'},
+    {min:100000,  level:4, seconds:1.2,  label:'10万+'},
+    {min:1000000, level:5, seconds:.9,   label:'100万+'}
+  ];
+  const names = ['火种', '星火', '蓝焰', '青焰', '橙焰', '赤焰'];
+  // Rim, midtone, hot core, highlight.
+  const colors = [
+    ['#ff9954','#ffb510','#ffcf45','#fff7a4'],
+    ['#ff7922','#ffb510','#ffcf45','#fff7a4'],
+    ['#2155ff','#268aff','#78d5ff','#e4f7ff'],
+    ['#008cae','#00cedb','#7effed','#e9fffa'],
+    ['#ff6300','#ff9c08','#ffda32','#fff7a4'],
+    ['#e4062e','#ff3421','#ff9c29','#fff09c']
+  ];
+  const svg = (name, attrs) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key,value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  };
+
+  function ring(tier, member = false, size = 'feed') {
+    const {min, level, seconds} = tier || {min:'unknown',level:0,seconds:0};
+    const [ink, mid, hot, highlight] = colors[level];
+    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
+    const circle = (r, stroke, width, extra={}) =>
+      art.append(svg('circle', {cx:20,cy:20,r,fill:'none',stroke,'stroke-width':width,...extra}));
+    if (member) {
+      const title = svg('title',{});
+      title.textContent = 'TapeOut · BEM 成员帽';
+      art.append(title);
+    }
+    if (tier) drawFire();
+    if (member) addCap(art,size);
+    return art;
+
+    function drawFire() {
+      // Mirror the two wings around the centre. The hot inner edge follows
+      // the avatar, leaving the face and the star row outside the animation.
+      const blaze = svg('g',{class:'tp-blaze'});
+      art.append(blaze);
+      const shape = (group,fill,d) => group.append(svg('path',{fill,d}));
+      for (const side of [-1,1]) {
+        const wing = svg('g',{transform:'translate(20 0) scale('+side+' 1)'});
+        blaze.append(wing);
+        if (level >= 4) {
+          shape(wing,ink,'M17 8Q24 6 29 -6C30 4 25 8 24 12L29 7Q30 14 24 20L28 18Q27 29 15 35Q23 20 17 8Z');
+          shape(wing,mid,'M17 10Q23 9 28 0L22 15L27 12Q25 21 20 24Z');
+        }
+        if (level === 5) {
+          shape(wing,mid,'M13 4Q17 0 17 -8L20 -2L26 -12Q26 1 16 8ZM20 27L27 23Q24 36 6 41L16 33Z');
+          shape(wing,hot,'M15 6L18 -4L19 1L24 -6Q22 3 15 6ZM21 29L25 26L15 36Z');
+        }
+        if (level >= 3) {
+          shape(wing,ink,'M7 3Q16 1 14 -7Q21 -3 19 6L24 1Q24 12 20 18Z');
+          shape(wing,mid,'M10 3L16 -2L16 6L22 4L18 13Z');
+        }
+        if (level >= 1) {
+          shape(wing,ink,'M0 0Q7 -2 7 -9Q13 -6 12 5Z');
+          shape(wing,mid,'M3 1Q8 -2 8 -5L11 3Z');
+        }
+        if (level >= 2) {
+          shape(wing,mid,'M11 3Q18 5 20 1Q24 9 21 16Z');
+          shape(wing,hot,'M12 4L19 5L21 12Z');
+          const sparks = svg('g',{class:side===1?'tp-ember':'tp-ember tp-late'});
+          shape(sparks,mid,'M11 -6L12 -8L13 -6L12 -4Z');
+          if (level >= 4) shape(sparks,hot,'M19 -10L20 -7L22 -6L20 -5L19 -2L18 -5L16 -6L18 -7Z');
+          if (level === 5) shape(sparks,mid,'M27 1L29 -2L28 2ZM24 16L26 12L27 15L26 19Z');
+          wing.append(sparks);
+        }
+      }
+      const core = svg('g',{transform:'translate(20 1) scale('+(.56+level*.13)+' '+(.52+level*.105)+')'});
+      shape(core,ink,'M-6 0Q-9 -4 -6 -9L-4 -5Q-5 -9 2 -13Q0 -8 4 -6L6 -10Q9 -3 5 0Z');
+      shape(core,mid,'M-5 0L-5 -5L-3 -3L0 -9Q1 -6 4 -4L5 -6L4 0Z');
+      shape(core,highlight,'M-2 0Q-3 -2 0 -5L3 0Z');
+      blaze.append(core);
+      circle(21,ink,1.25+level*.32);
+      if (level >= 2) circle(20.4,hot,.95);
+      if (seconds) {
+        art.style.setProperty('--tp-orbit',seconds+'s');
+        // Uneven arcs and a bright leading dot make one full turn easy to follow.
+        const orbit = svg('g',{class:'tp-fire-orbit'});
+        // Symmetric bounds keep the off-centre marker from shifting the rotation axis.
+        orbit.append(svg('rect',{x:-4,y:-4,width:48,height:48,fill:'none'}));
+        orbit.append(svg('circle',{cx:20,cy:20,r:21.4,fill:'none',stroke:highlight,
+          'stroke-width':1.45,'stroke-dasharray':'23 14 5 25 11 60','stroke-linecap':'round'}));
+        orbit.append(svg('circle',{cx:41.4,cy:20,r:2.25,stroke:ink,'stroke-width':.85,fill:highlight}));
+        art.append(orbit);
+      }
+      // Place large-profile stars along the rim so they clear the display name.
+      const stars = svg('g', {class:'tp-fire-stars',fill:ink,'stroke-linejoin':'round'});
+      const large = size !== 'feed';
+      const scale = large ? .91 : level === 5 ? 1.23 : 1.4;
+      const d = 'M0 -3.95L1.14 -1.3L3.95 -1.12L1.82 .8L2.38 3.6L0 2.05L-2.38 3.6L-1.82 .8L-3.95 -1.12L-1.14 -1.3Z';
+      for (let i=0; i<=level; i++) {
+        const pos = i-level/2;
+        const angle = pos*.374;
+        const x = large ? 20+21*Math.sin(angle) : 20+pos*(level===5 ? 10 : 11);
+        const y = large ? 20+21*Math.cos(angle) : 46.3-pos*pos*1.6;
+        const slot = svg('g',{transform:'translate('+x+' '+y+') scale('+scale+')'});
+        const star = svg('g',{class:'tp-rank-star'});
+        star.style.animationDelay = (-i*.28)+'s';
+        star.style.setProperty('--tp-facet',hot);
+        star.append(svg('path',{d,stroke:'#fff','stroke-width':1.3,'paint-order':'stroke fill'}));
+        star.append(svg('path',{d,stroke:'#241833','stroke-width':.42,fill:'none'}));
+        star.append(svg('path',{d:'M0 -3.2L0 0L-1.5 -.64L-.74 -.76Z',fill:highlight}));
+        slot.append(star);
+        stars.append(slot);
+      }
+      art.append(stars);
+    }
+  }
+
+  // Vector lettering stays readable on 40px avatars without page fonts or SVG IDs.
+  function addCap(art,size) {
+    const cap = svg('g',{class:'tp-bem-cap',transform:size==='feed'
+      ? 'translate(20 2) rotate(-6)' : 'translate(20 1) rotate(-6) scale(.96)'});
+    const path = (d,fill,attrs={}) => cap.append(svg('path',{d,fill,...attrs}));
+    const line = (d,stroke,width,cls='') => path(d,'none',{stroke,'stroke-width':width,
+      'stroke-linejoin':'round','stroke-linecap':'round',class:cls});
+    const edge = {stroke:'#190e25','stroke-linejoin':'round','stroke-width':.85};
+    // Six-panel midnight cap, amber piping and an offset visor.
+    path('M-4 -12Q-3 -15 1 -14L2 -12Z','#ff9616',edge);
+    path('M-19 3L-18 -4Q-17 -12 -3 -13Q11 -14 15 -6L17 1Q-2 -3 -19 3Z','#17142f',edge);
+    path('M-18 1Q-19 -10 -5 -12Q-13 -10 -13 0Z','#55356f');
+    path('M-15 -7Q-10 -12 0 -12L-7 -10L-11 -7Z','#9365a5');
+    path('M10 -10Q15 -8 16 0L13 -1Z','#ac371a');
+    line('M-19 2L-18 -4Q-17 -12 -3 -13Q11 -14 15 -6L16 0','#ff9129',1.1);
+    line('M-18 -1L-15 -2L-14 -5L-12 -6M10 -10L12 -5L15 -4','#ff6630',.85);
+    line('M-18 0L-14 -1L-13 -4L-11 -5','#73faff',.8,'tp-bem-signal');
+    path('M-19 1Q-5 -3 15 -1L24 4Q18 8 7 5Q-3 1 -18 5Z','#c43b08',edge);
+    path('M-18 1Q-1 -3 15 -1L24 4Q16 5 8 3Q-3 0 -18 4Z','#ff9418');
+    path('M-6 1L14 -1L22 3L9 2Z','#ffda57');
+    const rail='M-18 4Q-4 .2 8 4Q17 7 24 4';
+    line(rail,'#ff7216',1.15);
+    line(rail,'#fffad2',1.15,'tp-bem-sweep');
+    // BEM is drawn with three custom block glyphs and two open counters.
+    path('M-10 -2V-10H-5Q-2 -10 -2 -8Q-2 -6.6 -3.35 -6.1Q-1.6 -5.8 -1.6 -4Q-1.6 -2 -4 -2ZM-7.7 -8.25V-6.9H-5Q-4 -7.6 -5 -8.25ZM-7.7 -5.25V-3.8H-4.8Q-3.6 -4.5 -4.8 -5.25Z','currentColor',{'fill-rule':'evenodd',class:'tp-bem-letter'});
+    path('M-.6 -10H5V-8.1H1.5V-7H4.6V-5.2H1.5V-4H5V-2H-.6Z','currentColor',{class:'tp-bem-letter tp-bem-e'});
+    path('M6 -2V-10H8.3L10.1 -6.5L11.8 -10H14V-2H12V-6.5L10 -3L8 -6.5V-2Z','currentColor',{class:'tp-bem-letter tp-bem-m'});
+    for (const letter of cap.querySelectorAll('.tp-bem-letter')) {
+      letter.setAttribute('transform','translate(-1 .25) scale(.9 1)');
+    }
+    for (const side of [-1,1]) {
+      const burst = svg('g',{transform:'translate('+(side*17)+' -6) scale('+side+' 1)'});
+      const bolt = svg('g',{class:side===1?'tp-bem-jet':'tp-bem-jet tp-bem-left'});
+      bolt.append(svg('path',{fill:'#ff6713',d:'M0 3L5 -1L4 1L10 -1L3 5L4 3Z'}));
+      bolt.append(svg('path',{fill:'#ffea78',d:'M0 3L6 1L3 3ZM2 -1L6 -5L5 -2Z'}));
+      burst.append(bolt);
+      cap.append(burst);
+    }
+    path('M12 -14L13 -11L16 -10L13 -9L12 -6L11 -9L8 -10L11 -11Z','#fff8c3',{class:'tp-bem-spark'});
+    art.append(cap);
+  }
+
+  if (location.protocol === 'chrome-extension:') {
+    document.getElementById('tp-cap-preview')?.append(ring(tiers[6],true,'profile'));
+    const preview = document.getElementById('tp-fire-preview');
+    if (preview) tiers.forEach(tier => {
+      const {label,level,seconds} = tier;
+      const item = document.createElement('span');
+      const icon = document.createElement('i');
+      icon.append(ring(tier));
+      item.title = (level+1)+' 星 · '+names[level]+' · '+label+' 粉丝 · '+(seconds ? seconds+' 秒/圈' : '静态');
+      item.append(icon,label);
+      preview.append(item);
+    });
+    return;
+  }
+
+  const counts = new Map();
+  const memberKey = 'tpTapeOutMembersV1';
+  let members = new Set();
+  function setMembers(handles) {
+    members = new Set(Array.isArray(handles) ? handles : []);
+    schedule();
+  }
+  const sizes = new WeakMap();
+  function profileTotal(handle) {
+    const link = document.querySelector('a[href="/'+handle+'/verified_followers" i],a[href="/'+handle+'/followers" i]');
+    const parts = link?.textContent.trim().replace(/,/g,'').match(/^([0-9]+(?:[.][0-9]+)?)\s*(K|M|B|万|亿)?/i);
+    if (!parts) return;
+    return Math.round(Number(parts[1])*({K:1e3,M:1e6,B:1e9,万:1e4,亿:1e8}[parts[2]?.toUpperCase()]||1));
+  }
+  const selector = '[data-testid^="UserAvatar-Container-"]';
+  const profileImage = 'img[src*="pbs.twimg.com/profile_images/"],img[src*="pbs.twimg.com/sticky/default_profile_images/"]';
+  const candidates = selector + ',' + profileImage + ',a[href$="/followers"],a[href$="/verified_followers"]';
+  function avatars() {
+    const hosts = new Map();
+    const photo = location.pathname.match(/^\/([a-z0-9_]{1,15})\/photo\/?$/i)?.[1].toLowerCase();
+    for (const node of document.querySelectorAll(selector+','+profileImage)) {
+      if (node.matches(selector)) {
+        const handle = node.dataset.testid.match(/^UserAvatar-Container-([a-z0-9_]{1,15})$/i)?.[1];
+        if (handle) {
+          sizes.set(node,node.offsetWidth>=80?'profile':'feed');
+          hosts.set(node,handle.toLowerCase());
+        }
+        continue;
+      }
+      const link = node.closest('a[href]');
+      const dialog = photo && node.closest('[role="dialog"]') && node.offsetWidth>=80;
+      const handle = dialog ? photo : link?.pathname.match(/^\/([a-z0-9_]{1,15})(?:\/photo)?\/?$/i)?.[1].toLowerCase();
+      if (!handle || (!dialog && link.origin !== location.origin)) continue;
+      const large = dialog || (node.offsetWidth>=80 && /\/photo\/?$/i.test(link.pathname));
+      const host = node.closest(selector);
+      if (!large && hosts.has(host)) continue;
+      // Keep the original rounded clip intact. Attach to a square outside it.
+      let box = large ? (dialog ? node : link).parentElement : link.parentElement;
+      for (let depth=0; box && depth<(large?7:1); depth++,box=box.parentElement) {
+        const width=box.offsetWidth;
+        if (width<24 || Math.abs(width-box.offsetHeight)>2 ||
+            Math.abs(width-node.offsetWidth)>Math.max(2,large?node.offsetWidth*.16:0)) continue;
+        const style = getComputedStyle(box);
+        if (style.position==='static' || (large && style.overflow!=='visible')) continue;
+        if (host && large) hosts.delete(host);
+        sizes.set(box,dialog?'photo':large?'profile':'feed');
+        hosts.set(box,handle);
+        break;
+      }
+    }
+    return hosts;
+  }
+  let enabled = false, pending = false;
+  function paint() {
+    pending = false;
+    if (!enabled) return;
+    if (!chrome.runtime?.id) return toggle(false);
+    const hosts = avatars();
+    for (const host of document.querySelectorAll('.tp-fire-host')) {
+      if (!hosts.has(host)) hosts.set(host,null);
+    }
+    for (const [host,handle] of hosts) {
+      const size = sizes.get(host);
+      const member = members.has(handle);
+      const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
+      const old = host.querySelector(':scope > .tp-avatar-fire');
+      const tier = tiers.findLast(t => total != null && total >= t.min);
+      if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
+          old.dataset.member === String(member) && old.dataset.size === size) continue;
+      old?.remove();
+      host.classList.toggle('tp-fire-host', !!tier || member);
+      if (tier || member) host.append(ring(tier,member,size));
+    }
+  }
+  function schedule() {
+    if (enabled && !pending) {
+      pending = true;
+      setTimeout(paint, 120);
+    }
+  }
+  document.addEventListener('load', event => {
+    if (enabled && event.target.matches?.(profileImage)) schedule();
+  }, true);
+  const observer = new MutationObserver(records => {
+    if (pending) return;
+    for (const record of records) {
+      if (record.type === 'attributes' && (record.attributeName === 'data-testid' ||
+          record.target.closest('.tp-fire-host') || record.target.matches(profileImage) ||
+          (record.attributeName === 'href' && record.target.querySelector(profileImage)))) return schedule();
+      if ([...record.addedNodes,...record.removedNodes].some(node =>
+        node.nodeType === 1 && (node.matches(candidates) || node.querySelector(candidates)))) return schedule();
+    }
+  });
+  function toggle(on) {
+    enabled = on;
+    observer.disconnect();
+    if (on) {
+      observer.observe(document,{subtree:true,childList:true,attributeFilter:['data-testid','href','src']});
+      schedule();
+    } else {
+      document.querySelectorAll('.tp-fire-host').forEach(host => {
+        host.querySelector(':scope > .tp-avatar-fire')?.remove();
+        host.classList.remove('tp-fire-host');
+      });
+    }
+  }
+  window.addEventListener('message', event => {
+    const d = event.data;
+    if (event.source !== window || event.origin !== location.origin || d?.__tapeFollow !== true ||
+        d.type !== 'TAPE_AVATAR_COUNTS' || !Array.isArray(d.entries)) return;
+    for (const entry of d.entries.slice(-800)) {
+      if (!Array.isArray(entry)) continue;
+      const [handle,total] = entry;
+      if (typeof handle !== 'string' || !/^[a-z0-9_]{1,15}$/.test(handle) ||
+          !Number.isSafeInteger(total) || total < 0) continue;
+      counts.delete(handle);
+      counts.set(handle,total);
+      if (counts.size > 3000) counts.delete(counts.keys().next().value);
+    }
+    schedule();
+  });
+  window.postMessage({__tapeFollow:true,type:'TAPEFOLLOW_CMD',action:'avatarReady'},location.origin);
+  window.addEventListener('resize',schedule);
+  window.addEventListener('popstate',schedule);
+  window.navigation?.addEventListener('navigatesuccess',schedule);
+  chrome.storage.local?.get(memberKey).then(s=>setMembers(s[memberKey])).catch(()=>{});
+  chrome.storage.sync.get(['xAvatarFire']).then(s => toggle(s.xAvatarFire !== false)).catch(() => toggle(false));
+  chrome.storage.onChanged.addListener((changes,area) => {
+    if (area==='local' && changes[memberKey]) setMembers(changes[memberKey].newValue);
+    if (area === 'sync' && changes.xAvatarFire) toggle(changes.xAvatarFire.newValue !== false);
+  });
+})();

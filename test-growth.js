@@ -375,7 +375,7 @@ console.log('== 15. 接线：manifest / 后台路由 / 面板 / 内容脚本 =='
   ok('后台：手动记一条走 manualComment', /GrowthCore\.manualComment\(s, msg\.handle/.test(bg));
   ok('后台：落后提醒接入定时检查', /GrowthCore\.paceReminderReasons\(s, Date\.now\(\)\)/.test(bg) &&
     /tapegrowth-pace-/.test(bg));
-  ok('后台：增长计划读改写串行执行', /growthSerial\(async function/.test(bg) && /growthSerial\(growthTick\)/.test(bg) && /await maybeGrowthRemind\(\)/.test(bg));
+  ok('后台：增长计划读改写串行执行', /growthSerial\(async function/.test(bg) && /growthSerial\(maybeGrowthRemind\)/.test(bg) && /await maybeGrowthRemind\(\)/.test(bg));
   const cs = read('content.js');
   ok('内容脚本：评论计数传作者 handle + 帖子 id（不再把帖子 id 当对象）',
     /growthPing\('comment', c, growthAuthorByStatus\[statusId\] \|\| '', statusId\)/.test(cs) &&
@@ -560,10 +560,10 @@ console.log('== 1.5.28 多个定时提醒 ==');
   const txt = G.reminderText(['comment'], G.summary(st, at(18)), d18);
   ok('通知写明时间点、百分比和应到数量', /18:00/.test(txt.message) && /70%/.test(txt.message) && /评论 0\/700 条/.test(txt.message));
   const bg = read('background.js');
-  ok('后台：按下一个提醒时间设精确闹钟，并保留 30 分钟兜底', /alarms\.create\(GROWTH_ALARM_AT, \{ when: at/.test(bg) &&
-    /periodInMinutes: 30/.test(bg) && /'tapeGrowthDailyCheck','tapeGrowthReminderAt'/.test(bg) && /alarmNames\.includes/.test(bg));
+  ok('后台：按下一个提醒时间设精确闹钟，并保留 30 分钟兜底', /TapeTasks\.add\(GROWTH_ALARM_AT/.test(bg) &&
+    /minutes: cfg\.minutes \|\| 30/.test(bg) && /'tapeGrowthDailyCheck','tapeGrowthReminderAt'/.test(bg) && /alarmNames\.includes/.test(bg));
   ok('后台：改提醒设置后跳过已过去的时间点并重设闹钟', /skipPastReminders\(s, Date\.now\(\)\)/.test(bg) &&
-    /await scheduleGrowthReminder\(s\)/.test(bg));
+    /await scheduleGrowthReminder\(\)/.test(bg));
   const gh = read('growth.html'), gj = read('growth.js');
   ok('面板：提醒列表 / 添加 / 推荐', ['remList', 'remAdd', 'remPreset', 'nextReminder'].every((id) => new RegExp('id="' + id + '"').test(gh)));
   ok('面板：数字不加千分位逗号', !/toLocaleString\('zh-CN'\)/.test(gj.split('var clock')[0]) && /String\(isFinite\(v\)/.test(gj));
@@ -651,8 +651,8 @@ console.log('== 1.5.28 加载即报错回归 ==');
   });
   const bg = read('background.js');
   const mod = bg.slice(bg.indexOf('(function growthModule()'));
-  ok('后台：growthChain 在启动时首次调用 ensureGrowthAlarm() 之前就已定义（防 TDZ 让整个增长模块失效）',
-    mod.indexOf('let growthChain') >= 0 && mod.indexOf('let growthChain') < mod.indexOf('\n  ensureGrowthAlarm();'));
+  ok('后台：growthChain 在启动时首次注册增长定时任务 之前就已定义（防 TDZ 让整个增长模块失效）',
+    mod.indexOf('let growthChain') >= 0 && mod.indexOf('let growthChain') < mod.indexOf('\n  TapeTasks.add(GROWTH_ALARM_AT,'));
 }
 
 console.log('== 1.5.28 发送日志上限与文案一致性 ==');

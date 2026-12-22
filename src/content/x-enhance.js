@@ -1,7 +1,5 @@
 /* 1.5.59：X 页面增强（可在弹窗关闭）
- * 1) 拓宽时间线：给 <html> 加 wbx-x-wide，由 tapepost.css 把 primaryColumn
- *    从 600px 放宽到 clamp(600px, 46vw, 880px)；只看本机样式，不改 DOM 结构。
- * 2) 帖子访问量徽标：读取 X 自己渲染的 analytics 图标 / aria-label 里的
+ * 帖子访问量徽标：读取 X 自己渲染的 analytics 图标 / aria-label 里的
  *    浏览量，在操作栏末尾加一枚只读徽标。1.5.64 起颜色不再是四档离散色，
  *    而是按浏览量（对数刻度，1k→10k 有明显跨度）与可见互动连续计算的
  *    「浅灰 → 鲜红」色带：数字越大底色越深、文字自动取白或深墨色。
@@ -262,7 +260,6 @@ function wbxClearViewBadges() {
 
 function decorateXViews() {
   if (!wbxIsX()) return;
-  try { layoutXWide(); } catch (e) {}
   if (typeof settings !== 'undefined' && settings.xViews === false) {
     wbxClearViewBadges();
     return;
@@ -318,115 +315,10 @@ function decorateXViews() {
   }
 }
 
-/* 1.5.61：X 2026 的列宽由 header + main 里的包装层（祖先 div）控制，只改
- * primaryColumn 自身的 width 会被外层固定宽度和内部 .r-1ye8kvj 限制住。
- * 做法参考 Refreshing 的列宽逻辑：先按原生几何量出中心点、导航宽与右栏占位，
- * 再给 primaryColumn 的祖先包装层、header 导航与 primaryColumn 一起套变量。 */
-var wbxWideApplied = '';
-var wbxWideCol = null;
-function wbxClearWide() {
-  var root = document.documentElement;
-  if (root && root.classList) root.classList.remove('wbx-x-wide');
-  if (root && root.style) {
-    root.style.removeProperty('--tpw-col-w');
-    root.style.removeProperty('--tpw-extra');
-    root.style.removeProperty('--tpw-nav-w');
-  }
-  var gs = document.querySelectorAll('[data-tpw-group]');
-  for (var i = 0; i < gs.length; i++) gs[i].removeAttribute('data-tpw-group');
-  var hs = document.querySelectorAll('[data-tpw-nav]');
-  for (var j = 0; j < hs.length; j++) hs[j].removeAttribute('data-tpw-nav');
-}
-function layoutXWide(force) {
-  if (typeof settings !== 'undefined' && settings.xWide === false) {
-    wbxClearWide(); wbxWideApplied = ''; wbxWideCol = null; return;
-  }
-  var root = document.documentElement;
-  if (!root || typeof document === 'undefined' || !document.querySelector) return;
-  var column = document.querySelector('[data-testid="primaryColumn"]');
-  var main = column && column.closest ? column.closest('main') : null;
-  var header = main && main.previousElementSibling && main.previousElementSibling.tagName === 'HEADER'
-    ? main.previousElementSibling : document.querySelector('header[role="banner"]');
-  if (!column || !main || !header) return;
-  var key = window.innerWidth + '|' + Math.round((window.visualViewport && window.visualViewport.width) || 0) + '|' + (location.pathname || '');
-  if (!force && wbxWideApplied === key && wbxWideCol === column) return;
-
-  var groups = [];
-  for (var node = column.parentElement; node && node !== main; node = node.parentElement) groups.push(node);
-  if (!groups.length) { wbxClearWide(); wbxWideApplied = key; return; }
-
-  // 先清掉上次的列宽，量 X 原生 600px 布局的几何；同一个 JS 任务里随后写回，不会闪
-  wbxClearWide();
-  var rect = column.getBoundingClientRect();
-  if (!rect || !rect.width) return;
-  // Chat / Grok 等原生就更宽的列不动
-  if (rect.width > 600.5) { wbxWideApplied = key; wbxWideCol = column; return; }
-  var center = rect.left + rect.width / 2;
-  var desired = Math.max(600, Math.min(880, Math.round(window.innerWidth * 0.46)));
-  var sidebar = document.querySelector('[data-testid="sidebarColumn"]');
-  var sbRect = sidebar && sidebar.getBoundingClientRect ? sidebar.getBoundingClientRect() : null;
-  var sbStyle = sidebar && window.getComputedStyle ? window.getComputedStyle(sidebar) : null;
-  var sidebarVisible = !!sbRect && sbRect.width > 0 && (!sbStyle || (sbStyle.display !== 'none' && sbStyle.visibility !== 'hidden'));
-  var extra = sidebarVisible ? (sbRect.width + Math.max(0, sbRect.left - rect.right)) : 0;
-  var nav = header.firstElementChild;
-  var navWidth = nav ? nav.getBoundingClientRect().width : 0;
-  if (!navWidth) return;
-  var avail = Math.min(
-    Math.floor(2 * (center - navWidth - 16)),
-    Math.floor(2 * (root.clientWidth - 8 - extra - center))
-  );
-  var effective = Math.min(desired, avail);
-  wbxWideApplied = key;
-  wbxWideCol = column;
-  if (effective <= 601) return; // 窗口不够宽，保持原样
-  var colLeft = Math.max(0, Math.round(center - effective / 2));
-  root.style.setProperty('--tpw-col-w', Math.round(effective) + 'px');
-  root.style.setProperty('--tpw-extra', Math.round(extra) + 'px');
-  root.style.setProperty('--tpw-nav-w', colLeft + 'px');
-  header.setAttribute('data-tpw-nav', '1');
-  for (var g = 0; g < groups.length; g++) groups[g].setAttribute('data-tpw-group', '1');
-  root.classList.add('wbx-x-wide');
-}
-
 /* 设置生效 / 热切换入口：main.js 初始化、sync 设置变化、每轮扫描都会调用 */
 function applyXEnhance() {
   if (!wbxIsX()) return;
-  try { layoutXWide(); } catch (e) {}
   try { decorateXViews(); } catch (e) {}
-  try { wbxWriteDiag(); } catch (e) {}
-}
-
-/* 1.5.61 临时诊断（只写本机 chrome.storage.local 的 tapeXDiagV1，用于真机确认
- * 拓宽类、操作栏定位、浏览量映射是否到位；下个版本清理） */
-var wbxDiagLast = 0;
-function wbxWriteDiag() {
-  try {
-    var now = Date.now();
-    if (now - wbxDiagLast < 2500) return;
-    wbxDiagLast = now;
-    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
-    var col = document.querySelector('[data-testid="primaryColumn"]');
-    var arts = document.querySelectorAll('article');
-    var bars = 0, samples = [];
-    for (var i = 0; i < arts.length; i++) {
-      var b = wbxActionBar(arts[i]);
-      if (b) bars++;
-      if (samples.length < 4) {
-        var id = wbxStatusId(arts[i]);
-        samples.push((id ? id.slice(-6) : '-') + ':' + (wbxArticleViews(arts[i]) || 0) + ':' + (b ? 1 : 0));
-      }
-    }
-    var map = null;
-    try { map = window.__tapeViews; } catch (e) {}
-    chrome.storage.local.set({ tapeXDiagV1: {
-      at: now,
-      ver: (chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : ''),
-      wide: !!(document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('wbx-x-wide')),
-      win: window.innerWidth, colW: col ? Math.round(col.getBoundingClientRect().width) : -1,
-      arts: arts.length, bars: bars, badges: document.querySelectorAll('.' + WBX_VIEW_BADGE).length,
-      mapn: map ? Object.keys(map).length : -1, s: samples.join(' ')
-    } }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-  } catch (e) {}
 }
 
 /* 1.5.60：hot-watch 的浏览量映射更新（接口旁听到 / 快照回填 / 账号切换）时立即重绘 */
@@ -434,8 +326,6 @@ try {
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('tp-views-updated', function () {
       try { decorateXViews(); } catch (e) {}
-      try { wbxWriteDiag(); } catch (e) {}
     });
-    window.addEventListener('resize', function () { try { layoutXWide(); } catch (e) {} });
   }
 } catch (e) {}

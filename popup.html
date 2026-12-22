@@ -409,17 +409,22 @@
 </head>
 <body class="tp-app">
   <!-- 1.5.36：产品名改为「TapeOut 涨粉神器」；品牌字标与中文名分层，靠 5px 视觉间距分隔 -->
-  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.67</span></h1>
+  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.68</span></h1>
 
   <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px;font-size:13px">
+    <a href="tasks.html" target="_blank" rel="noopener" style="color:#ffaf70;font-weight:700;text-decoration:none">后台任务中心 ↗</a>
     <span id="creatorOwner">本机记录</span>
     <label><input type="checkbox" id="creatorBoard" checked> X 侧栏看板</label>
   </div>
   <!-- 1.5.59：X 页面增强（只改本机样式 / 只读页面已渲染的浏览量） -->
   <div style="display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:12px;flex-wrap:wrap">
-    <label style="margin:0;font-size:12px"><input type="checkbox" id="xWide" checked> 拓宽 X 页面</label>
     <label style="margin:0;font-size:12px"><input type="checkbox" id="xViews" checked> 帖子访问量 · 按热度分色</label>
   </div>
+  <section class="tp-fire-settings">
+    <label><input type="checkbox" id="xAvatarFire" checked> TapePost · 头像火焰圈</label>
+    <a href="members.html" target="_blank" rel="noopener" style="display:block;color:#ffab54;margin:8px 0;font-weight:700">BEM 帽子 · TapeOut 成员管理 ↗</a>
+    <div id="tp-fire-preview" aria-label="粉丝数等级预览"></div>
+  </section>
   <!-- 1.5.22：互F管理主入口固定在品牌头正下方，打开 X F注F系分析独立面板 -->
   <button id="openFollow" type="button" title="打开 X F注F系分析面板（未回F统计 / 分类明细 / 批量取F）">
     <span class="he-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7m1 3q4 1 4 6"/></svg></span>
@@ -1003,6 +1008,7 @@
     </div>
   </div>
 
+  <script src="avatar-fire.js"></script>
   <script src="account.js"></script>
   <script src="sites.js"></script>
   <script src="promo.js"></script>

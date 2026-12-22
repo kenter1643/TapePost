@@ -33,76 +33,122 @@
   }
   async function saveHot(s) {
     s.updatedAt = Date.now();
-    await writeLocal({ [K_HOT]: s });
+    await TapeTasks.store({ [K_HOT]: s });
     return HotCore.summary(s, Date.now());
   }
   function hotNotify(txt) {
-    try {
-      chrome.notifications.create(prefix + 'tapehot-' + Date.now(), {
+    return chrome.notifications.create(prefix + 'tapehot-' + Date.now(), {
         type: 'basic', iconUrl: 'icons/icon128.png',
         title: (owner ? "@"+owner+" · " : "") + txt.title, message: txt.message, contextMessage: txt.contextMessage, priority: 0
-      }, function () { void (chrome.runtime && chrome.runtime.lastError); });
-    } catch (e) {}
+    });
   }
 
-  /* 定时检索：只向已经打开的 X 标签发一条「读本页已渲染帖子」的内部消息。
-   * 浏览器没开 X 时不新建标签、不打扰用户，保留上次榜单并标注时间。 */
-  async function scanTabs() {
-    let tabs = [];
-    try {
-      tabs = (await chrome.tabs.query({ url: ['https://x.com/*', 'https://twitter.com/*'] })) || [];
-    } catch (e) { tabs = []; }
-    let scanned = 0, trends = 0, alive = 0;
-    for (const t of tabs.slice(0, 4)) {
-      if (!t || typeof t.id !== 'number') continue;
-      try {
-        const r = await new Promise(function (resolve) {
-          try {
-            chrome.tabs.sendMessage(t.id, { type: 'HOT_SCAN', account: owner }, function (resp) {
-              void (chrome.runtime && chrome.runtime.lastError);
-              resolve(resp || null);
-            });
-          } catch (e) { resolve(null); }
-          setTimeout(function () { resolve(null); }, 3000);
-        });
-        if (r && r.ok) { alive++; scanned += Number(r.scanned) || 0; trends += Number(r.trends) || 0; }
-      } catch (e) {}
-    }
-    const s = await hotState();
-    s.lastScanAt = Date.now();
-    await writeLocal({ [K_HOT]: s });
-    return { tabs: alive, scanned: scanned, trends: trends, noTab: tabs.length === 0, lastScanAt: s.lastScanAt };
-  }
-  /* 只读写 alarm，不进 hotSerial：HOT_CONFIG / HOT_CLEAR 会 await 它，
-   * 保证回包前新频率的闹钟已经建好，也不会和消息串行链互相等待。 */
-  async function ensureHotAlarm(forceConfig) {
-    let cfg = forceConfig;
-    if (!cfg) {
-      try { cfg = (await hotState()).config; } catch (e) { cfg = HotCore.DEFAULTS; }
-    }
-    try {
-      if (!cfg.enabled) {
-        chrome.alarms.clear(HOT_ALARM, function () { void (chrome.runtime && chrome.runtime.lastError); });
-        return;
+  // Old tabs can lose their message receiver after an extension reload. Read only
+  // the already-rendered main frame, without reloading X or starting another watcher.
+  async function recover(tabId) {
+    if (!owner) return {reason:'unassigned'};
+    if (!chrome.scripting?.executeScript) return {reason:'blocked'};
+    const target = {tabId,frameIds:[0]};
+    await chrome.scripting.executeScript({target,files:['hot-core.js','hot-reader.js']});
+    const [frame] = await chrome.scripting.executeScript({
+      target,args:[owner],func:account=>{
+        if (!['x.com','twitter.com','www.x.com','www.twitter.com'].includes(location.hostname)) return {reason:'other'};
+        const reader = globalThis.TapeHotReader(account);
+        if (reader.reason) return {reason:reader.reason};
+        return {ok:true,items:reader.scanDom(),topics:reader.scanTrends()};
       }
-      const p = chrome.alarms.create(HOT_ALARM, {
-        delayInMinutes: 1, periodInMinutes: cfg.intervalMinutes
-      });
-      if (p && typeof p.catch === 'function') await p.catch(function () {});
-    } catch (e) {}
+    });
+    return frame?.result || {reason:'blocked'};
   }
-  ensureHotAlarm().catch(() => {});
-  function tick() {
-      hotSerial(async function () {
-        const s = await hotState();
-        if (!s.config.enabled) return;
-        const r = await scanTabs();
-        if (s.config.notify && r.scanned > 0) {
-          const sum = HotCore.summary(s, Date.now());
-          hotNotify(HotCore.notifyText(sum, sum.top && sum.top[0]));
+  async function readTab(tab) {
+    let timer;
+    try {
+      const request = new Promise(resolve=>{
+        try {
+          chrome.tabs.sendMessage(tab.id,{type:'HOT_SCAN',account:owner},response=>{
+            void chrome.runtime.lastError;
+            resolve(response);
+          });
+        } catch { resolve(null); }
+      }).then(response=>response?.ok ? response : recover(tab.id));
+      return await Promise.race([request,new Promise(resolve=>{
+        timer = setTimeout(()=>resolve({reason:'timeout'}),3000);
+      })]);
+    } catch { return {reason:'blocked'}; }
+    finally { clearTimeout(timer); }
+  }
+  async function scanTabs() {
+    const open = await chrome.tabs.query({url:['https://x.com/*','https://twitter.com/*',
+      'https://www.x.com/*','https://www.twitter.com/*']});
+    const tabs = open.filter(t=>Number.isInteger(t.id) && !t.discarded && !t.frozen)
+      .sort((a,b)=>Number(!!b.active)-Number(!!a.active) || (b.lastAccessed||0)-(a.lastAccessed||0));
+    const reasons = new Set();
+    let scanned=0, trends=0, alive=0, recovered=0;
+    let s = await hotState();
+    // Limit successful scans, not candidate tabs. Stop before the worker's event timeout.
+    const deadline = Date.now()+15000;
+    for (let i=0;i<tabs.length && alive<4;) {
+      if (Date.now()>=deadline) { reasons.add('timeout'); break; }
+      const batch = tabs.slice(i,i+4-alive);
+      i+=batch.length;
+      for (const r of await Promise.all(batch.map(readTab))) {
+        if (!r.ok) { reasons.add(r.reason); continue; }
+        alive++;
+        if (Array.isArray(r.items) && Array.isArray(r.topics)) {
+          recovered++;
+          s = HotCore.ingest(s,r.items,Date.now()).state;
+          if (r.topics.length) s = HotCore.ingestTrends(s,r.topics,Date.now()).state;
+          scanned+=r.items.length;
+          trends+=r.topics.length;
+        } else {
+          scanned+=Number(r.scanned)||0;
+          trends+=Number(r.trends)||0;
         }
-      }).catch(function () {});
+      }
+    }
+    let status='ok',text='';
+    if (alive) {
+      s.lastScanAt=Date.now();
+      await TapeTasks.store({[K_HOT]:s});
+      text=(recovered?'已恢复只读扫描 · ':'')+'扫描 '+alive+' 个标签页 · '+scanned+' 条帖子 · '+trends+' 个趋势';
+    } else {
+      status='skip';
+      if (!open.length) text='没有打开的 X 标签页';
+      else if (!tabs.length) text='X 页面已休眠，请切换到该标签页';
+      else if (reasons.has('timeout')) {status='warn';text='X 页面响应超时，请稍后重试';}
+      else if (reasons.has('blocked')) {status='warn';text='无法读取 X 页面，请检查扩展的站点访问权限';}
+      else if (reasons.has('unknown')) text='尚未识别登录账号，请打开已登录的 X 首页';
+      else if (reasons.has('unassigned')) text='请选择具体 X 账号，本机未分配记录不跨账号采集';
+      else text='当前没有 @'+owner+' 的 X 页面，已保留原榜单';
+    }
+    return {tabs:alive,scanned,trends,noTab:!open.length,lastScanAt:s.lastScanAt,status,text};
   }
+  const ensureHotAlarm = () => TapeTasks.schedule(HOT_ALARM);
+  TapeTasks.add(HOT_ALARM,{
+    options:[15,30,60,120],
+    async read() {
+      const {config} = await hotState();
+      return {enabled:config.enabled,minutes:config.intervalMinutes};
+    },
+    save: ({enabled,minutes}) => hotSerial(async()=>{
+      const s = await hotState();
+      s.config = HotCore.normalizeConfig({...s.config,enabled,intervalMinutes:minutes});
+      if (!enabled) manualScanUntil = 0;
+      await saveHot(s);
+    }),
+    execute: source => hotSerial(async()=>{
+      const s = await hotState();
+      if (source === '手动') manualScanUntil = Date.now()+30000;
+      else if (!s.config.enabled) return {status:'skip',text:'已暂停'};
+      const r = await scanTabs();
+      if (!r.tabs) return {status:r.status,text:r.text};
+      if (source !== '手动' && s.config.notify && r.scanned > 0) {
+        const sum = HotCore.summary(await hotState(),Date.now());
+        await hotNotify(HotCore.notifyText(sum,sum.top && sum.top[0]));
+      }
+      return {text:r.text};
+    })
+  });
   /* 改写用的供应商：热点模块优先 DeepSeek（用户可在 AI 设置里自定义提示词），
    * 只有显式选了 xAI API 且填了 xAI Key 才走 xAI；没 Key 一律不调用。 */
   function pickRewriteProvider(cfg) {
@@ -213,13 +259,13 @@
         const r = await scanTabs();
         const s = await hotState();
         sendResponse({ ok: true, tabs: r.tabs, scanned: r.scanned, trends: r.trends, noTab: r.noTab,
-          lastScanAt: r.lastScanAt, summary: HotCore.summary(s, Date.now()) });
+          lastScanAt: r.lastScanAt, reason:r.text, summary: HotCore.summary(s, Date.now()) });
       } else if (t === 'HOT_CONFIG') {
         const s = await hotState();
         s.config = HotCore.normalizeConfig(Object.assign({}, s.config, msg.config || {}));
         if (s.config.enabled === false) manualScanUntil = 0;   // 关掉定时即撤销之前的手动补采窗口
         const summary = await saveHot(s);
-        await ensureHotAlarm(s.config);
+        await ensureHotAlarm();
         sendResponse({ ok: true, summary: summary });
       } else if (t === 'HOT_REWRITE') {
         const r = await rewriteHot(msg);
@@ -231,7 +277,7 @@
       } else if (t === 'HOT_CLEAR') {
         const s = HotCore.emptyState(Date.now());
         s.config = (await hotState()).config;
-        await ensureHotAlarm(s.config);
+        await ensureHotAlarm();
         sendResponse({ ok: true, summary: await saveHot(s) });
       } else {
         sendResponse({ ok: false, error: '未知消息类型' });
@@ -240,7 +286,7 @@
       try { sendResponse({ ok: false, error: String(e && e.message || e) }); } catch (e2) {}
     });
   }
-  return {handle, tick};
+  return {handle};
   }
   const resolve = creatorRegistry(createAccount, ['tapeHotScan'], 'hot', 'tapehot-');
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {

@@ -30,7 +30,7 @@ function sandbox() {
   };
   const ctx=vm.createContext({chrome, console, GrowthCore:require('../growth-core.js'), HotCore:require('../hot-core.js'),
     getGrokConfig:async()=>({}),guardedResponse:f=>f});
-  for(const name of ['core/creator','background/local-store','background/creator','background/growth','background/hot']){
+  for(const name of ['core/creator','background/local-store','background/tasks','background/creator','background/growth','background/hot']){
     vm.runInContext(fs.readFileSync('src/'+name+'.js','utf8'),ctx,{filename:name});
   }
   function call(account,type,extra={},url='chrome-extension://test/growth.html') {

@@ -1,14 +1,15 @@
 /*
  * TapePost · X F注F系被动采集器（MAIN world，1.5.23）
  * ---------------------------------------------------------------
- * 只做一件事：观察 X 网页客户端「自己已经发出并收到的」F注中 / 粉丝列表
+ * 名单采集：观察 X 网页客户端「自己已经发出并收到的」F注中 / 粉丝列表
  * 响应，把里面的公开主页资料摘出来，用 window.postMessage 交给 ISOLATED
  * world 的 follow-bridge.js。
  *
  * 明确的边界（与商店隐私政策、Dashboard 权限理由一致）：
  *   - 不主动发任何请求、不重放请求、不改请求参数；
  *   - 不读取 Authorization / ct0 / cookie / transaction-id 等任何凭证；
- *   - 只在用户点了面板「开始采集」后才向扩展传数据（默认 disabled）；
+ *   - 关系信号与头像圈独立于名单采集。公开粉丝数只用于当前页面显示。
+ *   - 名单只在用户点了面板「开始采集」后才向扩展传数据（默认 disabled）；
  *     1.5.28 起本页已解析的公开资料会暂存在页面内存，开始采集时补发一次；
  *   - 只在 X 自己的 /i/api/ 响应且当前路径是 following / followers 时处理；
  *   - 不上传、不外发，数据只落到本机 chrome.storage.local。
@@ -33,11 +34,17 @@
   /* 1.5.32 静默关系旁听：与「开始采集」完全独立，全站 X 页面常开。
    * 只读 X 自己响应里已带的关系标志，不主动发请求、不读凭证、不落名单。
    * 独立消息类型 TAPEFOLLOW_SIGNAL，绝不混进 TAPEFOLLOW_DATA 快照。 */
+  var avatarReady = false; // Buffer early timeline responses until document_idle.
+  var audience = new Map();
   var signalTimer = 0;
   var signalQueue = [];
   var SIGNAL_BATCH_CAP = 200;
   function flushSignals() {
     signalTimer = 0;
+    if (avatarReady && audience.size) {
+      window.postMessage({ __tapeFollow: true, type: 'TAPE_AVATAR_COUNTS', entries: Array.from(audience) }, location.origin);
+      audience.clear();
+    }
     var batch = signalQueue;
     signalQueue = [];
     if (!batch.length) return;
@@ -48,8 +55,11 @@
   function observeSignals(text, url) {
     if (!apiUrl(url)) return;
     var signals;
-    try { signals = Core.pickRelationSignals(text); } catch (e) { return; }
-    if (!signals || !signals.length) return;
+    try { signals = Core.pickRelationSignals(text, function(handle, total) {
+      audience.set(handle, total);
+      if (audience.size > 800) audience.delete(audience.keys().next().value);
+    }); } catch (e) { return; }
+    if (!signals.length && !audience.size) return;
     for (var i = 0; i < signals.length; i++) signalQueue.push(signals[i]);
     if (signalQueue.length > SIGNAL_BATCH_CAP * 4) signalQueue.splice(0, signalQueue.length - SIGNAL_BATCH_CAP * 4);
     if (!signalTimer) signalTimer = setTimeout(flushSignals, 400);
@@ -235,6 +245,10 @@
     if (event.source !== window) return;
     var d = event.data;
     if (!d || d[TAG] !== true || d.type !== 'TAPEFOLLOW_CMD') return;
+    if (d.action === 'avatarReady' && !avatarReady) {
+      avatarReady = true;
+      if (audience.size && !signalTimer) signalTimer = setTimeout(flushSignals, 0);
+    }
     if (d.action === 'start') { stats.enabled = true; stats.source = pageInfo().source;
       // 只在「关 → 开」时补发一次，桥接层每 1.5 秒的重复 start 不触发
       if (!live) { live = true; replaySeen(); }

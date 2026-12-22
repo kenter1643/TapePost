@@ -132,8 +132,8 @@ ok('数据使用披露不再声称读取 tapeup.io 页面',
   !/tapeup\.io 交易页的内盘价由内容脚本读取/.test(listing.data_use_disclosure.what_is_transmitted) &&
   /1\.5\.16 起已停止 tapeup\.io 页面采集/.test(listing.data_use_disclosure.what_is_transmitted));
 ok('数据使用表单答案补 1.5.16', /【1\.5\.16 补充】/.test(listing.data_usage_form_answers));
-ok('发布清单指向 ' + CUR + ' 包 / 59 文件',
-  listing.pre_submit_checklist.some((x) => vRe('TapePost_', '_store\\.zip（59 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 67 文件',
+  listing.pre_submit_checklist.some((x) => vRe('TapePost_', '_store\\.zip（67 文件').test(x)));
 ok('README 有 1.5.16 段', /### 1\.5\.16：TapeUP 网页采集全部下线/.test(readme));
 
 [['仓库隐私政策', priv], ['独立部署副本', privSite]].forEach(([name, html]) => {
@@ -170,7 +170,7 @@ if (fs.existsSync(zip)) {
   }
   const names = entries.map((e) => e.name);
   ok('商店包不含 tapeup-price.js', !names.includes('tapeup-price.js'));
-  eq('商店包 59 文件（1.5.49 新增 bluev.js，1.5.53 新增 creator.js 和 tapepost.css）', names.length, 59);
+  eq('商店包 67 文件（1.5.68 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
   const manEntry = entries.find((e) => e.name === 'manifest.json');
   ok('包内根目录有 manifest.json', !!manEntry);
   if (manEntry) {

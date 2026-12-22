@@ -8,7 +8,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| npm run build | 按 scripts/entries.json 顺序生成四个经典脚本 |
+| npm run build | 按 scripts/entries.json 顺序生成六个经典脚本 |
 | npm run check | 检查脚本语法、文件清单、遗漏模块和入口是否过期，不写文件 |
 | npm test | 执行检查及核心单元测试 |
 | npm run test:legacy | 运行旧版离线套件，包含尚有失败的综合测试。部分测试依赖本机教程和相邻 vote-ledger 目录 |
@@ -31,6 +31,7 @@
  1.5.62：清除扩展重载后的未捕获上下文失效错误——`src/creator/session.js` 新增 `safe()/noteStale()` 统一包裹 `TapeCreator` 适配器的 runtime / storage / tabs / listen 与 `remember()`，识别 `Extension context invalidated` 后置 `dead` 跳过后续 chrome.* 调用，`sync()/activate()` 提前返回；`src/creator/board.js` 的 `readSettings()` 与 storage 监听注册改 try/catch；`src/content/clipboard.js` 的 DOWNLOAD sendMessage 补同步 try/catch。
  1.5.63：浏览量徽标改为连续色阶——`src/content/x-enhance.js` 新增 `WBX_RAMP` / `wbxRampPos()/wbxRampColor()/wbxRgbLum()/wbxHeatPaint()`，按 `log10(views)` 在 316→316000 间取位置（互动量取对数较大值），色带亮度严格单调下降（浅蓝→宝蓝→靛蓝→深紫→酒红→暗红），`decorateXViews()` 写入 `--wbx-vbg/--wbx-vfg/--wbx-vbd/--wbx-vsh` 与 `data-depth`，`src/brand/surfaces.css` 末尾加 `.wbx-x-views[data-wbx-ramp="1"]` 变量规则覆盖四档固定色（旧 `data-tier` 保留兜底）。
  1.5.64：浏览量色带改为浅灰→深红——`src/content/x-enhance.js` 的 `WBX_RAMP` 换成 10 个停靠点（浅灰→暖灰→玫瑰灰→浅红→红→深红→暗红），亮度仍严格单调下降，其余计算与变量不变。
+ 1.5.68：后台任务中心 + 头像火焰圈 / BEM 成员帽 + TapeOut 成员名单扩容 + 移除 X 拓宽——新增 `src/background/tasks.js`（`TapeTasks.add/read/save/execute/store/settings/periodic/schedule/fire`，每项任务最近 50 条 `tpTaskLog:` 记录，复用既有闹钟名）；`tasks.html/css/js` 独立页经 `src/background/router.js` 的 `TP_TASKS`（校验 `sender.url`）管理 `tapePricePoll` / `bemVoteDailyCheck` / `tapeHotScan` / `tapeGrowthDailyCheck` / `tapeGrowthReminderAt`，`src/background/price.js`、`wallet-vote.js`、`hot.js`、`growth.js` 改接任务读写与 `TapeTasks.store`；`src/core/hot-reader.js` + `hot-reader.js`（`TapeHotReader`，只读 DOM 扫描由 `hot.js` 用 `chrome.scripting.executeScript` 在已打开 X 标签恢复，核对登录账号，失败按原因返回）；`avatar-fire.js`（`ring()` 按页面粉丝数分档火焰圈 + 名单命中 `tpTapeOutMembersV1` 戴 BEM 帽，`xAvatarFire` 同步开关与弹窗预览，加入 X 第 3 段 content_scripts 并在 popup.html 引入）；`members.html/css/js`（`members.js` 本机名单 `tpTapeOutMembersV1`，`tpTapeOutMembersSeedV2` 一次性补入 49 位新增账号，`parse()` / `edit()` 合并导入、移除、搜索，后台 `bootstrap.js` `importScripts('members.js')` 无 X 标签也会初始化）；`src/content/x-enhance.js`、`src/content/settings.js`、`src/popup/settings.js`、`popup.html`、`src/popup/panels.js` 移除 `xWide` / `layoutXWide` 与开关，保留 `xViews`；`scripts/files.json` 增至 67 文件；新增 `tests/tasks.test.cjs`、`tests/members.test.cjs`、`tests/avatar-fire.test.cjs`，同步旧测试版本与文件数断言。
  1.5.67：评论弹窗自动复制蓝V回复 + 双击换句——`src/content/bluev.js` 新增 `bluevAutoArmAt` / `bluevAutoLast`、`bluevArmAuto()`（捕获 `[data-testid="reply"]` / `[aria-label^="Reply to"]` / 回复按钮点击与 R 快捷键）、`bluevDialogOf()`（识别 `[role="dialog"]` / `[aria-modal="true"]` / `[data-testid="modalDialog"]` 及 `/compose/post`）、`copyBluevAuto()`（只复制不写入、提示直接粘贴 / 双击换句）、`maybeAutoCopyBluev()`（注入蓝V栏时每个弹窗会话只自动复制一次，含 1 秒冷却与同一弹窗 DOM 去重）；click 处理器对 `Number(e.detail) > 1` 直接忽略，保证双击只换一句；`injectBluevBar()` 末尾调用 `maybeAutoCopyBluev(c, bar)`；`test-bluev.js` 新增 1.5.67 自动复制 / 双击换句 / 回复按钮旁听断言。
  1.5.66：右侧看板增长计划漏计修复——`growth-watch.js` 放宽发送按钮 / 输入框识别（`SEND_SEL` 保留旧 testid、`SEND_TEXT_RE` 加 `aria-label` 匹配、`EDITOR_SEL` 增加 `Post text` / `composer` / `contenteditable` / `textarea[aria-label]`，`isEditorNode()/isSendControl()/sendButtonIn()` 过滤 `#wbx-comments` 与 `[data-engagement-action]`，`contextOf()/composeScope()` 认 `[aria-modal="true"]`，`classify()` 弹窗内按原帖链接或 Replying to / 回复文案判评论）；`hot-capture.js` 在 `handleText(raw, url, body)` 旁听 `CreateTweet` / `CreateNoteTweet` 成功响应（`isCreateTweetUrl()/createdTweetId()/replyIdFromBody()`，只取新帖 `rest_id` 与请求体 `in_reply_to_tweet_id`），经 `TAPEHOT_SENT` 广播；`growth-watch.js` 监听 `message`（`ev.source === window`）由 `onNetSent()` 对号入座 pending，`finish()/onNetSent()` 共用 8 秒 `recentDone` 去重；`test-growth.js` / `test-hot.js` 新增 1.5.66 断言。
  1.5.65：上下文失效兜底加固——`src/creator/session.js` 的 `start()` 捕获失效错误时置 `dead` 并静默（不再 console.warn，后续 chrome.* 全部跳过），`runtime.onMessage` 回调包 try/catch，并在非面板页注册 `window` 的 `error` / `unhandledrejection` 捕获监听，只拦截包含 Extension context invalidated 的错误；tests/creator.test.cjs 新增对应回归；同版把 `WBX_RAMP` 再调为浅灰→光亮鲜红 9 停靠点（终点 rgb(225,29,46)）。
@@ -53,3 +54,13 @@ src/core/creator.js 校验用户名和路由。src/creator/session.js 给增长�
 核心测试 13/13。15 组专项测试 2042/2048，6 个失败是仓库外的 vote-ledger 隐私页和 Obsidian 教程仍指向 1.5.52。综合测试改动前后均为 482/532，带失败标记的日志行完全一致。遗留失败包含旧版断言、视频、图片、回复和历史行情。
 
 用临时 Chrome 和模拟 X 页面验证了双账号切换、深浅色、三个面板按钮发出的消息、折叠、窄屏、私信隐藏和退出登录。未使用真实登录账号，未测试下载服务。候选包尚未发布。
+
+## 后台任务中心
+
+打开扩展弹窗顶部的「后台任务中心」。tasks.html、tasks.css、tasks.js 是独立扩展页面，已登记到 scripts/files.json。src/background/router.js 只接受该页面发来的 TP_TASKS 操作。使用 npm test 运行含 tests/tasks.test.cjs 在内的测试。
+
+- 行情监控与 BEM 打卡提醒在所有账号间共享。行情周期沿用 priceSettings.pollMinutes，暂停轮询独立于价格阈值开关。打卡提醒时间沿用原有账本设置。
+- 雷达、增长检查和增长定点提醒按 X 账号管理。空账号指旧版本的本机未分配记录。增长检查负责日志维护与进度补查，增长定点提醒控制增长提醒总开关及每天的提醒时间。关闭增长检查仍可接收定点提醒。
+- src/background/tasks.js 按现有闹钟名称注册任务。read 只读取调度配置，save 更新原模块的配置，execute 返回结果摘要。同名任务共享正在执行的 Promise，改周期后重新排程，重新唤醒后台时保留未改变的闹钟。提醒使用北京时间，实际唤醒受浏览器运行情况影响。
+- tpTaskOption: 与 tpTaskLog: 后接完整闹钟名称。每项任务保留最近 50 条本机记录。上一次未完成的记录在后台重启后标为异常。日志覆盖定时、启动以及任务中心的单次运行，不收录页面滚动、普通消息请求或帖子正文。
+- 爆款雷达优先发送 HOT_SCAN。旧标签页失去消息接收器时，后台加载 hot-core.js 与 hot-reader.js，核对当前登录账号后只读扫描已渲染内容。与页面监听共用的读取逻辑位于 src/core/hot-reader.js。未匹配的页面不会更新上次扫描时间。

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TapePost · 后台任务中心</title>
+<link rel="stylesheet" href="tapepost.css">
+<link rel="stylesheet" href="tasks.css">
+<script defer src="tasks.js"></script>
+</head>
+<body class="tp-app">
+<main>
+<header>
+  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span>后台任务中心</span></h1>
+  <div class="actions"><label>查看账号 <select id="account"></select></label><button id="refresh">刷新</button></div>
+</header>
+<section id="summary" aria-label="任务概览"></section>
+<div class="heading"><h2>定时任务</h2><span id="stamp">正在读取后台…</span></div>
+<div class="table"><table><thead><tr><th>任务 / 范围</th><th>自动执行</th><th>周期 · 北京时间</th><th>上次结果</th><th>下次执行</th><th>操作</th></tr></thead>
+<tbody id="jobs"></tbody></table></div>
+<p>暂停仅停止后续自动执行。手动执行一次不会恢复定时，也不会发帖或代打卡。提醒任务只在满足条件时通知。</p>
+<div class="heading"><h2>运行日志</h2><div class="actions"><select id="filter" aria-label="按任务筛选"><option value="">全部任务</option></select><select id="status" aria-label="按结果筛选"><option value="">全部结果</option><option value="bad">异常与警告</option><option value="ok">成功</option><option value="skip">跳过</option></select></div></div>
+<div id="history"></div>
+<p>时间均为北京时间。每项任务在本机保留最近 50 次记录，包含定时、启动与任务中心手动执行。全局任务由各账号共享。</p>
+</main>
+<dialog id="editor">
+<form id="settings">
+<h2 id="title"></h2><p id="desc"></p>
+<div id="fields"></div>
+<p id="validation" role="alert"></p>
+<footer><button type="button" id="cancel">取消</button><button class="primary" id="save">保存设置</button></footer>
+</form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

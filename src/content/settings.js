@@ -76,8 +76,7 @@ const SETTINGS_DEFAULT = {
   commentCount: 5,
   // 1.5.54：AI 评论风格预设（默认 auto = 沿用旧的多风格混搭）
   commentStyle: 'auto',
-  // 1.5.59：X 页面增强 —— 拓宽时间线 / 帖子访问量徽标（按热度分色）
-  xWide: true,
+  // 1.5.59：X 页面增强 —— 帖子访问量徽标（按热度分色）
   xViews: true,
   grokMode: 'auto',
   // 1.5.39 / V2.0 功能集：上下文采集开关、工作模式、采集超时（完整配置在后台）
@@ -153,11 +152,9 @@ try {
   if (chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'sync' || !changes) return;
-      ['xWide', 'xViews'].forEach((k) => {
-        if (changes[k]) settings[k] = changes[k].newValue;
-      });
-      if ((changes.xWide || changes.xViews) && typeof applyXEnhance === 'function') {
-        try { applyXEnhance(); } catch (e) {}
+      if (changes.xViews) {
+        settings.xViews = changes.xViews.newValue;
+        if (typeof applyXEnhance === 'function') applyXEnhance();
       }
       ['promoEnabled', 'promoTarget', 'promoCustomTapeOut', 'promoCustomBEM', 'grokFastMode',
         'bluevQuickButtons', 'bluevCustom',

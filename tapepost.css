@@ -112,15 +112,6 @@ body.tp-app{
 .tp-app :is(#openHot,#openCtx,#openVideoDl) .ht-num{flex:none;font-size:11px;font-weight:700}
 .tp-app :is(#openCtx,#openVideoDl) .he-new{font-size:10px;display:inline-block;padding:1px 5px;border-radius:8px;margin-left:5px}
 
-/* 1.5.59：X 页面拓宽（html.wbx-x-wide，弹窗可关）——只放宽时间线列，小屏保持 600px
- * 1.5.61：宽度由 x-enhance.js 按原生几何算出（--tpw-col-w / --tpw-extra / --tpw-nav-w），
- * 祖先包装层与 header 导航同步放宽，内部 .r-1ye8kvj 容器跟随 100%，右栏始终可见。 */
-html.wbx-x-wide [data-testid="primaryColumn"]{width:var(--tpw-col-w,600px)!important;max-width:var(--tpw-col-w,600px)!important;flex:0 0 var(--tpw-col-w,600px)!important}
-html.wbx-x-wide [data-tpw-group]{flex:0 0 auto!important;width:calc(var(--tpw-col-w,600px) + var(--tpw-extra,0px))!important;min-width:0!important;max-width:none!important;margin:0!important}
-html.wbx-x-wide header[data-tpw-nav]{flex:0 0 var(--tpw-nav-w,0px)!important;width:var(--tpw-nav-w,0px)!important;min-width:0!important;max-width:none!important}
-html.wbx-x-wide [data-testid="sidebarColumn"]{margin-inline:0!important}
-html.wbx-x-wide [data-testid="primaryColumn"] .r-1ye8kvj{width:100%!important;max-width:none!important;margin-inline:0!important}
-html.wbx-x-wide [data-testid="primaryColumn"] [data-testid="card.wrapper"]{max-width:100%!important}
 /* 1.5.59：X 帖子访问量徽标（只加在操作栏末尾；按热度四档不同颜色） */
 .wbx-x-views{flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 7px;border-radius:999px;border:1px solid transparent;font-size:11px;font-weight:700;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.1px;cursor:default;user-select:none}
 .wbx-x-views[data-tier="low"]{color:#6b7c8c;background:rgba(123,138,151,.14);border-color:rgba(123,138,151,.3)}
@@ -134,3 +125,75 @@ html.wbx-x-wide [data-testid="primaryColumn"] [data-testid="card.wrapper"]{max-w
 /* 1.5.63：连续色阶——x-enhance.js 按浏览量算出浅灰→鲜红的底色 / 文字 / 边框写进变量，
  * 覆盖上面四档固定色，数字差一档颜色就深一截，1k 与 10k 一眼可分 */
 .wbx-x-views[data-wbx-ramp="1"]{color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,rgba(123,138,151,.14));border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+
+/* TapePost · 头像火焰圈 */
+.tp-fire-settings {margin:0 0 12px;padding:9px 12px 8px;border:1px solid #f881313d;border-radius:14px;background:#ff851410}
+.tp-fire-settings label {display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:650}
+#tp-fire-preview {display:grid;grid-template-columns:repeat(9,1fr);padding:19px 0 0}
+#tp-fire-preview span {display:grid;justify-items:center;gap:11px;font:11px/1.4 system-ui;min-width:0}
+#tp-fire-preview i {position:relative;display:block;width:23px;height:23px;border-radius:50%;background:#382119 url('icons/icon48.png') center/cover}
+.tp-fire-host {overflow:visible!important}
+.tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
+  position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
+  display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .tp-avatar-fire[data-level="2"] {--tp-beat:1.8s}
+  .tp-avatar-fire[data-level="3"] {--tp-beat:1.2s}
+  .tp-avatar-fire[data-level="4"] {--tp-beat:.9s}
+  .tp-avatar-fire[data-level="5"] {--tp-beat:.6s}
+  .tp-avatar-fire .tp-ember {animation:tp-ember-rise var(--tp-beat) ease-out infinite}
+  .tp-avatar-fire .tp-late {animation-delay:calc(var(--tp-beat) * -.5)}
+  .tp-avatar-fire:not([data-level="0"],[data-level="1"]) .tp-blaze {
+    transform-origin:20px 8px;animation:tp-blaze-pulse var(--tp-beat) ease-in-out infinite alternate
+  }
+  .tp-avatar-fire .tp-fire-orbit {
+    transform-box:fill-box;transform-origin:center;
+    animation:tp-fire-trace var(--tp-orbit) linear infinite
+  }
+}
+@keyframes tp-ember-rise {
+  0% {opacity:0;transform:translateY(2px)}
+  35% {opacity:1}
+  100% {opacity:0;transform:translateY(-3px)}
+}
+@keyframes tp-blaze-pulse {from{transform:scaleY(.91)}to{transform:scaleY(1.04)}}
+@keyframes tp-fire-trace {to{transform:rotate(360deg)}}
+
+/* A contrasting double rim keeps the rank legible over both X themes. */
+.tp-avatar-fire .tp-rank-star,.tp-avatar-fire .tp-bem-spark {
+  transform-box:fill-box;transform-origin:center
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tp-avatar-fire .tp-rank-star {animation:tp-star-shine 2.8s ease-in-out infinite}
+}
+@keyframes tp-star-shine {
+  0%,35%,65%,100% {transform:scale(1)}
+  50% {transform:scale(1.09);fill:var(--tp-facet)}
+}
+.tp-avatar-fire .tp-bem-letter {color:#ffe777}
+.tp-avatar-fire .tp-bem-e {color:#fff}
+.tp-avatar-fire .tp-bem-sweep {stroke-dasharray:10 46}
+@media (prefers-reduced-motion:no-preference) {
+  .tp-avatar-fire .tp-bem-sweep {animation:tp-bem-scan 1.8s linear infinite}
+  .tp-avatar-fire .tp-bem-signal {animation:tp-bem-current 1.2s ease-in-out infinite}
+  .tp-avatar-fire .tp-bem-letter {animation:tp-bem-neon 2.4s ease-in-out infinite}
+  .tp-avatar-fire .tp-bem-e {animation-delay:.16s}
+  .tp-avatar-fire .tp-bem-m {animation-delay:.32s}
+  .tp-avatar-fire .tp-bem-jet {animation:tp-bem-burst 1.8s ease-out infinite}
+  .tp-avatar-fire .tp-bem-left {animation-delay:-.9s}
+  .tp-avatar-fire .tp-bem-spark {animation:tp-bem-flare 2.4s ease-in-out infinite}
+}
+@keyframes tp-bem-scan {to{stroke-dashoffset:-56}}
+@keyframes tp-bem-current {0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes tp-bem-neon {0%,60%,100%{color:#ffcf48}15%{color:#fff}32%{color:#71faff}}
+@keyframes tp-bem-burst {
+  0% {transform:translateX(-2px);opacity:0}
+  20% {opacity:1}
+  70%,100% {transform:translateX(4px);opacity:0}
+}
+@keyframes tp-bem-flare {
+  0%,32%,80%,100% {transform:scale(.2) rotate(-40deg);opacity:0}
+  53% {transform:scale(1.08) rotate(50deg);opacity:1}
+}

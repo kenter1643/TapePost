@@ -32,7 +32,7 @@
     };
   }
   function version() {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.67'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.68'; }
   }
   function send(msg) {
     return new Promise(function (resolve) {
@@ -317,7 +317,7 @@
     setTimeout(function () { loadAll(true).catch(swallow); }, 900);
     say(r.tabs ? '已扫描 ' + r.tabs + ' 个 X 标签、读到 ' + r.scanned + ' 条帖子' +
       (r.trends ? '、' + r.trends + ' 条趋势词' : '') + '，榜单正在刷新…' :
-      '没有检测到已打开的 X 页面，本机榜单保持不变；可以点「🌐 打开 X 探索页补充热点」后再试。', !r.tabs);
+      r.reason || '没有检测到已打开的 X 页面，本机榜单保持不变；可以点「🌐 打开 X 探索页补充热点」后再试。', !r.tabs);
   }
   async function doRewrite(id) {
     if (state.busy) { say('正在生成中，请稍等…', true); return; }

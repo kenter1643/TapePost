@@ -235,7 +235,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.67', CUR, '1.5.67');
+eq('manifest 版本 1.5.68', CUR, '1.5.68');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -250,7 +250,7 @@ ok('MAIN 段仍 document_start / MAIN world', manifest.content_scripts[1].run_at
   manifest.content_scripts[1].world === 'MAIN');
 ['hot-core.js', 'hot-capture.js', 'hot-watch.js', 'hot.html', 'hot.js'].forEach((f) => ok('新文件存在 ' + f, exists(f)));
 const popHtml = read('popup.html'), popJs = read('popup.js'), hotHtml = read('hot.html'), hotJs = read('hot.js');
-const bgSrc = read('background.js'), capture = read('hot-capture.js'), watch = read('hot-watch.js');
+const bgSrc = read('background.js'), capture = read('hot-capture.js'), watch = read('hot-watch.js') + read('hot-reader.js');
 const listing = JSON.parse(read('store/listing.json')), readme = read('README.md');
 ok('弹窗有今日热点入口', /id="openHot"/.test(popHtml) && /今日热点/.test(popHtml));
 ok('弹窗入口在增长卡之后、行情之前', popHtml.indexOf('id="openGrowth"') < popHtml.indexOf('id="openHot"') &&
@@ -264,7 +264,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.67'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.68'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -297,10 +297,10 @@ ok('1.5.60：正文文本不参与浏览量匹配（防把帖子内容里的数�
 ok('1.5.61：浏览量按 rest_id + views.count 独立收集（不依赖正文节点）并发 TAPEHOT_VIEWS', /function collectViews\(/.test(capture) && /function pushView\(/.test(capture) && /v\.views\.count/.test(capture) && /TAPEHOT_VIEWS/.test(capture) && /TAPEHOT_VIEWS/.test(watch) && /d\.type === 'TAPEHOT_VIEWS'/.test(watch) && /noteViews\(d\.items\)/.test(watch));
 ok('1.5.61：SSR 首屏内联 value:"..." 数据只读提取浏览量（不发请求）', /extractSsrHtml/.test(capture) && /scanSsrViews/.test(capture) && /scripts\[i\]\.textContent/.test(capture) && !/fetch\(location/.test(capture));
 ok('1.5.61：操作栏按 data-engagement-action / aria-label 定位，徽标插在点赞之后', /data-engagement-action="reply"/.test(read('content.js')) && /data-engagement-action="like"/.test(read('content.js')) && /function wbxLikeSlot/.test(read('content.js')) && /function wbxTrailingSlot/.test(read('content.js')) && /likeSlot\.nextSibling/.test(read('content.js')));
-ok('1.5.61：列宽拓宽同步祖先包装层 / header / .r-1ye8kvj', /function layoutXWide/.test(read('content.js')) && /data-tpw-group/.test(read('content.js')) && /data-tpw-nav/.test(read('content.js')) && /--tpw-col-w/.test(read('content.js')) && /\.r-1ye8kvj/.test(read('tapepost.css')) && /header\[data-tpw-nav\]/.test(read('tapepost.css')) && /\[data-tpw-group\]/.test(read('tapepost.css')));
+ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.67 评论弹窗自动复制蓝V回复说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.67') &&
-  /蓝V/.test(listing.detailed_description[0]) && /剪贴板/.test(listing.detailed_description[0]) && /双击/.test(listing.detailed_description[0]) && /59 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.68 TapeOut 成员 / BEM 帽子 / 任务中心说明 + 保留 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.68') &&
+  /TapeOut 成员/.test(listing.detailed_description[0]) && /BEM/.test(listing.detailed_description[0]) && /任务中心/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
   /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
@@ -311,12 +311,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.67 包 / 59 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.67_store\.zip（59 文件/.test(x)));
+ok('发布清单指向 1.5.68 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.68_store\.zip（67 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.67', /适用版本：1\.5\.67/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.68', /适用版本：1\.5\.68/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -325,7 +325,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.67 / V2.0 / 今日热点章节', /version: 1\.5\.67/.test(tut) && /适用版本：\*\*v1\.5\.67\*\*/.test(tut) && /十二·三十四、1\.5\.67/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.68 / V2.0 / 今日热点章节', /version: 1\.5\.68/.test(tut) && /适用版本：\*\*v1\.5\.68\*\*/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 
@@ -457,7 +457,7 @@ async function bgChecks() {
   const src = read('background.js');
   const start = src.indexOf('/* =====================================================================\n * 1.5.38：今日热点');
   ok('后台 hotModule 片段可定位', start > 0);
-  for (const file of ['src/core/creator.js', 'src/background/local-store.js', 'src/background/creator.js']) {
+  for (const file of ['src/core/creator.js', 'src/background/local-store.js', 'src/background/tasks.js', 'src/background/creator.js']) {
     vm.runInContext(read(file), ctx);
   }
   vm.runInContext(read('src/background/hot.js'), ctx);
