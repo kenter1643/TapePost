@@ -178,6 +178,16 @@ body.tp-app{
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1
 }
+/* 1.5.75：悬浮资料卡（HoverCard）里的头像——星级改到头像右侧一排小星，不再压在卡片里的名字上；粉丝胶囊不显示 */
+.tp-fire-host > svg.tp-card-stars{
+  position:absolute!important;left:calc(100% + 9px)!important;top:50%!important;transform:translateY(-50%)!important;
+  display:block!important;overflow:visible!important;pointer-events:none!important;z-index:2!important;
+  filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.38));
+}
+.tp-card-stars .tp-rank-star{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference) {
+  .tp-card-stars .tp-rank-star{animation:tp-star-shine 2.8s ease-in-out infinite}
+}
 
 @media (prefers-reduced-motion:no-preference) {
   .tp-avatar-fire[data-level="2"] {--tp-beat:1.8s}

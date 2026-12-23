@@ -43,12 +43,35 @@ test('1.5.73 follower count label under avatars', () => {
   assert.match(src, /function fmtFans\(n\)/);
   assert.match(src, /万粉/);
   assert.match(src, /亿粉/);
-  assert.match(src, /const fans = fmtFans\(total\);/);
+  assert.match(src, /const fans = inCard \? '' : fmtFans\(total\);/);
   assert.match(src, /old\.dataset\.fans === fans/);
   assert.match(src, /label\.className = 'tp-fire-fans'/);
   assert.match(src, /host\.querySelector\(':scope > \.tp-fire-fans'\)\?\.remove\(\)/);
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\{/);
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-size="profile"\]\{/);
+});
+
+// 1.5.75：鼠标停在头像/名字上弹出的资料卡（HoverCard）——星级移到头像右侧，粉丝数不显示（挡住名字）
+test('1.5.75 hover card moves stars beside avatar and hides follower label', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  assert.match(src, /\[data-testid="HoverCard"\]/);
+  assert.match(src, /const inCard = !!host\.closest\?\.\(/);
+  assert.match(src, /const fans = inCard \? '' : fmtFans\(total\);/);
+  assert.match(src, /'data-card':inCard \? '1' : '0'/);
+  assert.match(src, /old\.dataset\.card === \(inCard \? '1' : '0'\)/);
+  assert.match(src, /function cardStars\(tier\)/);
+  const ring = src.match(/function ring\(tier[\s\S]*?\n  \}\n/);
+  assert.ok(ring && /if \(inCard\) return;\s*\n\s*\/\/ Place large-profile stars/.test(ring[0]));
+  assert.match(src, /if \(inCard && tier\) host\.append\(cardStars\(tier\)\);/);
+  assert.match(src, /host\.querySelector\(':scope > \.tp-card-stars'\)\?\.remove\(\)/);
+  const stars = src.match(/function cardStars\(tier\) \{[\s\S]*?\n  \}/);
+  assert.ok(stars && /const n = level \+ 1, step = 13.5, pad = 7, h = 16;/.test(stars[0]));
+  assert.ok(stars && /for \(let i = 0; i < n; i\+\+\)/.test(stars[0]));
+  assert.ok(stars && /width:w, height:h,/.test(stars[0]));
+  assert.match(css, /\.tp-fire-host > svg\.tp-card-stars\{/);
+  assert.match(css, /left:calc\(100% \+ 9px\)!important/);
+  assert.match(css, /\.tp-card-stars \.tp-rank-star\{/);
 });
 
 // 1.5.74：粉丝数改用 k / 万 作单位（<1 千原数，1 千~1 万 x.xk，≥1 万 x.x万）

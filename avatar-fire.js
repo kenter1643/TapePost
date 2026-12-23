@@ -41,10 +41,10 @@
     return el;
   };
 
-  function ring(tier, member = false, size = 'feed', fans = '') {
+  function ring(tier, member = false, size = 'feed', fans = '', inCard = false) {
     const {min, level, seconds} = tier || {min:'unknown',level:0,seconds:0};
     const [ink, mid, hot, highlight] = colors[level];
-    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
+    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, 'data-card':inCard ? '1' : '0', viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
     const circle = (r, stroke, width, extra={}) =>
       art.append(svg('circle', {cx:20,cy:20,r,fill:'none',stroke,'stroke-width':width,...extra}));
     if (member) {
@@ -109,6 +109,8 @@
         orbit.append(svg('circle',{cx:41.4,cy:20,r:2.25,stroke:ink,'stroke-width':.85,fill:highlight}));
         art.append(orbit);
       }
+      // 1.5.75：悬浮资料卡里的头像不再把星标压在头像下缘（会顶到卡片里的名字），改由 cardStars() 画在头像右侧。
+      if (inCard) return;
       // Place large-profile stars along the rim so they clear the display name.
       const stars = svg('g', {class:'tp-fire-stars',fill:ink,'stroke-linejoin':'round'});
       const large = size !== 'feed';
@@ -131,6 +133,29 @@
       }
       art.append(stars);
     }
+  }
+
+  // 1.5.75：悬浮资料卡（HoverCard）里的星级：改为头像右侧一排小星，卡片里的名字区域不再被压住。
+  function cardStars(tier) {
+    const {level} = tier || {level:0};
+    const [ink, mid, hot, highlight] = colors[level];
+    const n = level + 1, step = 13.5, pad = 7, h = 16;
+    const w = pad * 2 + (n - 1) * step;
+    const box = svg('svg', {class:'tp-card-stars', 'data-level':level, 'data-count':n, width:w, height:h,
+      viewBox:'0 0 '+w+' '+h, fill:ink, 'stroke-linejoin':'round', 'aria-hidden':'true'});
+    const d = 'M0 -3.95L1.14 -1.3L3.95 -1.12L1.82 .8L2.38 3.6L0 2.05L-2.38 3.6L-1.82 .8L-3.95 -1.12L-1.14 -1.3Z';
+    for (let i = 0; i < n; i++) {
+      const slot = svg('g', {transform:'translate('+(pad + i*step)+' '+(h/2)+') scale(1.62)'});
+      const star = svg('g', {class:'tp-rank-star'});
+      star.style.animationDelay = (-i*.28)+'s';
+      star.style.setProperty('--tp-facet', hot);
+      star.append(svg('path', {d, stroke:'#fff', 'stroke-width':1.2, 'paint-order':'stroke fill'}));
+      star.append(svg('path', {d, stroke:'#241833', 'stroke-width':.42, fill:'none'}));
+      star.append(svg('path', {d:'M0 -3.2L0 0L-1.5 -.64L-.74 -.76Z', fill:highlight}));
+      slot.append(star);
+      box.append(slot);
+    }
+    return box;
   }
 
   // Vector lettering stays readable on 40px avatars without page fonts or SVG IDs.
@@ -327,22 +352,29 @@
     for (const [host,handle] of hosts) {
       const size = sizes.get(host);
       const member = members.has(handle);
+      // 1.5.75：悬浮资料卡（鼠标停在头像/名字上弹出的那张卡）——粉丝数不显示（会压住卡片里的名字），星级改到头像右侧
+      const inCard = !!host.closest?.('[data-testid="HoverCard"],[data-testid="hoverCard"]');
       const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
-      const fans = fmtFans(total);
+      const fans = inCard ? '' : fmtFans(total);
       const old = host.querySelector(':scope > .tp-avatar-fire');
       const oldFans = host.querySelector(':scope > .tp-fire-fans');
+      const oldStars = host.querySelector(':scope > .tp-card-stars');
       const tier = tiers.findLast(t => total != null && total >= t.min);
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
-          old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans) {
+          old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
+          old.dataset.card === (inCard ? '1' : '0')) {
         if (!fans || (oldFans && oldFans.textContent === fans)) continue;
       }
       old?.remove();
       oldFans?.remove();
+      oldStars?.remove();
       host.classList.toggle('tp-fire-host', !!tier || member);
       if (tier || member) {
         if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
-        host.append(ring(tier,member,size,fans));
-        // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）
+        host.append(ring(tier,member,size,fans,inCard));
+        // 1.5.75：悬浮资料卡里头像右侧显示星级（不压名字）
+        if (inCard && tier) host.append(cardStars(tier));
+        // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）；1.5.75 起悬浮资料卡里不显示
         if (fans) {
           const label = document.createElement('span');
           label.className = 'tp-fire-fans';
@@ -384,6 +416,7 @@
       document.querySelectorAll('.tp-fire-host').forEach(host => {
         host.querySelector(':scope > .tp-avatar-fire')?.remove();
         host.querySelector(':scope > .tp-fire-fans')?.remove();
+        host.querySelector(':scope > .tp-card-stars')?.remove();
         host.classList.remove('tp-fire-host','tp-fire-pos');
       });
     }

@@ -5,11 +5,18 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.74**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.74_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件（与 1.5.73 文件清单一致；1.5.74 只更新头像下粉丝数的显示单位（k / 万）与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.75**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.75_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：67 文件（与 1.5.74 文件清单一致；1.5.75 只更新悬浮资料卡内的头像显示（不显示粉丝标签、星级移到头像右侧）与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.75：悬浮资料卡里不压名字——粉丝数不显示 · 星级移到头像右侧
+
+- **改了什么**：鼠标停在头像 / 昵称上弹出的个人资料卡（X 的 `HoverCard`）里，头像下方原来会显示一枚粉丝胶囊，正好压住卡片里的名字；头像下缘的星标也挤在名字上方。现在卡片里的头像**不再显示粉丝数标签**，**星级改到头像右侧**排成一行小星（按等级 1~6 颗，配色随等级变化）。
+- **没变的**：卡片之外照旧——信息流、帖子内、个人主页大头像与侧栏头像下方仍显示 `x.x万粉` / `x.xk粉`（1 千以下原数）金边标签、头像下缘星级照旧；卡片里的火焰圈 / BEM 成员帽也保留。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；不新增请求、存储键、外发或第三方接收方；商店包仍 67 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.75）→ 鼠标停在任意带头像火焰圈的头像上，资料卡弹出后名字完整露出、头像右侧有一排星级小星；移开鼠标，信息流头像下方仍是原来的粉丝标签。
 
 ### 1.5.74：头像下方粉丝数改用 k / 万 作单位
 
