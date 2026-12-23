@@ -175,8 +175,8 @@ ok('credential_handling_note 说明 follow-capture / follow-overlay 不读凭证
   /follow-overlay\.js/.test(listing.credential_handling_note) &&
   /不读取任何请求头/.test(listing.credential_handling_note));
 ok('data_usage_form_answers 以 1.5.26 补充开头', listing.data_usage_form_answers.startsWith('【' + CUR + ' 补充】'));
-ok('发布清单指向 ' + CUR + ' 包 / 67 文件', listing.pre_submit_checklist.some((x) =>
-  vRe('TapePost_', '_store\\.zip（67 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 68 文件', listing.pre_submit_checklist.some((x) =>
+  vRe('TapePost_', '_store\\.zip（68 文件').test(x)));
 ok('发布清单新增页面扫描浮层核对项', listing.pre_submit_checklist.some((x) =>
   /页面内扫描浮层/.test(x) && /绝不自动取F/.test(x)));
 ok('发布清单新增F注分析核对项', listing.pre_submit_checklist.some((x) =>
@@ -194,8 +194,8 @@ ok('上架资料保留 1.5.26 增长计划段，以及高亮 / DOM 兼容 / ERRO
   /MutationObserver/.test(D('1.5.25')) &&
   /findUserCells\(\)/.test(D('1.5.24')) &&
   /Unchecked runtime\.lastError/.test(D('1.5.23')));
-ok('上架资料首条为 ' + CUR + ' 悬浮资料卡（HoverCard）星级右移 / 不显示粉丝标签说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
-  /悬浮资料卡/.test(D(CUR)) && /HoverCard/.test(D(CUR)) && /星级/.test(D(CUR)) && /粉丝/.test(D(CUR)) && /本机/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
+ok('上架资料首条为 ' + CUR + ' 成员类别 / 关键词标注说明，保留 1.5.40 热点 / 1.5.39 智能互动 / 1.5.38 今日热点与 1.5.36 更名 / 1.5.30 / 1.5.28 历史特性',
+  /类别/.test(D(CUR)) && /关键词/.test(D(CUR)) && /member-tags/.test(D(CUR)) && /本机/.test(D(CUR)) && /68 文件/.test(D(CUR)) && /趋势词/.test(D('1.5.40')) && /浏览增速/.test(D('1.5.40')) &&
   /上下文评论/.test(D('1.5.39')) && /三模式/.test(D('1.5.39')) && /五维策略/.test(D('1.5.39')) &&
   /不新增固定权限/.test(D('1.5.39')) && /题材/.test(D('1.5.38')) &&
   /产品更名为/.test(D('1.5.36')) &&
@@ -496,7 +496,7 @@ if (fs.existsSync(zipPath)) {
     off = start + csize;
   }
   const names = Object.keys(entries);
-  eq('商店包 67 文件（1.5.71 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 67);
+  eq('商店包 68 文件（1.5.76 新增 member-tags.js；1.5.71 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 68);
   ok('全部新增运行时文件都进包', NEW_FILES.concat(OVERLAY_FILES, GROWTH_FILES, HOT_FILES, CTX_FILES).every((f) => names.includes(f)));
   ok('测试脚本不进包', names.every((n) => !n.startsWith('test-')));
   ok('根目录即 manifest.json', names.includes('manifest.json'));

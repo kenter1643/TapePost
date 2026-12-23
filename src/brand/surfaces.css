@@ -174,6 +174,26 @@ body.tp-app{
   border-color:rgba(255,214,138,.85)!important;
   box-shadow:0 2px 7px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16)!important;
 }
+/* 1.5.76：X 账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注；有粉丝胶囊时排在它下面） */
+.tp-fire-host > .tp-fire-tags{
+  position:absolute!important;left:50%!important;top:calc(100% + 11px)!important;transform:translateX(-50%)!important;
+  z-index:4!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+  box-sizing:border-box!important;max-width:122px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;pointer-events:none!important;
+  padding:0 5px!important;height:14px!important;border-radius:999px!important;
+  border:1px solid rgba(170,210,255,.55)!important;
+  background:linear-gradient(180deg,rgba(30,41,59,.96) 0%,rgba(15,20,31,.97) 100%)!important;
+  color:#dbe9ff!important;font:800 8.5px/12px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
+  letter-spacing:.1px!important;text-shadow:0 1px 1px rgba(0,0,0,.45)!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.12)!important;
+}
+.tp-fire-host > .tp-fire-tags::before{
+  content:""!important;flex:none!important;width:5px!important;height:5px!important;border-radius:50%!important;
+  background:var(--tp-cat,#9aa4b2)!important;box-shadow:0 0 4px var(--tp-cat,#9aa4b2)!important;
+}
+.tp-fire-host > .tp-fire-fans + .tp-fire-tags{top:calc(100% + 27px)!important}
+/* 给带标签的 X 账号列表行留出下方空间，避免标签压到下一行 */
+[data-testid="UserCell"]:has(.tp-fire-tags){padding-bottom:48px!important}
+.tp-fire-host > .tp-fire-tags[data-size="profile"]{top:auto!important;bottom:-29px!important;height:18px!important;max-width:150px!important;padding:0 8px!important;font-size:10px!important;line-height:16px!important}
 .tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1

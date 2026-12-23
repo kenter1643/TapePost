@@ -95,3 +95,24 @@ test('1.5.74 follower count uses k / 万 units', () => {
   assert.match(src, /\+ 'k粉'/);
   assert.match(src, /\+ '万粉'/);
 });
+
+// 1.5.76：X 账号列表（UserCell）里头像下方显示成员的类别与关键词（本机标注，可在成员管理页改）
+test('1.5.76 member category and keyword labels under list avatars', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
+  const iso = manifest.content_scripts[2].js;
+  assert.match(src, /const tagKey = 'tpMemberTagsV1'/);
+  assert.match(src, /const tagApi = globalThis\.TapeMemberTags/);
+  assert.match(src, /\[data-testid="UserCell"\]/);
+  assert.match(src, /const tagInfo = member && inList && tagApi \? tagApi\.meta\(handle, tagStore\[handle\]\) : null/);
+  assert.match(src, /old\.dataset\.tags === tagText/);
+  assert.match(src, /tag\.className = 'tp-fire-tags'/);
+  assert.match(src, /tag\.dataset\.cat = tagInfo\.category/);
+  assert.match(src, /host\.querySelector\(':scope > \.tp-fire-tags'\)\?\.remove\(\)/);
+  assert.match(src, /changes\[tagKey\]/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-tags\{/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-fans \+ \.tp-fire-tags\{top:calc\(100% \+ 27px\)!important\}/);
+  assert.match(css, /\[data-testid="UserCell"\]:has\(\.tp-fire-tags\)\{padding-bottom:48px!important\}/);
+  assert.ok(iso.includes('member-tags.js') && iso.indexOf('member-tags.js') < iso.indexOf('avatar-fire.js'));
+});

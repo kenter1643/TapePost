@@ -5,11 +5,19 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.75**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.75_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件（与 1.5.74 文件清单一致；1.5.75 只更新悬浮资料卡内的头像显示（不显示粉丝标签、星级移到头像右侧）与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.76**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.76_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：68 文件（较 1.5.75 新增 `member-tags.js`：成员类别 / 关键词标注规则；1.5.76 只新增这一个运行时文件，其余文件清单与 1.5.75 一致）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.76：给成员名单加「类别 + 关键词」自动标注（头像下面就能看到）
+
+- **能做什么**：给 TapeOut 名单里的 70 位成员按账号名与本机规则自动归类并打关键词，例如 `TapeOut 生态`（`TapeOutWorld` → `#TapeOut #World`、`BEMGoGoGo` → `#BEM`、`TapeOutScan` → `#TapeOut #Scan`）、`社区建设者`（文章里点名的 21 位，如 `BruceBlue`、`YikunChen1983`）、`AI / Agent`（`FirstoAI` → `#AI`、`stave_aibot` → `#AI #Bot`）、`项目 / 协议`（`ToshProtocol` → `#Protocol`）、`Web3 / 加密`（`SohanBTC` → `#BTC`、`0xManner` → `#0x`、`SamDegenX` → `#Degen`）、其余归 `社区成员`（如 `icp_chinese` → `#中文`）。
+- **成员管理页（`members.html`）**：名单改成头像卡片——本地生成的字母头像下面直接显示**类别胶囊 + 关键词小标签**；顶部新增类别筛选（全部 / 生态 / 建设者 / AI / 项目 / Web3 / 成员，带人数），搜索框同时匹配账号、类别与关键词；每张卡片有「改标注」可改类别、补 / 删关键词，或「恢复自动」；标注只存本机 `tpMemberTagsV1`，不联网、不新增请求。
+- **X 账号列表（UserCell：关注 / 粉丝 / 搜索 / 推荐关注等列表）**：名单里的成员头像下方、粉丝胶囊之下会显示一枚深色小标签，如 `生态｜TapeOut·World`，不同类别用不同颜色圆点区分；带标签的列表行会在底部多留 48px 空白，避免压到下一行头像；鼠标悬停资料卡里不显示（避免压名字），普通信息流不额外加标签；标签只在本机用同一份规则与标注渲染，不读取额外页面数据、不发送任何数据。
+- **边界变化**：新增 1 个运行时文件 `member-tags.js`（商店包 67 → 68 文件；第三段 content_scripts 在 `avatar-fire.js` 前加载它），9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener 均不变；新增本机存储键 `tpMemberTagsV1`（只存用户手动改过的类别 / 关键词）；不新增请求、外发或第三方接收方，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → 打开「BEM 帽子 · TapeOut 成员管理」：卡片头像下方有类别与关键词，可筛选、搜索「TapeOut」「AI」等关键词，点「改标注」可改；再到 x.com 关注 / 粉丝列表，名单成员头像下方在粉丝数之下显示 `类别｜关键词` 小标签。
 
 ### 1.5.75：悬浮资料卡里不压名字——粉丝数不显示 · 星级移到头像右侧
 

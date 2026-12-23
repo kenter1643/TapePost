@@ -55,33 +55,167 @@
   }
   const el = id => document.getElementById(id);
   const status = message => {el('status').textContent = message;};
+  const Tags = globalThis.TapeMemberTags;
+  const tagKey = Tags ? Tags.KEY : 'tpMemberTagsV1';
   let roster = [];
+  let storedTags = {};
+  let catFilter = 'all';
+  let editing = null;
+
+  function tagOf(handle) {
+    return Tags ? Tags.meta(handle, storedTags[handle])
+      : {handle, category:'member', label:'成员', full:'社区成员', color:'#9aa4b2', hint:'', keywords:[], auto:true};
+  }
+  function initials(handle) {
+    return (handle.replace(/[^a-z0-9]/gi, '').slice(0, 2) || '?').toUpperCase();
+  }
+  function renderCats(all) {
+    const box = el('cats');
+    if (!box || !Tags) return;
+    const counts = new Map();
+    all.forEach(h => { const id = tagOf(h).category; counts.set(id, (counts.get(id) || 0) + 1); });
+    const items = [['all', '全部', all.length]].concat(
+      Tags.CATEGORIES.filter(c => counts.get(c.id)).map(c => [c.id, c.full, counts.get(c.id)]));
+    box.replaceChildren(...items.map(([id, label, count]) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'cat-chip' + (catFilter === id ? ' is-on' : '');
+      chip.dataset.cat = id;
+      chip.setAttribute('aria-pressed', catFilter === id ? 'true' : 'false');
+      chip.textContent = label + ' ' + count;
+      chip.onclick = () => {catFilter = id; render(roster);};
+      return chip;
+    }));
+  }
+  function openEditor(handle, card) {
+    if (!Tags) return;
+    const t = tagOf(handle);
+    const form = document.createElement('form');
+    form.className = 'tag-editor';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', '类别 @' + handle);
+    Tags.CATEGORIES.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.full;
+      if (c.id === t.category) opt.selected = true;
+      sel.append(opt);
+    });
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = t.keywords.join(' ');
+    input.placeholder = '关键词，用空格或逗号分隔';
+    input.setAttribute('aria-label', '关键词 @' + handle);
+    const save = document.createElement('button');
+    save.type = 'submit'; save.textContent = '保存标注';
+    const reset = document.createElement('button');
+    reset.type = 'button'; reset.textContent = '恢复自动';
+    reset.onclick = async () => {
+      try {
+        storedTags = await Tags.edit(handle, null);
+        editing = null;
+        render(roster);
+        status('已恢复自动分类 @' + handle);
+      } catch (e) {status(e.message);}
+    };
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = '取消';
+    cancel.onclick = () => {editing = null; render(roster);};
+    form.onsubmit = async event => {
+      event.preventDefault();
+      try {
+        storedTags = await Tags.edit(handle, {category: sel.value, keywords: input.value});
+        editing = null;
+        render(roster);
+        status('已保存标注 @' + handle);
+      } catch (e) {status(e.message);}
+    };
+    form.append(sel, input, save, reset, cancel);
+    card.append(form);
+    input.focus();
+  }
   function render(handles) {
     roster = handles;
-    el('total').textContent = handles.length+' 位';
-    const query = el('filter').value.trim().replace(/^@/,'').toLowerCase();
-    const cards = handles.filter(h=>h.includes(query)).sort().map(handle => {
+    el('total').textContent = handles.length + ' 位';
+    renderCats(handles);
+    const query = el('filter').value.trim().replace(/^@/, '').toLowerCase();
+    const cards = handles.filter(handle => {
+      const t = tagOf(handle);
+      if (catFilter !== 'all' && t.category !== catFilter) return false;
+      if (!query) return true;
+      return handle.includes(query) || t.full.toLowerCase().includes(query) ||
+        t.label.toLowerCase().includes(query) || t.keywords.some(k => k.toLowerCase().includes(query));
+    }).sort().map(handle => {
+      const t = tagOf(handle);
       const row = document.createElement('li');
+      row.className = 'member-card';
+      row.dataset.cat = t.category;
+      row.style.setProperty('--cat', t.color);
       const link = document.createElement('a');
-      link.href = 'https://x.com/'+encodeURIComponent(handle);
+      link.className = 'm-link';
+      link.href = 'https://x.com/' + encodeURIComponent(handle);
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = '@'+handle;
+      link.textContent = '@' + handle;
+      const avatar = document.createElement('span');
+      avatar.className = 'm-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = initials(handle);
+      const marks = document.createElement('div');
+      marks.className = 'm-marks';
+      const cat = document.createElement('span');
+      cat.className = 'm-cat';
+      cat.title = t.hint || t.full;
+      cat.textContent = t.full;
+      const kws = document.createElement('span');
+      kws.className = 'm-kws';
+      if (t.keywords.length) {
+        t.keywords.forEach(k => {
+          const kk = document.createElement('span');
+          kk.className = 'm-kw';
+          kk.textContent = '#' + k;
+          kws.append(kk);
+        });
+      } else {
+        const kk = document.createElement('span');
+        kk.className = 'm-kw is-empty';
+        kk.textContent = '未标注关键词';
+        kws.append(kk);
+      }
+      marks.append(cat, kws);
+      const actions = document.createElement('div');
+      actions.className = 'm-actions';
+      if (Tags) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.textContent = '改标注';
+        editBtn.setAttribute('aria-label', '改标注 @' + handle);
+        editBtn.onclick = () => {editing = handle; render(roster);};
+        actions.append(editBtn);
+      }
       const remove = document.createElement('button');
       remove.textContent = '移除';
-      remove.setAttribute('aria-label','移除 @'+handle);
+      remove.setAttribute('aria-label', '移除 @' + handle);
       remove.onclick = async () => {
         try {
-          const {after} = await edit(list => list.filter(h=>h!==handle));
+          const {after} = await edit(list => list.filter(h => h !== handle));
           render(after);
-          status('已移除 @'+handle);
-        } catch(e) {status(e.message);}
+          status('已移除 @' + handle);
+        } catch (e) {status(e.message);}
       };
-      row.append(link,remove);
+      actions.append(remove);
+      row.append(avatar, link, marks, actions);
+      if (editing === handle) openEditor(handle, row);
       return row;
     });
     el('list').replaceChildren(...cards);
-    el('empty').hidden = cards.length>0;
+    el('empty').hidden = cards.length > 0;
+  }
+  if (Tags) {
+    chrome.storage.local.get(tagKey).then(store => {
+      storedTags = store[tagKey] || {};
+      render(roster);
+    }).catch(() => {});
   }
   el('filter').oninput = () => render(roster);
   el('file').onchange = async event => {
@@ -107,7 +241,9 @@
     } catch(e) {status(e.message);}
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
-    if (area==='local' && changes[key]) render(changes[key].newValue||[]);
+    if (area!=='local') return;
+    if (changes[key]) render(changes[key].newValue||[]);
+    if (changes[tagKey]) {storedTags = changes[tagKey].newValue||{}; render(roster);}
   });
   edit().then(({after})=>render(after)).catch(e=>status(e.message));
 })();

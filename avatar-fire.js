@@ -41,10 +41,10 @@
     return el;
   };
 
-  function ring(tier, member = false, size = 'feed', fans = '', inCard = false) {
+  function ring(tier, member = false, size = 'feed', fans = '', inCard = false, tags = '') {
     const {min, level, seconds} = tier || {min:'unknown',level:0,seconds:0};
     const [ink, mid, hot, highlight] = colors[level];
-    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, 'data-card':inCard ? '1' : '0', viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
+    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, 'data-card':inCard ? '1' : '0', 'data-tags':tags, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
     const circle = (r, stroke, width, extra={}) =>
       art.append(svg('circle', {cx:20,cy:20,r,fill:'none',stroke,'stroke-width':width,...extra}));
     if (member) {
@@ -217,7 +217,10 @@
 
   const counts = new Map();
   const memberKey = 'tpTapeOutMembersV1';
+  const tagKey = 'tpMemberTagsV1';
+  const tagApi = globalThis.TapeMemberTags;
   let members = new Set();
+  let tagStore = {};
   function setMembers(handles) {
     members = new Set(Array.isArray(handles) ? handles : []);
     schedule();
@@ -356,22 +359,29 @@
       const inCard = !!host.closest?.('[data-testid="HoverCard"],[data-testid="hoverCard"]');
       const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
       const fans = inCard ? '' : fmtFans(total);
+      // 1.5.76：X 的账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注）
+      const inList = !inCard && !!host.closest?.('[data-testid="UserCell"]');
+      const tagInfo = member && inList && tagApi ? tagApi.meta(handle, tagStore[handle]) : null;
+      const tagText = tagInfo ? tagInfo.label + (tagInfo.keywords.length ? '｜' + tagInfo.keywords.slice(0,2).join('·') : '') : '';
       const old = host.querySelector(':scope > .tp-avatar-fire');
       const oldFans = host.querySelector(':scope > .tp-fire-fans');
       const oldStars = host.querySelector(':scope > .tp-card-stars');
+      const oldTags = host.querySelector(':scope > .tp-fire-tags');
       const tier = tiers.findLast(t => total != null && total >= t.min);
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
           old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
-          old.dataset.card === (inCard ? '1' : '0')) {
-        if (!fans || (oldFans && oldFans.textContent === fans)) continue;
+          old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === tagText) {
+        if ((!fans || (oldFans && oldFans.textContent === fans)) &&
+            (!tagText || (oldTags && oldTags.textContent === tagText))) continue;
       }
       old?.remove();
       oldFans?.remove();
       oldStars?.remove();
+      oldTags?.remove();
       host.classList.toggle('tp-fire-host', !!tier || member);
       if (tier || member) {
         if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
-        host.append(ring(tier,member,size,fans,inCard));
+        host.append(ring(tier,member,size,fans,inCard,tagText));
         // 1.5.75：悬浮资料卡里头像右侧显示星级（不压名字）
         if (inCard && tier) host.append(cardStars(tier));
         // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）；1.5.75 起悬浮资料卡里不显示
@@ -381,6 +391,16 @@
           label.dataset.size = size === 'feed' ? 'feed' : 'profile';
           label.textContent = fans;
           host.append(label);
+        }
+        if (tagInfo) {
+          const tag = document.createElement('span');
+          tag.className = 'tp-fire-tags';
+          tag.dataset.size = size === 'feed' ? 'feed' : 'profile';
+          tag.dataset.cat = tagInfo.category;
+          tag.style.setProperty('--tp-cat', tagInfo.color);
+          tag.title = tagInfo.full + (tagInfo.keywords.length ? '：' + tagInfo.keywords.join('、') : '');
+          tag.textContent = tagText;
+          host.append(tag);
         }
       } else {
         host.classList.remove('tp-fire-pos');
@@ -417,6 +437,7 @@
         host.querySelector(':scope > .tp-avatar-fire')?.remove();
         host.querySelector(':scope > .tp-fire-fans')?.remove();
         host.querySelector(':scope > .tp-card-stars')?.remove();
+        host.querySelector(':scope > .tp-fire-tags')?.remove();
         host.classList.remove('tp-fire-host','tp-fire-pos');
       });
     }
@@ -440,10 +461,11 @@
   window.addEventListener('resize',schedule);
   window.addEventListener('popstate',schedule);
   window.navigation?.addEventListener('navigatesuccess',schedule);
-  chrome.storage.local?.get(memberKey).then(s=>setMembers(s[memberKey])).catch(()=>{});
+  chrome.storage.local?.get([memberKey,tagKey]).then(s=>{tagStore = s[tagKey] || {}; setMembers(s[memberKey]);}).catch(()=>{});
   chrome.storage.sync.get(['xAvatarFire']).then(s => toggle(s.xAvatarFire !== false)).catch(() => toggle(false));
   chrome.storage.onChanged.addListener((changes,area) => {
     if (area==='local' && changes[memberKey]) setMembers(changes[memberKey].newValue);
+    if (area==='local' && changes[tagKey]) {tagStore = changes[tagKey].newValue || {}; schedule();}
     if (area === 'sync' && changes.xAvatarFire) toggle(changes.xAvatarFire.newValue !== false);
   });
 })();

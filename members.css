@@ -17,3 +17,24 @@ footer{flex-wrap:wrap}#merge{margin-left:auto;background:#ff832b;color:#261402;f
 output{display:block;margin-top:8px;overflow-wrap:anywhere}
 ul{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:0 25px}
 li{border-top:1px solid #373436;padding:10px 0}li button{padding:3px 9px;font-size:13px}
+
+/* 1.5.76：成员卡片（头像下面显示类别与关键词） */
+.tag-hint{font-size:12px;color:#a7a2a0;margin:2px 0 10px}
+.cat-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.cat-chip{font-size:12px;line-height:1.5;padding:4px 10px;border-radius:999px;background:#19191c;border:1px solid #3b3534;color:#c8c4c2;cursor:pointer}
+.cat-chip:hover{border-color:#ff973a;color:#fff6ed}
+.cat-chip.is-on{background:#ff832b;border-color:#ff832b;color:#261402;font-weight:800}
+ul#list{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
+li.member-card{display:grid;justify-items:center;gap:6px;border:1px solid #373436;border-radius:16px;padding:14px 12px 12px;background:#1b1b1f;text-align:center;min-width:0}
+.m-avatar{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 17px/1 system-ui;color:#1a0f0a;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.55),transparent 58%),var(--cat,#9aa4b2);border:2px solid var(--cat,#9aa4b2);box-shadow:0 0 0 2px #0e0e11,0 4px 12px rgba(0,0,0,.35)}
+.m-link{color:#ffac62;font-weight:700;font-size:13px;word-break:break-all}
+.m-marks{display:grid;gap:5px;justify-items:center;width:100%}
+.m-cat{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:800;color:#120d18;background:var(--cat,#9aa4b2)}
+.m-kws{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:18px}
+.m-kw{font-size:10.5px;line-height:1.5;padding:1px 7px;border-radius:999px;background:#26262c;border:1px solid #403a45;color:#d9d4ce}
+.m-kw.is-empty{opacity:.55;border-style:dashed}
+.m-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+.m-actions button{font-size:12px;padding:3px 9px}
+.tag-editor{grid-column:1/-1;display:grid;gap:6px;width:100%;margin-top:6px;padding-top:8px;border-top:1px dashed #373436;text-align:left}
+.tag-editor select,.tag-editor input{width:100%;font-size:12px;padding:5px 8px;border-radius:8px}
+.tag-editor button{font-size:12px;padding:4px 8px}
