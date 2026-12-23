@@ -191,3 +191,14 @@ test('1.5.83 bio is collected from on-page UserDescription and passed into tags'
   assert.match(src, /bios\.set\(handle, text\)/);
   assert.match(src, /bios\.get\(handle\) \|\| ''/);
 });
+
+// 1.5.84：标签底色实色化——类别与关键词胶囊都用各自颜色的实色渐变底 + 白字
+test('1.5.84 tag capsules use solid colour gradient backgrounds with white text', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  const mem = fs.readFileSync(path.join(__dirname, '..', 'members.css'), 'utf8');
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-cat\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-cat,#9aa4b2\) 92%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-cat,#9aa4b2\) 70%,#000000\) 100%\)/);
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-kw\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-kw,#60a5fa\) 90%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-kw,#60a5fa\) 68%,#000000\) 100%\)/);
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-kw\{[^}]*color:#ffffff!important/);
+  assert.match(css, /\.tp-fire-tags\[data-cat="user"\] > \.tp-tag-cat\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-cat,#8b93a1\) 86%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-cat,#8b93a1\) 62%,#000000\) 100%\)/);
+  assert.match(mem, /\.m-kw\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-kw,#9aa4b2\) 90%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-kw,#9aa4b2\) 68%,#000000\) 100%\)[^}]*color:#fff/);
+});

@@ -207,16 +207,18 @@ body.tp-app{
   text-shadow:0 1px 1px rgba(0,0,0,.45)!important;
 }
 .tp-fire-tags > .tp-tag-cat{
-  border:1px solid var(--tp-cat,#9aa4b2)!important;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--tp-cat,#9aa4b2) 44%,#10161f) 0%,color-mix(in srgb,var(--tp-cat,#9aa4b2) 20%,#0b1018) 100%)!important;
-  color:#fff!important;
-  box-shadow:0 1px 4px rgba(0,0,0,.34),0 0 7px color-mix(in srgb,var(--tp-cat,#9aa4b2) 38%,transparent),inset 0 1px 0 rgba(255,255,255,.22)!important;
+  border:1px solid color-mix(in srgb,var(--tp-cat,#9aa4b2) 74%,#ffffff)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tp-cat,#9aa4b2) 92%,#ffffff) 0%,color-mix(in srgb,var(--tp-cat,#9aa4b2) 70%,#000000) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.5)!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.32),0 0 7px color-mix(in srgb,var(--tp-cat,#9aa4b2) 42%,transparent),inset 0 1px 0 rgba(255,255,255,.3)!important;
 }
 .tp-fire-tags > .tp-tag-kw{
-  border:1px solid color-mix(in srgb,var(--tp-kw,#60a5fa) 66%,transparent)!important;
-  background:color-mix(in srgb,var(--tp-kw,#60a5fa) 18%,#0b1018)!important;
-  color:var(--tp-kw,#60a5fa)!important;
-  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08)!important;
+  border:1px solid color-mix(in srgb,var(--tp-kw,#60a5fa) 76%,#ffffff)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tp-kw,#60a5fa) 90%,#ffffff) 0%,color-mix(in srgb,var(--tp-kw,#60a5fa) 68%,#000000) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.5)!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.3),0 0 6px color-mix(in srgb,var(--tp-kw,#60a5fa) 30%,transparent),inset 0 1px 0 rgba(255,255,255,.28)!important;
 }
 /* 头像下（列表 / 主页）：绝对定位居中，宽度随胶囊内容自适应；有粉丝胶囊时排在它下面 */
 .tp-fire-host > .tp-fire-tags{
@@ -229,12 +231,12 @@ body.tp-app{
 [data-testid="UserCell"]:has(.tp-fire-tags){padding-bottom:48px!important}
 .tp-fire-host > .tp-fire-tags[data-size="profile"]{top:auto!important;bottom:-29px!important}
 .tp-fire-host > .tp-fire-tags[data-size="profile"] > .tp-tag{height:18px!important;padding:0 9px!important;font-size:10px!important;line-height:16px!important}
-/* 普通用户：类别胶囊灰色中性，关键词照常各自配色 */
+/* 普通用户：类别胶囊保持通透灰底（与彩色胶囊同款渐变，但不再加亮） */
 .tp-fire-tags[data-cat="user"] > .tp-tag-cat{
-  border-color:rgba(180,188,200,.55)!important;
-  background:linear-gradient(180deg,rgba(58,64,78,.96) 0%,rgba(28,32,42,.97) 100%)!important;
-  color:#c9d2de!important;
-  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)!important;
+  border-color:color-mix(in srgb,var(--tp-cat,#8b93a1) 66%,#ffffff)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tp-cat,#8b93a1) 86%,#ffffff) 0%,color-mix(in srgb,var(--tp-cat,#8b93a1) 62%,#000000) 100%)!important;
+  color:#ffffff!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.26)!important;
 }
 /* 1.5.80：信息流帖子作者名字行标签（@handle 后）——各胶囊独立、随字数变长，不占额外行高 */
 .tp-fire-tags[data-place="name"]{
