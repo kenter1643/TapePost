@@ -228,7 +228,7 @@ ok('1.5.72：浏览量未增长不记点', f1.length === 1);
 f1 = Core.flowAppend(f1, NOW + 3 * FM, 1600);
 ok('1.5.72：2 分钟后新增样本点', f1.length === 2 && f1[1][0] === NOW + 3 * FM && f1[1][1] === 1600);
 eq('1.5.72：flowRate 按每小时新增浏览算（3 分钟 +300 = 6000/h）', Core.flowRate(f1, NOW + 3 * FM), 6000);
-eq('1.5.72：flowTier 档位分界', [0, 199, 200, 1999, 2000, 19999, 20000].map(Core.flowTier).join(','), 'still,trickle,flow,flow,fast,fast,blast');
+eq('1.5.72 / 1.5.77：flowTier 档位分界（≤500 不启动特效，>500 起流）', [0, 1, 500, 501, 2499, 2500, 11999, 12000].map(Core.flowTier).join(','), 'still,trickle,trickle,flow,flow,fast,fast,blast');
 eq('1.5.72：窗口不足 10 分钟向前补参照点（10 分钟 +1500 = 9000/h）', Core.flowRate([[NOW, 1000], [NOW + 3 * FM, 1600], [NOW + 10 * FM, 2500]], NOW + 10 * FM), 9000);
 eq('1.5.72：60 分钟窗口外旧点不参与（30 分钟 +1500 = 3000/h）', Core.flowRate([[NOW - 120 * FM, 100], [NOW - 30 * FM, 1000], [NOW, 2500]], NOW), 3000);
 eq('1.5.72：最新样本超过 45 分钟视为过期返回 0', Core.flowRate(f1, NOW + 3 * FM + 46 * FM), 0);
@@ -262,7 +262,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.76', CUR, '1.5.76');
+eq('manifest 版本 1.5.77', CUR, '1.5.77');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -291,7 +291,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.76'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.77'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -352,10 +352,16 @@ ok('1.5.76：成员类别 / 关键词标注（member-tags 规则 + 成员页卡�
   /tagApi = globalThis\.TapeMemberTags/.test(read('avatar-fire.js')) && /\[data-testid="UserCell"\]/.test(read('avatar-fire.js')) && /tp-fire-tags/.test(read('avatar-fire.js')) &&
   /\.tp-fire-host > \.tp-fire-tags\{/.test(read('tapepost.css')) && /\.tp-fire-host > \.tp-fire-fans \+ \.tp-fire-tags/.test(read('tapepost.css')) &&
   /member-tags\.js/.test(JSON.stringify(manifest.content_scripts[2].js)) && /m-avatar/.test(read('members.css')));
+ok('1.5.77：流速 >500/h 才启动红光特效、越大越鲜红越快（x-enhance / hot-core / CSS）',
+  /function wbxFlowGlow/.test(read('content.js')) && /n <= 500\) return 'trickle'/.test(read('content.js')) && /n <= 500\) return 0/.test(read('content.js')) &&
+  /function wbxFlowDur/.test(read('content.js')) && /--wbx-vglow/.test(read('content.js')) && /--wbx-vgb/.test(read('content.js')) && /--wbx-vpulse/.test(read('content.js')) &&
+  /\[data-flow="flow"\]::before/.test(read('tapepost.css')) && /--wbx-vglow/.test(read('tapepost.css')) && /--wbx-vpulse/.test(read('tapepost.css')) &&
+  /calc\(var\(--wbx-vgb/.test(read('tapepost.css')) && /tiers: \[500, 2500, 12000\]/.test(read('hot-core.js')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.76 成员类别 / 关键词标注说明 + 保留 1.5.75 / 1.5.74 / 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.76') &&
-  /类别/.test(listing.detailed_description[0]) && /关键词/.test(listing.detailed_description[0]) && /tpMemberTagsV1/.test(listing.detailed_description[0]) && /68 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.77 流速红光特效说明 + 保留 1.5.76 / 1.5.75 / 1.5.74 / 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.77') &&
+  /500/.test(listing.detailed_description[0]) && /鲜红/.test(listing.detailed_description[0]) && /68 文件/.test(listing.detailed_description[0]) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.76')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.75')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.74')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.73')) &&
@@ -370,12 +376,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.76 包 / 68 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.76_store\.zip（68 文件/.test(x)));
+ok('发布清单指向 1.5.77 包 / 68 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.77_store\.zip（68 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.76', /适用版本：1\.5\.76/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.77', /适用版本：1\.5\.77/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -384,7 +390,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.76 / V2.0 / 今日热点章节', /version: 1\.5\.76/.test(tut) && /适用版本：\*\*v1\.5\.76\*\*/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.77 / V2.0 / 今日热点章节', /version: 1\.5\.77/.test(tut) && /适用版本：\*\*v1\.5\.77\*\*/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 

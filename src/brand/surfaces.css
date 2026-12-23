@@ -126,8 +126,9 @@ body.tp-app{
  * 底色 = 浏览量 + 互动（浅灰 → 粉 → 鲜红，上亮下深釉面渐变 + 细边 + 柔和投影）；
  * 左侧眼睛图标 + 数字表示「有多少」；右侧速度胶囊 ↑/≈…/h 表示「涨得多快」：
  *   · 实时流速（≥2 个样本）用 ↑，均速参考（按发帖时长均摊）用 ≈，颜色更淡；
- *   · 流速越大光带扫得越快（--wbx-vdur 越短）、越亮（--wbx-vshine 透明度越高），
- *     疾速加火色外发光，炽爆再加脉冲光环；无数据时保持静止。 */
+ *   · 1.5.77：流速 >500/h 才启动红光特效（trickle ≤500 只有速度胶囊、不闪）；
+ *     越大越鲜红（--wbx-vglow 橙→鲜红）、光晕越大（--wbx-vgb）、流光与脉冲越快
+ *     （--wbx-vdur / --wbx-vpulse）；无数据时保持静止。 */
 .wbx-x-views[data-wbx-ramp="1"]{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;overflow:hidden;isolation:isolate;color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,#e8ebee);border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);text-shadow:var(--wbx-vts,none);transition:color .2s ease,border-color .2s ease,box-shadow .2s ease}
 .wbx-x-views[data-wbx-ramp="1"] .wbx-vico{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;opacity:.86}
 .wbx-x-views[data-wbx-ramp="1"] .wbx-vico svg{display:block}
@@ -137,12 +138,15 @@ body.tp-app{
 .wbx-x-views[data-wbx-ramp="1"]:not([data-flow="still"]) .wbx-vrate{display:inline-flex}
 .wbx-x-views[data-wbx-ramp="1"][data-flow="still"]{padding-right:7px}
 .wbx-x-views[data-wbx-flow="1"]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 28%,var(--wbx-vshine,transparent) 48%,rgba(255,255,255,.22) 52%,transparent 72%);background-size:240% 100%;background-repeat:no-repeat;background-position:130% 0}
-.wbx-x-views[data-wbx-flow="1"]:not([data-flow="still"])::before{animation:wbxFlowSweep var(--wbx-vdur,3s) linear infinite}
+/* 1.5.77：>500/h（flow / fast / blast 档）才扫光；trickle / still 不扫也不亮 */
+.wbx-x-views[data-wbx-flow="1"][data-flow="flow"]::before,
+.wbx-x-views[data-wbx-flow="1"][data-flow="fast"]::before,
+.wbx-x-views[data-wbx-flow="1"][data-flow="blast"]::before{animation:wbxFlowSweep var(--wbx-vdur,3s) linear infinite}
 @keyframes wbxFlowSweep{0%{background-position:130% 0}100%{background-position:-130% 0}}
-.wbx-x-views[data-wbx-flow="1"][data-flow="flow"]{box-shadow:var(--wbx-vsh,none),0 0 6px rgba(255,126,58,.16)}
-.wbx-x-views[data-wbx-flow="1"][data-flow="fast"]{box-shadow:var(--wbx-vsh,none),0 0 9px rgba(255,96,30,.42)}
-.wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5);animation:wbxFlowPulse calc(var(--wbx-vdur,.6s) * 2.6) ease-out infinite}
-@keyframes wbxFlowPulse{0%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,.48)}70%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.35),0 0 0 4px rgba(255,96,30,0)}100%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,0)}}
+.wbx-x-views[data-wbx-flow="1"][data-flow="flow"],
+.wbx-x-views[data-wbx-flow="1"][data-flow="fast"]{box-shadow:var(--wbx-vsh,none),0 0 calc(var(--wbx-vgb,6) * 1px) var(--wbx-vglow,rgba(255,126,58,.2))}
+.wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{box-shadow:var(--wbx-vsh,none),0 0 calc(var(--wbx-vgb,10) * 1px) var(--wbx-vglow,rgba(255,42,30,.5));animation:wbxFlowPulse var(--wbx-vpulse,.8s) ease-out infinite}
+@keyframes wbxFlowPulse{0%{box-shadow:var(--wbx-vsh,none),0 0 calc(var(--wbx-vgb,10) * 1px) var(--wbx-vglow,rgba(255,42,30,.5)),0 0 0 0 rgba(255,38,26,.5)}70%{box-shadow:var(--wbx-vsh,none),0 0 calc(var(--wbx-vgb,10) * 1px) var(--wbx-vglow,rgba(255,42,30,.36)),0 0 0 4px rgba(255,38,26,0)}100%{box-shadow:var(--wbx-vsh,none),0 0 calc(var(--wbx-vgb,10) * 1px) var(--wbx-vglow,rgba(255,42,30,.5)),0 0 0 0 rgba(255,38,26,0)}}
 @media (prefers-reduced-motion: reduce){
   .wbx-x-views[data-wbx-flow="1"]::before{animation:none!important;background-position:50% 0;opacity:.5}
   .wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{animation:none!important}
