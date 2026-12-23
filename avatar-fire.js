@@ -344,6 +344,26 @@
     return hosts;
   }
   let enabled = false, pending = false;
+  const nameTags = new WeakMap();
+  // 1.5.80：在信息流帖子作者名字行里找本账号的链接（@handle 链接后插标签）
+  function nameAnchor(tweet, handle) {
+    const h = handle.toLowerCase();
+    for (const a of tweet.querySelectorAll('[data-testid="User-Name"] a[href]')) {
+      let p = '';
+      try { p = new URL(a.getAttribute('href') || '', location.origin).pathname.toLowerCase(); } catch (e) {}
+      if (p === '/' + h || p === '/' + h + '/') return a;
+    }
+    return null;
+  }
+  function newTag(tagInfo, tagText) {
+    const tag = document.createElement('span');
+    tag.className = 'tp-fire-tags';
+    tag.dataset.cat = tagInfo.category;
+    tag.style.setProperty('--tp-cat', tagInfo.color);
+    tag.title = tagInfo.full + (tagInfo.keywords.length ? '：' + tagInfo.keywords.join('、') : '');
+    tag.textContent = tagText;
+    return tag;
+  }
   function paint() {
     pending = false;
     if (!enabled) return;
@@ -352,6 +372,7 @@
     for (const host of document.querySelectorAll('.tp-fire-host')) {
       if (!hosts.has(host)) hosts.set(host,null);
     }
+    const liveNameTags = new Set();
     for (const [host,handle] of hosts) {
       const size = sizes.get(host);
       const member = members.has(handle);
@@ -359,20 +380,58 @@
       const inCard = !!host.closest?.('[data-testid="HoverCard"],[data-testid="hoverCard"]');
       const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
       const fans = inCard ? '' : fmtFans(total);
-      // 1.5.76：X 的账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注）
+      // 1.5.76：X 账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注）
       const inList = !inCard && !!host.closest?.('[data-testid="UserCell"]');
-      const tagInfo = member && inList && tagApi ? tagApi.meta(handle, tagStore[handle]) : null;
-      const tagText = tagInfo ? tagInfo.label + (tagInfo.keywords.length ? '｜' + tagInfo.keywords.slice(0,2).join('·') : '') : '';
+      // 1.5.80：信息流帖子（含回复 / 引用）作者头像 → 标签改放作者名字行；不再限制成员名单，所有账号都打
+      const tweet = !inCard && !inList && size === 'feed' ? host.closest?.('article[data-testid="tweet"]') : null;
+      const tagInfo = !inCard && handle && tagApi ? tagApi.meta(handle, tagStore[handle], member) : null;
+      const kws = tagInfo ? tagInfo.keywords.filter(k => String(k).toLowerCase() !== String(tagInfo.label).toLowerCase()) : [];
+      const tagText = tagInfo ? tagInfo.label + (kws.length ? '｜' + kws.slice(0,2).join('·') : '') : '';
+      const tagOnAvatar = !!(tagInfo && inList);
+      const tagOnName = !!(tagInfo && tweet);
+      if (tagOnName) {
+        const anchor = nameAnchor(tweet, handle);
+        const prev = nameTags.get(host);
+        if (anchor) {
+          if (prev && prev.tag.isConnected && prev.anchor === anchor && prev.text === tagText &&
+              prev.cat === tagInfo.category && prev.color === tagInfo.color) {
+            liveNameTags.add(prev.tag);
+          } else {
+            let tag = null;
+            const sib = anchor.nextElementSibling;
+            if (sib && sib.classList?.contains('tp-fire-tags') && sib.dataset.place === 'name' &&
+                sib.dataset.handle === handle && sib.textContent === tagText && sib.dataset.cat === tagInfo.category) {
+              tag = sib;
+              if (prev && prev.tag !== tag) prev.tag.remove();
+            } else {
+              if (prev) prev.tag.remove();
+              tag = newTag(tagInfo, tagText);
+              tag.dataset.place = 'name';
+              tag.dataset.handle = handle;
+              anchor.insertAdjacentElement('afterend', tag);
+            }
+            nameTags.set(host, {tag, anchor, text: tagText, cat: tagInfo.category, color: tagInfo.color});
+            liveNameTags.add(tag);
+          }
+        } else if (prev) {
+          prev.tag.remove();
+          nameTags.delete(host);
+        }
+      } else {
+        const prev = nameTags.get(host);
+        if (prev) { prev.tag.remove(); nameTags.delete(host); }
+      }
       const old = host.querySelector(':scope > .tp-avatar-fire');
       const oldFans = host.querySelector(':scope > .tp-fire-fans');
       const oldStars = host.querySelector(':scope > .tp-card-stars');
       const oldTags = host.querySelector(':scope > .tp-fire-tags');
       const tier = tiers.findLast(t => total != null && total >= t.min);
+      const hostTags = tagOnAvatar ? tagText : '';
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
           old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
-          old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === tagText) {
+          old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === hostTags) {
         if ((!fans || (oldFans && oldFans.textContent === fans)) &&
-            (!tagText || (oldTags && oldTags.textContent === tagText))) continue;
+            (!hostTags || (oldTags && oldTags.textContent === tagText))) continue;
       }
       old?.remove();
       oldFans?.remove();
@@ -381,7 +440,7 @@
       host.classList.toggle('tp-fire-host', !!tier || member);
       if (tier || member) {
         if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
-        host.append(ring(tier,member,size,fans,inCard,tagText));
+        host.append(ring(tier,member,size,fans,inCard,hostTags));
         // 1.5.75：悬浮资料卡里头像右侧显示星级（不压名字）
         if (inCard && tier) host.append(cardStars(tier));
         // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）；1.5.75 起悬浮资料卡里不显示
@@ -392,19 +451,17 @@
           label.textContent = fans;
           host.append(label);
         }
-        if (tagInfo) {
-          const tag = document.createElement('span');
-          tag.className = 'tp-fire-tags';
+        if (tagOnAvatar) {
+          const tag = newTag(tagInfo, tagText);
           tag.dataset.size = size === 'feed' ? 'feed' : 'profile';
-          tag.dataset.cat = tagInfo.category;
-          tag.style.setProperty('--tp-cat', tagInfo.color);
-          tag.title = tagInfo.full + (tagInfo.keywords.length ? '：' + tagInfo.keywords.join('、') : '');
-          tag.textContent = tagText;
           host.append(tag);
         }
       } else {
         host.classList.remove('tp-fire-pos');
       }
+    }
+    for (const el of document.querySelectorAll('.tp-fire-tags[data-place="name"]')) {
+      if (!liveNameTags.has(el)) el.remove();
     }
   }
   function schedule() {
@@ -423,7 +480,10 @@
           record.target.closest('.tp-fire-host') || record.target.matches(profileImage) ||
           (record.attributeName === 'href' && record.target.querySelector(profileImage)))) return schedule();
       if ([...record.addedNodes,...record.removedNodes].some(node =>
-        node.nodeType === 1 && (node.matches(candidates) || node.querySelector(candidates)))) return schedule();
+        node.nodeType === 1 && (node.matches(candidates) || node.querySelector(candidates) ||
+          // 1.5.80：名字行被 X 重绘 / 标签被移除时也要补回（信息流标签挂在 User-Name 内）
+          node.matches('.tp-fire-tags[data-place="name"],[data-testid="User-Name"]') ||
+          node.querySelector('.tp-fire-tags[data-place="name"],[data-testid="User-Name"]')))) return schedule();
     }
   });
   function toggle(on) {

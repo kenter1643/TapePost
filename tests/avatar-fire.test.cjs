@@ -105,8 +105,8 @@ test('1.5.76 member category and keyword labels under list avatars', () => {
   assert.match(src, /const tagKey = 'tpMemberTagsV1'/);
   assert.match(src, /const tagApi = globalThis\.TapeMemberTags/);
   assert.match(src, /\[data-testid="UserCell"\]/);
-  assert.match(src, /const tagInfo = member && inList && tagApi \? tagApi\.meta\(handle, tagStore\[handle\]\) : null/);
-  assert.match(src, /old\.dataset\.tags === tagText/);
+  assert.match(src, /const tagInfo = !inCard && handle && tagApi \? tagApi\.meta\(handle, tagStore\[handle\], member\) : null/);
+  assert.match(src, /old\.dataset\.tags === hostTags/);
   assert.match(src, /tag\.className = 'tp-fire-tags'/);
   assert.match(src, /tag\.dataset\.cat = tagInfo\.category/);
   assert.match(src, /host\.querySelector\(':scope > \.tp-fire-tags'\)\?\.remove\(\)/);
@@ -115,4 +115,24 @@ test('1.5.76 member category and keyword labels under list avatars', () => {
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans \+ \.tp-fire-tags\{top:calc\(100% \+ 27px\)!important\}/);
   assert.match(css, /\[data-testid="UserCell"\]:has\(\.tp-fire-tags\)\{padding-bottom:48px!important\}/);
   assert.ok(iso.includes('member-tags.js') && iso.indexOf('member-tags.js') < iso.indexOf('avatar-fire.js'));
+});
+
+// 1.5.80：时间线所有账号都打标签（普通用户兜底），信息流放作者名字行
+test('1.5.80 all timeline accounts get tags, feed tags sit in author name row', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  const tagSrc = fs.readFileSync(path.join(__dirname, '..', 'member-tags.js'), 'utf8');
+  assert.match(tagSrc, /id:'user', label:'普通用户'/);
+  assert.match(tagSrc, /isMember === false \? 'user' : 'member'/);
+  assert.match(src, /const tweet = !inCard && !inList && size === 'feed' \? host\.closest\?\.\('article\[data-testid="tweet"\]'\) : null;/);
+  assert.match(src, /const tagOnName = !!\(tagInfo && tweet\);/);
+  assert.match(src, /\.filter\(k => String\(k\)\.toLowerCase\(\) !== String\(tagInfo\.label\)\.toLowerCase\(\)\)/);
+  assert.match(src, /function nameAnchor\(tweet, handle\)/);
+  assert.match(src, /\[data-testid="User-Name"\] a\[href\]/);
+  assert.match(src, /tag\.dataset\.place = 'name'/);
+  assert.match(src, /anchor\.insertAdjacentElement\('afterend', tag\)/);
+  assert.match(src, /document\.querySelectorAll\('\.tp-fire-tags\[data-place="name"\]'\)/);
+  assert.match(css, /\.tp-fire-tags\[data-place="name"\]\{/);
+  assert.match(css, /\.tp-fire-tags\[data-place="name"\]::before\{/);
+  assert.match(css, /\.tp-fire-tags\[data-place="name"\]\[data-cat="user"\]/);
 });

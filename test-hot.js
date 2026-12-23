@@ -262,7 +262,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.79', CUR, '1.5.79');
+eq('manifest 版本 1.5.80', CUR, '1.5.80');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -291,7 +291,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.79'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.80'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -346,7 +346,7 @@ ok('1.5.75：悬浮资料卡（HoverCard）里头像不显示粉丝胶囊（不�
   /if \(inCard\) return;/.test(read('avatar-fire.js')) && /if \(inCard && tier\) host\.append\(cardStars\(tier\)\);/.test(read('avatar-fire.js')) &&
   /\.tp-fire-host > svg\.tp-card-stars/.test(read('tapepost.css')) && /\.tp-card-stars \.tp-rank-star/.test(read('tapepost.css')));
 ok('1.5.76：成员类别 / 关键词标注（member-tags 规则 + 成员页卡片 + X 列表头像下标签）',
-  /tpMemberTagsV1/.test(read('member-tags.js')) && /function autoMeta/.test(read('member-tags.js')) && /function meta\(handle, override\)/.test(read('member-tags.js')) &&
+  /tpMemberTagsV1/.test(read('member-tags.js')) && /function autoMeta/.test(read('member-tags.js')) && /function meta\(handle, override, isMember\)/.test(read('member-tags.js')) &&
   /globalThis\.TapeMemberTags = api/.test(read('member-tags.js')) && /member-card/.test(read('members.js')) && /renderCats\(/.test(read('members.js')) &&
   /tag-editor/.test(read('members.js')) && /TapeMemberTags/.test(read('members.js')) && /member-tags\.js/.test(read('members.html')) &&
   /tagApi = globalThis\.TapeMemberTags/.test(read('avatar-fire.js')) && /\[data-testid="UserCell"\]/.test(read('avatar-fire.js')) && /tp-fire-tags/.test(read('avatar-fire.js')) &&
@@ -357,10 +357,16 @@ ok('1.5.79：流速 >100/h 才启动红光特效、越大越鲜红越快（x-enh
   /function wbxFlowDur/.test(read('content.js')) && /--wbx-vglow/.test(read('content.js')) && /--wbx-vgb/.test(read('content.js')) && /--wbx-vpulse/.test(read('content.js')) &&
   /\[data-flow="flow"\]::before/.test(read('tapepost.css')) && /--wbx-vglow/.test(read('tapepost.css')) && /--wbx-vpulse/.test(read('tapepost.css')) &&
   /calc\(var\(--wbx-vgb/.test(read('tapepost.css')) && /tiers: \[100, 2500, 12000\]/.test(read('hot-core.js')));
+ok('1.5.80：标签覆盖时间线所有账号（普通用户兜底）、信息流标签放作者名字行', /id:'user', label:'普通用户'/.test(read('member-tags.js')) && /isMember === false \? 'user' : 'member'/.test(read('member-tags.js')) &&
+  /const tweet = !inCard && !inList && size === 'feed' \? host\.closest\?\.\('article\[data-testid="tweet"\]'\) : null;/.test(read('avatar-fire.js')) &&
+  /function nameAnchor\(tweet, handle\)/.test(read('avatar-fire.js')) && /\[data-testid="User-Name"\] a\[href\]/.test(read('avatar-fire.js')) &&
+  /anchor\.insertAdjacentElement\('afterend', tag\)/.test(read('avatar-fire.js')) && /\.tp-fire-tags\[data-place="name"\]\{/.test(read('tapepost.css')) &&
+  /\.tp-fire-tags\[data-place="name"\]\[data-cat="user"\]/.test(read('tapepost.css')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.79 流速 >100/h 启动特效说明 + 保留 1.5.78 / 1.5.77 / 1.5.76 / 1.5.75 / 1.5.74 / 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.79') &&
-  /100\/h/.test(listing.detailed_description[0]) && /鲜红/.test(listing.detailed_description[0]) && /68 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.80 标签覆盖时间线所有账号说明 + 保留 1.5.79 / 1.5.78 / 1.5.77 / 1.5.76 / 1.5.75 / 1.5.74 / 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.80') &&
+  /时间线/.test(listing.detailed_description[0]) && /普通用户/.test(listing.detailed_description[0]) && /68 文件/.test(listing.detailed_description[0]) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.79')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.78')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.77')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.76')) &&
@@ -378,12 +384,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.79 包 / 68 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.79_store\.zip（68 文件/.test(x)));
+ok('发布清单指向 1.5.80 包 / 68 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.80_store\.zip（68 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.79', /适用版本：1\.5\.79/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.80', /适用版本：1\.5\.80/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -392,7 +398,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.79 / V2.0 / 今日热点章节', /version: 1\.5\.79/.test(tut) && /适用版本：\*\*v1\.5\.79\*\*/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.80 / V2.0 / 今日热点章节', /version: 1\.5\.80/.test(tut) && /适用版本：\*\*v1\.5\.80\*\*/.test(tut) && /十二·四十七、1\.5\.80/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 

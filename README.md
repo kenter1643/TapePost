@@ -5,11 +5,19 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.79**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.79_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：68 文件（1.5.79 只把流速红光特效的启动阈值从 >5/h 改为 >100/h（`hot-core.js` / `src/content/x-enhance.js` / `src/brand/surfaces.css` 构建进既有 `content.js` / `tapepost.css`），不新增运行时文件，文件清单与 1.5.78 一致；1.5.78 调流速阈值、1.5.77 红光特效、1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.80**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.80_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：68 文件（1.5.80 把类别 / 关键词标签扩到时间线所有账号并改放作者名字行（`member-tags.js` / `avatar-fire.js` / `src/brand/surfaces.css` 构建进既有 `content.js` / `tapepost.css`），不新增运行时文件，文件清单与 1.5.79 一致；1.5.79 调流速阈值 >100/h、1.5.78 调阈值、1.5.77 红光特效、1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.80：用户标签覆盖时间线所有账号——不限名单，信息流标签放作者名字行
+
+- **不再限制名单**：时间线帖子（含回复、引用帖）里出现的**所有账号**都打类别 + 关键词；名单成员与命中规则（生态 / 建设者 / AI / 项目 / Web3）照旧，未命中规则的普通账号兜底为灰色「普通用户」（只显示类别）。
+- **信息流放作者名字行**：帖子头像下不再挤标签，改为在作者名字行 `@handle` 后追加小胶囊（`类别｜关键词`），不占额外行高、不压正文；悬停显示完整类别与关键词。
+- **列表保持原位**：X 账号列表（UserCell）仍在头像下方显示 `类别｜关键词`；关键词与类别同名时（如 AI 类的 `AI`）不重复显示；关键词与类别同名时（如 AI 类的 `AI`）不重复显示；悬浮资料卡（HoverCard）、个人主页大头像不打标签。
+- **本机计算不变**：仍只按账号名规则 + 手动标注（`tpMemberTagsV1`）在本机计算，不读简介、不发请求；9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener 不变，商店包仍 68 文件。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.80）→ 信息流任意帖子作者名字行 `@handle` 后出现 `类别｜关键词` 小胶囊（普通账号显示灰色「普通用户」）；打开关注 / 粉丝列表，头像下仍有标签；悬浮头像弹出的资料卡里没有标签。
 
 ### 1.5.79：流速红光特效启动阈值改为 >100/h（越大越鲜红、闪得越快不变）
 

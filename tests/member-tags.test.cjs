@@ -28,6 +28,9 @@ test('member tags classify the whole roster with local rules only', () => {
   assert.equal(tags.meta('ToshProtocol').category, 'project');
   assert.equal(tags.meta('SohanBTC').category, 'web3');
   assert.equal(tags.meta('Blonskr').category, 'member');
+  assert.equal(tags.meta('Blonskr', null, false).category, 'user');
+  assert.equal(tags.meta('random_timeline_user', null, false).label, '普通用户');
+  assert.deepEqual(tags.meta('random_timeline_user', null, false).keywords, []);
 });
 
 test('member tag overrides accept categories, keywords and reset', () => {
@@ -65,6 +68,8 @@ test('member-tags is wired into members page and X list avatars', () => {
   const iso = manifest.content_scripts[2].js;
   assert.ok(html.indexOf('member-tags.js') !== -1 && html.indexOf('member-tags.js') < html.indexOf('avatar-fire.js'));
   assert.match(js, /globalThis\.TapeMemberTags/);
+  assert.match(avatar, /tagApi\.meta\(handle, tagStore\[handle\], member\)/);
+  assert.match(avatar, /article\[data-testid="tweet"\]/);
   assert.match(js, /renderCats\(/);
   assert.match(js, /className = 'member-card'/);
   assert.match(js, /className = 'm-cat'/);

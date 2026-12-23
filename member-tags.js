@@ -18,7 +18,9 @@
     {id:'web3', label:'Web3', full:'Web3 / 加密', color:'#fbbf24', hint:'Web3、加密、行情类账号（按账号名识别）',
       test:h => /bitcoin|btc|crypto|web3|0x|degen|gold|eth|coin/.test(h)},
     {id:'member', label:'成员', full:'社区成员', color:'#9aa4b2', hint:'名单里的其他社区账号',
-      test:() => true}
+      test:() => false},
+    {id:'user', label:'普通用户', full:'普通用户', color:'#8b93a1', hint:'未命中本地规则的账号（时间线 / 列表，按账号名判断）',
+      test:() => false}
   ];
   const KW_RULES = [
     [/tapeout/, 'TapeOut'], [/tapeup/, 'TapeUp'], [/tapeliquid/, 'TapeLiquid'], [/tapemine/, 'TapeMine'],
@@ -51,14 +53,17 @@
     }
     return out.slice(0, 4);
   }
-  function autoMeta(handle) {
+  // 1.5.80：不再只限名单——任意账号都返回标签；名单成员未命中规则归「成员」，
+  // 非名单（时间线上的普通账号）未命中规则归「普通用户」。缺省按名单成员处理，兼容成员管理页。
+  function autoMeta(handle, isMember) {
     const h = normalize(handle);
-    const category = CATEGORIES.find(c => c.test(h)) || CATEGORIES[CATEGORIES.length - 1];
+    const category = CATEGORIES.find(c => c.test(h)) ||
+      CATEGORIES.find(c => c.id === (isMember === false ? 'user' : 'member'));
     return {handle:h, category:category.id, label:category.label, full:category.full, color:category.color,
       hint:category.hint, keywords:keywordsOf(h), auto:true};
   }
-  function meta(handle, override) {
-    const auto = autoMeta(handle);
+  function meta(handle, override, isMember) {
+    const auto = autoMeta(handle, isMember);
     if (!override || typeof override !== 'object') return auto;
     const cat = CATEGORIES.find(c => c.id === override.category) || CATEGORIES.find(c => c.id === auto.category);
     const keywords = override.keywords == null ? auto.keywords : parseKeywords(override.keywords);
