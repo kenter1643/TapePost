@@ -380,6 +380,8 @@
       const inCard = !!host.closest?.('[data-testid="HoverCard"],[data-testid="hoverCard"]');
       const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
       const fans = inCard ? '' : fmtFans(total);
+      // 1.5.81：粉丝数 ≥1 万 → 标签底色渐变红（大 V 一眼可辨）
+      const fansHot = !inCard && total != null && total >= 10000 ? '1' : '0';
       // 1.5.76：X 账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注）
       const inList = !inCard && !!host.closest?.('[data-testid="UserCell"]');
       // 1.5.80：信息流帖子（含回复 / 引用）作者头像 → 标签改放作者名字行；不再限制成员名单，所有账号都打
@@ -430,7 +432,7 @@
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
           old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
           old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === hostTags) {
-        if ((!fans || (oldFans && oldFans.textContent === fans)) &&
+        if ((!fans || (oldFans && oldFans.textContent === fans && oldFans.dataset.hot === fansHot)) &&
             (!hostTags || (oldTags && oldTags.textContent === tagText))) continue;
       }
       old?.remove();
@@ -448,6 +450,7 @@
           const label = document.createElement('span');
           label.className = 'tp-fire-fans';
           label.dataset.size = size === 'feed' ? 'feed' : 'profile';
+          label.dataset.hot = fansHot;
           label.textContent = fans;
           host.append(label);
         }

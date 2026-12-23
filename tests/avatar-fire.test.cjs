@@ -136,3 +136,15 @@ test('1.5.80 all timeline accounts get tags, feed tags sit in author name row', 
   assert.match(css, /\.tp-fire-tags\[data-place="name"\]::before\{/);
   assert.match(css, /\.tp-fire-tags\[data-place="name"\]\[data-cat="user"\]/);
 });
+
+// 1.5.81：万粉以上粉丝数标签底色渐变红（大 V 一眼可辨）
+test('1.5.81 10k+ fans badge gets red gradient to spotlight big accounts', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  assert.match(src, /const fansHot = !inCard && total != null && total >= 10000 \? '1' : '0';/);
+  assert.match(src, /label\.dataset\.hot = fansHot;/);
+  assert.match(src, /oldFans\.dataset\.hot === fansHot/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-hot="1"\]\{/);
+  assert.match(css, /background:linear-gradient\(180deg,#ff5f45 0%,#e9142c 52%,#9c0b22 100%\)!important/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-hot="1"\]\[data-size="profile"\]\{/);
+});

@@ -5,11 +5,19 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.80**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.80_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：68 文件（1.5.80 把类别 / 关键词标签扩到时间线所有账号并改放作者名字行（`member-tags.js` / `avatar-fire.js` / `src/brand/surfaces.css` 构建进既有 `content.js` / `tapepost.css`），不新增运行时文件，文件清单与 1.5.79 一致；1.5.79 调流速阈值 >100/h、1.5.78 调阈值、1.5.77 红光特效、1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.81**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.81_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：68 文件（1.5.81 只把万粉以上（≥1 万粉）的粉丝数标签改成红色渐变底（`avatar-fire.js` 加 `data-hot`、`src/brand/surfaces.css` 构建进既有 `tapepost.css`），不新增运行时文件，文件清单与 1.5.80 一致；1.5.80 标签覆盖时间线所有账号并放作者名字行、1.5.79 调流速阈值 >100/h、1.5.78 调阈值、1.5.77 红光特效、1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.81：万粉以上标签底色渐变红——一眼看出大 V
+
+- **条件**：公开粉丝数 **≥1 万粉**（标签显示 `1万粉 / 1.2万粉 / … / 120万粉 / 1.2亿粉`）的账号，头像下的粉丝数标签底色从金边深紫改为**红色渐变**（亮红 `#ff5f45` → 正红 `#e9142c` → 暗红 `#9c0b22`），白色文字 + 红色外发光，大 V 一眼可辨。
+- **1 万粉以下不变**：仍为原来的金边深色胶囊（`x.xk粉` / `9999粉`）。
+- **同步位置**：信息流帖子头像下的小胶囊、个人主页大头像下的标签都会变红；悬浮资料卡（HoverCard）内本来就不显示粉丝数与标签，不受影响。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；仍只读本机已知的公开粉丝数，不新增请求、存储键、外发或第三方接收方；商店包仍 68 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.81）→ 看万粉以上账号头像下的粉丝数标签是否变成红底白字并发红光，千粉 / 百粉账号保持原样。
 
 ### 1.5.80：用户标签覆盖时间线所有账号——不限名单，信息流标签放作者名字行
 

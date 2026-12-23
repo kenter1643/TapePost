@@ -178,6 +178,18 @@ body.tp-app{
   border-color:rgba(255,214,138,.85)!important;
   box-shadow:0 2px 7px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16)!important;
 }
+/* 1.5.81：万粉以上（≥1 万粉）粉丝数标签底色渐变红——暗红→正红→亮红，一眼看出大 V */
+.tp-fire-host > .tp-fire-fans[data-hot="1"]{
+  border-color:rgba(255,150,132,.95)!important;
+  background:linear-gradient(180deg,#ff5f45 0%,#e9142c 52%,#9c0b22 100%)!important;
+  color:#fff!important;
+  text-shadow:0 1px 1px rgba(86,0,12,.55)!important;
+  box-shadow:0 1px 5px rgba(233,20,44,.5),inset 0 1px 0 rgba(255,255,255,.32)!important;
+}
+.tp-fire-host > .tp-fire-fans[data-hot="1"][data-size="profile"]{
+  border-color:rgba(255,176,160,.98)!important;
+  box-shadow:0 2px 9px rgba(233,20,44,.58),inset 0 1px 0 rgba(255,255,255,.36)!important;
+}
 /* 1.5.76：X 账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注；有粉丝胶囊时排在它下面） */
 .tp-fire-host > .tp-fire-tags{
   position:absolute!important;left:50%!important;top:calc(100% + 11px)!important;transform:translateX(-50%)!important;
