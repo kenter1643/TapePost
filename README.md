@@ -5,11 +5,20 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.77**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.77_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：68 文件（1.5.77 只改流速特效（`src/content/x-enhance.js` / `hot-core.js` 与 `src/brand/surfaces.css` 构建进既有 `content.js` / `tapepost.css`），不新增运行时文件，文件清单与 1.5.76 一致；1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.78**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.78_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：68 文件（1.5.78 只把流速红光特效的启动阈值从 >500/h 改为 >5/h（`hot-core.js` / `src/content/x-enhance.js` / `src/brand/surfaces.css` 构建进既有 `content.js` / `tapepost.css`），不新增运行时文件，文件清单与 1.5.77 一致；1.5.77 调流速红光特效阈值、1.5.76 新增 `member-tags.js`：成员类别 / 关键词标注规则，商店包 67 → 68 文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.78：流速红光特效启动阈值改为 >5/h（越大越鲜红、闪得越快不变）
+
+- **启动阈值改成 5/h**：流速 ≤5/h 时只显示速度胶囊（`↑/≈…/h`），徽标不发光、不扫光、不闪；**超过 5/h** 就启动红光特效。
+- **越大越鲜红**：流速从 5/h 起，流光与外发光颜色由暖橙连续过渡到鲜红（5/h 暖橙 → 2 万/h 鲜红），外发光更大更亮；底色仍由浏览量色阶决定，流速只改特效。
+- **闪速越快**：流光扫过周期从 3.4 秒/圈起步，随流速加快可缩到 0.32 秒/圈；炽爆档（≥1.2 万/h）的脉冲光环从 2.6 秒/次加快到 0.3 秒/次。
+- **档位**：≤5 涓流（不闪）、>5 流动、≥2500 疾速、≥12000 炽爆；悬停提示同步说明「流速 >5/h 才启动红光特效，越大越鲜红、闪得越快」。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；不新增请求、存储键、外发或第三方接收方；商店包仍 68 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.78）→ 看浏览量徽标：均速/实时流速 ≤5/h 的只亮速度胶囊不动效；>5/h 的徽标有红光流光与光晕，流速越高颜色越红、闪得越快。
 
 ### 1.5.77：浏览流速红光特效——超过 500/h 才启动，越大越鲜红、闪得越快
 

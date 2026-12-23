@@ -7,8 +7,8 @@
 var WBX_VIEW_BADGE = 'wbx-x-views';
 var WBX_VIEW_TIER = { low: '普通', mid: '活跃', warm: '升温', hot: '爆款' };
 /* 1.5.72 / 1.5.77：浏览流速档位（每小时新增浏览）——只影响徽标流光 / 红光特效，
- * 底色仍由浏览量色阶决定；1.5.77 起 >500/h 才启动特效（trickle ≤500 不闪）。 */
-var WBX_FLOW_TIER = { still: '尚无流速', trickle: '涓流（≤500 不闪）', flow: '流动', fast: '疾速', blast: '炽爆' };
+ * 底色仍由浏览量色阶决定；1.5.78 起 >5/h 才启动特效（trickle ≤5 不闪）。 */
+var WBX_FLOW_TIER = { still: '尚无流速', trickle: '涓流（≤5 不闪）', flow: '流动', fast: '疾速', blast: '炽爆' };
 /* 1.5.61：X 2026-12-19 起操作栏按钮改挂 data-engagement-action="reply"/"like" 等，
  * 一批旧节点不再带 data-testid；同时保留旧选择器与 aria-label 兜底（页面语言
  * 中英文都可能出现）。 */
@@ -205,7 +205,7 @@ function wbxHeatPaint(views, likes, reposts, replies, rate, mode) {
   var lo = wbxRgbMix(c, [0, 0, 0], 0.07);
   var bg = 'linear-gradient(180deg,rgb(' + hi[0] + ',' + hi[1] + ',' + hi[2] + ') 0%,rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ') 52%,rgb(' + lo[0] + ',' + lo[1] + ',' + lo[2] + ') 100%)';
   // 1.5.72 / 1.5.73 / 1.5.77：流速只改流光 / 红光特效，不改底色（底色=浏览量）；
-  // >500/h 才启动，越大颜色越鲜红（暖橙→鲜红）、光晕越强、流光/脉冲越快
+  // >5/h 才启动，越大颜色越鲜红（暖橙→鲜红）、光晕越强、流光/脉冲越快
   var flow = wbxFlowTier(rate);
   var glow = wbxFlowGlow(rate);
   var vop = flow === 'still' || flow === 'trickle' ? 0 : Math.round((0.38 + 0.5 * glow.hot) * 100) / 100;
@@ -235,23 +235,23 @@ function wbxHeatPaint(views, likes, reposts, replies, rate, mode) {
 
 /* 1.5.72 / 1.5.77：浏览流速 —— hot-watch 把同一帖子多次看到的浏览量采样放在
  * window.__tapeFlow[id].s = [[时间, 浏览量], ...]，这里用 HotCore.flowRate 算
- * 「最近一小时新增浏览」。1.5.77 起 >500/h 才启动红光特效：流速越大颜色
+ * 「最近一小时新增浏览」。1.5.78 起 >5/h 才启动红光特效：流速越大颜色
  * 越鲜红（--wbx-vglow / --wbx-vshine 由橙转鲜红）、光晕越大（--wbx-vgb）、
  * 流光与脉冲越快（--wbx-vdur / --wbx-vpulse）；不覆盖浏览量底色色阶。 */
 function wbxFlowTier(rate) {
   var n = Number(rate) || 0;
   if (n <= 0) return 'still';
-  if (n <= 500) return 'trickle';
+  if (n <= 5) return 'trickle';
   if (n < 2500) return 'flow';
   if (n < 12000) return 'fast';
   return 'blast';
 }
-/* 1.5.77：流速 >500/h 才启动红光特效；越大越鲜红（暖橙 [255,146,60] →
+/* 1.5.78：流速 >5/h 才启动红光特效；越大越鲜红（暖橙 [255,146,60] →
  * 鲜红 [255,22,18]，按对数插值连续变化），光晕更亮更大，脉冲也更快。 */
 function wbxFlowGlow(rate) {
   var n = Number(rate) || 0;
-  if (n <= 500) return { col: [255, 146, 60], a: 0, blur: 0, pulse: 0, hot: 0 };
-  var t = Math.log(n / 500) / Math.log(20000 / 500);
+  if (n <= 5) return { col: [255, 146, 60], a: 0, blur: 0, pulse: 0, hot: 0 };
+  var t = Math.log(n / 5) / Math.log(20000 / 5);
   t = Math.max(0, Math.min(1, t));
   var col = [
     Math.round(255 + (255 - 255) * t),
@@ -260,15 +260,15 @@ function wbxFlowGlow(rate) {
   ];
   var a = Math.round((0.34 + 0.5 * t) * 100) / 100;
   var blur = Math.round(5 + 11 * t);
-  var pulse = 2.6 / Math.pow(n / 500, 0.5);
+  var pulse = 2.6 / Math.pow(n / 5, 0.26);
   pulse = Math.round(Math.max(0.3, Math.min(2.6, pulse)) * 100) / 100;
   return { col: col, a: a, blur: blur, pulse: pulse, hot: t };
 }
-/* 流速 → 流光周期（秒）：≤500/h 不扫；500/h 3.4s 起步，越快越短，下限 0.32s */
+/* 流速 → 流光周期（秒）：≤5/h 不扫；5/h 3.4s 起步，越快越短，下限 0.32s */
 function wbxFlowDur(rate) {
   var n = Number(rate) || 0;
-  if (n <= 500) return 0;
-  var s = 3.4 / Math.pow(n / 500, 0.42);
+  if (n <= 5) return 0;
+  var s = 3.4 / Math.pow(n / 5, 0.28);
   return Math.round(Math.max(0.32, Math.min(3.4, s)) * 100) / 100;
 }
 /* 流速 → 展示文字：10 以下留 1 位小数，1k / 1万 缩写，不显示 0 */
@@ -455,7 +455,7 @@ function decorateXViews() {
     var tier = wbxHeatTier(views, likes, reposts, replies);
     var countText = wbxFmtCount(views);
     if (badge.__wbxNum.textContent !== countText) badge.__wbxNum.textContent = countText;
-    // 1.5.72 / 1.5.73 / 1.5.77：流速（实时优先，否则均速兜底）→ 速度胶囊 + 档位 + 红光周期
+    // 1.5.72 / 1.5.73 / 1.5.78：流速（实时优先，否则均速兜底）→ 速度胶囊 + 档位 + 红光周期
     var info = wbxArticleFlowInfo(art, 0, views);
     var rate = info.rate;
     var flowTier = wbxFlowTier(rate);
@@ -493,7 +493,7 @@ function decorateXViews() {
         : ' · 均速 ≈' + wbxFmtRate(rate) + '/小时（按发布 ' + wbxFmtAge(info.hours) + '平均估算，多次看到后转为实时流速）')
       : ' · 流速：暂无足够样本';
     var tip = '浏览量 ' + countText + ' · 热度：' + (WBX_VIEW_TIER[tier] || '') + flowTip +
-      ' · 深度 ' + depth + '%（底色越深浏览量越高；流速 >500/h 才启动红光特效，越大越鲜红、闪得越快）';
+      ' · 深度 ' + depth + '%（底色越深浏览量越高；流速 >5/h 才启动红光特效，越大越鲜红、闪得越快）';
     if (badge.title !== tip) badge.title = tip;
     if (badge.getAttribute('aria-label') !== tip) badge.setAttribute('aria-label', tip);
   }

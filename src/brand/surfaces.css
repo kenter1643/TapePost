@@ -126,7 +126,7 @@ body.tp-app{
  * 底色 = 浏览量 + 互动（浅灰 → 粉 → 鲜红，上亮下深釉面渐变 + 细边 + 柔和投影）；
  * 左侧眼睛图标 + 数字表示「有多少」；右侧速度胶囊 ↑/≈…/h 表示「涨得多快」：
  *   · 实时流速（≥2 个样本）用 ↑，均速参考（按发帖时长均摊）用 ≈，颜色更淡；
- *   · 1.5.77：流速 >500/h 才启动红光特效（trickle ≤500 只有速度胶囊、不闪）；
+ *   · 1.5.78：流速 >5/h 才启动红光特效（trickle ≤5 只有速度胶囊、不闪）；
  *     越大越鲜红（--wbx-vglow 橙→鲜红）、光晕越大（--wbx-vgb）、流光与脉冲越快
  *     （--wbx-vdur / --wbx-vpulse）；无数据时保持静止。 */
 .wbx-x-views[data-wbx-ramp="1"]{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;overflow:hidden;isolation:isolate;color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,#e8ebee);border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);text-shadow:var(--wbx-vts,none);transition:color .2s ease,border-color .2s ease,box-shadow .2s ease}
@@ -138,7 +138,7 @@ body.tp-app{
 .wbx-x-views[data-wbx-ramp="1"]:not([data-flow="still"]) .wbx-vrate{display:inline-flex}
 .wbx-x-views[data-wbx-ramp="1"][data-flow="still"]{padding-right:7px}
 .wbx-x-views[data-wbx-flow="1"]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 28%,var(--wbx-vshine,transparent) 48%,rgba(255,255,255,.22) 52%,transparent 72%);background-size:240% 100%;background-repeat:no-repeat;background-position:130% 0}
-/* 1.5.77：>500/h（flow / fast / blast 档）才扫光；trickle / still 不扫也不亮 */
+/* 1.5.78：>5/h（flow / fast / blast 档）才扫光；trickle / still 不扫也不亮 */
 .wbx-x-views[data-wbx-flow="1"][data-flow="flow"]::before,
 .wbx-x-views[data-wbx-flow="1"][data-flow="fast"]::before,
 .wbx-x-views[data-wbx-flow="1"][data-flow="blast"]::before{animation:wbxFlowSweep var(--wbx-vdur,3s) linear infinite}
