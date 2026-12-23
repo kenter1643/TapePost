@@ -12,10 +12,10 @@ test('member tags classify the whole roster with local rules only', () => {
   for (const h of allMembers) {
     const t = tags.meta(h);
     assert.ok(tags.CATEGORIES.some(c => c.id === t.category));
-    assert.ok(Array.isArray(t.keywords) && t.keywords.length <= 4);
+    assert.ok(Array.isArray(t.keywords) && t.keywords.length <= 5);
     counts[t.category] = (counts[t.category] || 0) + 1;
   }
-  assert.deepEqual(counts, {builder:21, member:28, eco:9, ai:2, web3:9, project:1});
+  assert.deepEqual(counts, {builder:21, member:27, eco:9, ai:2, web3:9, project:1, research:1});
   assert.equal(tags.meta('TapeOutWorld').category, 'eco');
   assert.deepEqual(tags.meta('TapeOutWorld').keywords, ['TapeOut','World']);
   assert.deepEqual(tags.meta('TapeAIAgent').keywords, ['TapeAI','Agent']);
@@ -80,7 +80,7 @@ test('member-tags is wired into members page and X list avatars', () => {
   const iso = manifest.content_scripts[2].js;
   assert.ok(html.indexOf('member-tags.js') !== -1 && html.indexOf('member-tags.js') < html.indexOf('avatar-fire.js'));
   assert.match(js, /globalThis\.TapeMemberTags/);
-  assert.match(avatar, /tagApi\.meta\(handle, tagStore\[handle\], member\)/);
+  assert.match(avatar, /tagApi\.meta\(handle, tagStore\[handle\], member, bios\.get\(handle\) \|\| ''\)/);
   assert.match(avatar, /article\[data-testid="tweet"\]/);
   assert.match(js, /renderCats\(/);
   assert.match(js, /className = 'member-card'/);
@@ -89,4 +89,23 @@ test('member-tags is wired into members page and X list avatars', () => {
   assert.match(avatar, /\[data-testid="UserCell"\]/);
   assert.match(avatar, /className = 'tp-fire-tags'/);
   assert.ok(iso.indexOf('member-tags.js') !== -1 && iso.indexOf('member-tags.js') < iso.indexOf('avatar-fire.js'));
+});
+
+// 1.5.83：不依赖 TapeOut 名单 / 账号名——bio 也能定类别与关键词，且不误中词内片段
+test('1.5.83 bio-driven general tags work without TapeOut membership', () => {
+  const ai = tags.meta('mika_k', null, false, 'AI researcher & PhD student building LLM agents');
+  assert.equal(ai.category, 'ai');
+  assert.deepEqual(ai.keywords, ['AI','Agent','LLM','PhD','研究']);
+  const trader = tags.meta('mika_k', null, false, 'Crypto trader | BTC/ETH | DeFi | airdrop hunter');
+  assert.equal(trader.category, 'web3');
+  assert.deepEqual(trader.keywords, ['BTC','Crypto','ETH','DeFi','空投']);
+  const creator = tags.meta('mika_k', null, false, 'Travel blogger & photographer');
+  assert.equal(creator.category, 'creator');
+  assert.deepEqual(creator.keywords, ['创作者','摄影','旅行']);
+  const plain = tags.meta('mika_k', null, false, 'bemused by life');
+  assert.equal(plain.category, 'user');
+  assert.deepEqual(plain.keywords, []);
+  const manual = tags.meta('mika_k', {category:'design', keywords:['X']}, false, 'Crypto trader');
+  assert.equal(manual.category, 'design');
+  assert.deepEqual(manual.keywords, ['X']);
 });

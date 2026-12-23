@@ -216,6 +216,30 @@
   }
 
   const counts = new Map();
+  // 1.5.83：从当前页面已渲染的简介（UserDescription）收集 handle → bio，只存本页内存，不请求、不外发
+  const bios = new Map();
+  const RESERVED_PATHS = new Set(['home','explore','search','notifications','messages','settings','i','compose','login','signup','tos','privacy']);
+  function collectBios() {
+    for (const el of document.querySelectorAll('[data-testid="UserDescription"]')) {
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      let handle = '';
+      const card = el.closest('[data-testid="HoverCard"],[data-testid="hoverCard"],[data-testid="UserCell"]');
+      if (card) {
+        for (const a of card.querySelectorAll('a[href]')) {
+          const h = handleFromHref(a.getAttribute('href') || '');
+          if (h) { handle = h; break; }
+        }
+      } else if (!el.closest('aside,[data-testid="sidebarColumn"],article,[data-testid="tweet"]')) {
+        const m = location.pathname.match(/^\/([a-z0-9_]{1,15})(?:\/|$)/i);
+        if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) handle = m[1].toLowerCase();
+      }
+      if (!handle || bios.get(handle) === text) continue;
+      bios.delete(handle);
+      bios.set(handle, text);
+      if (bios.size > 3000) bios.delete(bios.keys().next().value);
+    }
+  }
   const memberKey = 'tpTapeOutMembersV1';
   const tagKey = 'tpMemberTagsV1';
   const tagApi = globalThis.TapeMemberTags;
@@ -391,6 +415,7 @@
     pending = false;
     if (!enabled) return;
     if (!chrome.runtime?.id) return toggle(false);
+    collectBios();
     const hosts = avatars();
     for (const host of document.querySelectorAll('.tp-fire-host')) {
       if (!hosts.has(host)) hosts.set(host,null);
@@ -409,7 +434,7 @@
       const inList = !inCard && !!host.closest?.('[data-testid="UserCell"]');
       // 1.5.80：信息流帖子（含回复 / 引用）作者头像 → 标签改放作者名字行；不再限制成员名单，所有账号都打
       const tweet = !inCard && !inList && size === 'feed' ? host.closest?.('article[data-testid="tweet"]') : null;
-      const tagInfo = !inCard && handle && tagApi ? tagApi.meta(handle, tagStore[handle], member) : null;
+      const tagInfo = !inCard && handle && tagApi ? tagApi.meta(handle, tagStore[handle], member, bios.get(handle) || '') : null;
       const parts = tagInfo ? tagParts(tagInfo) : [];
       const tagSigText = tagSig(tagInfo, parts);
       const tagOnAvatar = !!(tagInfo && inList);
@@ -508,8 +533,9 @@
       if ([...record.addedNodes,...record.removedNodes].some(node =>
         node.nodeType === 1 && (node.matches(candidates) || node.querySelector(candidates) ||
           // 1.5.80：名字行被 X 重绘 / 标签被移除时也要补回（信息流标签挂在 User-Name 内）
-          node.matches('.tp-fire-tags[data-place="name"],[data-testid="User-Name"]') ||
-          node.querySelector('.tp-fire-tags[data-place="name"],[data-testid="User-Name"]')))) return schedule();
+          // 1.5.83：页面新出现的简介（资料卡 / 列表）也要触发重算
+          node.matches('.tp-fire-tags[data-place="name"],[data-testid="User-Name"],[data-testid="UserDescription"]') ||
+          node.querySelector('.tp-fire-tags[data-place="name"],[data-testid="User-Name"],[data-testid="UserDescription"]')))) return schedule();
     }
   });
   function toggle(on) {

@@ -105,7 +105,7 @@ test('1.5.76 member category and keyword labels under list avatars', () => {
   assert.match(src, /const tagKey = 'tpMemberTagsV1'/);
   assert.match(src, /const tagApi = globalThis\.TapeMemberTags/);
   assert.match(src, /\[data-testid="UserCell"\]/);
-  assert.match(src, /const tagInfo = !inCard && handle && tagApi \? tagApi\.meta\(handle, tagStore\[handle\], member\) : null/);
+  assert.match(src, /const tagInfo = !inCard && handle && tagApi \? tagApi\.meta\(handle, tagStore\[handle\], member, bios\.get\(handle\) \|\| ''\) : null/);
   assert.match(src, /old\.dataset\.tags === hostTags/);
   assert.match(src, /tag\.className = 'tp-fire-tags'/);
   assert.match(src, /tag\.dataset\.cat = tagInfo\.category/);
@@ -178,4 +178,16 @@ test('1.5.82 category and each keyword render as separate auto-width colored chi
   assert.match(css, /\.tp-fire-tags > \.tp-tag-kw\{[^}]*var\(--tp-kw/);
   assert.match(css, /\.tp-fire-tags > \.tp-tag-cat\{[^}]*var\(--tp-cat/);
   assert.match(memberCss, /\.m-kw\{[^}]*var\(--tp-kw/);
+});
+
+// 1.5.83：bio 取自本页 DOM 的 UserDescription（资料卡 / 列表 / 主页），只存内存并传给标签引擎
+test('1.5.83 bio is collected from on-page UserDescription and passed into tags', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  assert.match(src, /const bios = new Map\(\);/);
+  assert.match(src, /function collectBios\(\)/);
+  assert.match(src, /querySelectorAll\('\[data-testid="UserDescription"\]'\)/);
+  assert.match(src, /const card = el\.closest\('\[data-testid="HoverCard"\],\[data-testid="hoverCard"\],\[data-testid="UserCell"\]'\)/);
+  assert.match(src, /collectBios\(\);\n    const hosts = avatars\(\);/);
+  assert.match(src, /bios\.set\(handle, text\)/);
+  assert.match(src, /bios\.get\(handle\) \|\| ''/);
 });
