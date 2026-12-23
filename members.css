@@ -31,7 +31,7 @@ li.member-card{display:grid;justify-items:center;gap:6px;border:1px solid #37343
 .m-marks{display:grid;gap:5px;justify-items:center;width:100%}
 .m-cat{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:800;color:#120d18;background:var(--cat,#9aa4b2)}
 .m-kws{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:18px}
-.m-kw{font-size:10.5px;line-height:1.5;padding:1px 7px;border-radius:999px;background:#26262c;border:1px solid #403a45;color:#d9d4ce}
+.m-kw{font-size:10.5px;line-height:1.5;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--tp-kw,#9aa4b2) 14%,#1c1c22);border:1px solid color-mix(in srgb,var(--tp-kw,#9aa4b2) 55%,#403a45);color:var(--tp-kw,#d9d4ce)}
 .m-kw.is-empty{opacity:.55;border-style:dashed}
 .m-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px}
 .m-actions button{font-size:12px;padding:3px 9px}

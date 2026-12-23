@@ -126,15 +126,15 @@ test('1.5.80 all timeline accounts get tags, feed tags sit in author name row', 
   assert.match(tagSrc, /isMember === false \? 'user' : 'member'/);
   assert.match(src, /const tweet = !inCard && !inList && size === 'feed' \? host\.closest\?\.\('article\[data-testid="tweet"\]'\) : null;/);
   assert.match(src, /const tagOnName = !!\(tagInfo && tweet\);/);
-  assert.match(src, /\.filter\(k => String\(k\)\.toLowerCase\(\) !== String\(tagInfo\.label\)\.toLowerCase\(\)\)/);
+  assert.match(src, /if \(String\(k\)\.toLowerCase\(\) === String\(tagInfo\.label\)\.toLowerCase\(\)\) return;/);
   assert.match(src, /function nameAnchor\(tweet, handle\)/);
   assert.match(src, /\[data-testid="User-Name"\] a\[href\]/);
   assert.match(src, /tag\.dataset\.place = 'name'/);
   assert.match(src, /anchor\.insertAdjacentElement\('afterend', tag\)/);
   assert.match(src, /document\.querySelectorAll\('\.tp-fire-tags\[data-place="name"\]'\)/);
   assert.match(css, /\.tp-fire-tags\[data-place="name"\]\{/);
-  assert.match(css, /\.tp-fire-tags\[data-place="name"\]::before\{/);
-  assert.match(css, /\.tp-fire-tags\[data-place="name"\]\[data-cat="user"\]/);
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-cat\{/);
+  assert.match(css, /\.tp-fire-tags\[data-cat="user"\] > \.tp-tag-cat\{/);
 });
 
 // 1.5.81：万粉以上粉丝数标签底色渐变红（大 V 一眼可辨）
@@ -147,4 +147,35 @@ test('1.5.81 10k+ fans badge gets red gradient to spotlight big accounts', () =>
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-hot="1"\]\{/);
   assert.match(css, /background:linear-gradient\(180deg,#ff5f45 0%,#e9142c 52%,#9c0b22 100%\)!important/);
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-hot="1"\]\[data-size="profile"\]\{/);
+});
+
+// 1.5.82：类别与关键词拆成独立胶囊，宽度随字数自适应，每个关键词独立配色
+test('1.5.82 category and each keyword render as separate auto-width colored chips', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  const tagSrc = fs.readFileSync(path.join(__dirname, '..', 'member-tags.js'), 'utf8');
+  const memberCss = fs.readFileSync(path.join(__dirname, '..', 'members.css'), 'utf8');
+  // 引擎：配色函数 / 导出 / meta 带 keywordColors
+  assert.match(tagSrc, /const KW_PALETTE = \['#60a5fa','#f472b6','#4ade80','#facc15','#c084fc','#fb923c','#2dd4bf','#f87171'\];/);
+  assert.match(tagSrc, /function kwColors\(keywords, categoryColor\)/);
+  assert.match(tagSrc, /keywordColors:kwColors\(keywords, category\.color\), auto:true/);
+  assert.match(tagSrc, /keywordColors:kwColors\(keywords, cat\.color\), auto:false/);
+  assert.match(tagSrc, /KW_PALETTE, BUILDERS/);
+  // 渲染：wrapper 下 类别胶囊 + 每个关键词一个独立胶囊（不是拼接成一个字符串）
+  assert.match(src, /function tagParts\(tagInfo\)/);
+  assert.match(src, /function tagSig\(tagInfo, parts\)/);
+  assert.match(src, /cat\.className = 'tp-tag tp-tag-cat'/);
+  assert.match(src, /cat\.textContent = tagInfo\.label/);
+  assert.match(src, /kw\.className = 'tp-tag tp-tag-kw'/);
+  assert.match(src, /kw\.textContent = p\.text/);
+  assert.match(src, /kw\.style\.setProperty\('--tp-kw', p\.color\)/);
+  assert.ok(!src.includes("'｜'"), 'no longer joins category and keywords with full-width bar');
+  assert.ok(!src.includes("slice(0,2)"), 'shows all keywords instead of truncating to two');
+  // CSS：容器透明、胶囊自适应宽度不截断、类别 / 关键词各自配色
+  assert.match(css, /\.tp-fire-tags\{[^}]*width:max-content!important;max-width:none!important/);
+  assert.match(css, /\.tp-fire-tags > \.tp-tag\{[^}]*width:auto!important;max-width:none!important/);
+  assert.ok(!/\.tp-fire-host > \.tp-fire-tags\{[^}]*max-width:122px/.test(css));
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-kw\{[^}]*var\(--tp-kw/);
+  assert.match(css, /\.tp-fire-tags > \.tp-tag-cat\{[^}]*var\(--tp-cat/);
+  assert.match(memberCss, /\.m-kw\{[^}]*var\(--tp-kw/);
 });

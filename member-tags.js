@@ -29,6 +29,36 @@
     [/(^|[^a-z])ai(?=$|bot|agent|[^a-z])|ai$/, 'AI'], [/agent/, 'Agent'], [/bot/, 'Bot'],
     [/scan/, 'Scan'], [/world/, 'World'], [/labs/, 'Labs'], [/dao/, 'DAO'], [/chinese/, '中文'], [/tape/, 'Tape']
   ];
+  // 1.5.82：关键词各自配色——同一账号内互不重复，并避开类别色；固定调色板保证同一关键词每次颜色一致
+  const KW_PALETTE = ['#60a5fa','#f472b6','#4ade80','#facc15','#c084fc','#fb923c','#2dd4bf','#f87171'];
+  function hashStr(s) {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function hexRgb(hex) {
+    const h = String(hex || '').replace('#', '');
+    return h.length === 6 ? [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)] : [0, 0, 0];
+  }
+  function colorDist(a, b) {
+    const x = hexRgb(a), y = hexRgb(b);
+    return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+  }
+  function kwColors(keywords, categoryColor) {
+    const used = categoryColor ? [String(categoryColor).toLowerCase()] : [];
+    return (keywords || []).map(k => {
+      const start = hashStr(String(k).toLowerCase()) % KW_PALETTE.length;
+      let best = KW_PALETTE[start], bestMin = -1;
+      for (let i = 0; i < KW_PALETTE.length; i++) {
+        const c = KW_PALETTE[(start + i) % KW_PALETTE.length];
+        const min = used.length ? Math.min(...used.map(u => colorDist(c, u))) : 999;
+        if (min >= 100) { used.push(c); return c; }
+        if (min > bestMin) { bestMin = min; best = c; }
+      }
+      used.push(best);
+      return best;
+    });
+  }
 
   function normalize(handle) {
     return String(handle || '').trim().replace(/^@/, '').toLowerCase();
@@ -59,8 +89,9 @@
     const h = normalize(handle);
     const category = CATEGORIES.find(c => c.test(h)) ||
       CATEGORIES.find(c => c.id === (isMember === false ? 'user' : 'member'));
+    const keywords = keywordsOf(h);
     return {handle:h, category:category.id, label:category.label, full:category.full, color:category.color,
-      hint:category.hint, keywords:keywordsOf(h), auto:true};
+      hint:category.hint, keywords, keywordColors:kwColors(keywords, category.color), auto:true};
   }
   function meta(handle, override, isMember) {
     const auto = autoMeta(handle, isMember);
@@ -68,7 +99,7 @@
     const cat = CATEGORIES.find(c => c.id === override.category) || CATEGORIES.find(c => c.id === auto.category);
     const keywords = override.keywords == null ? auto.keywords : parseKeywords(override.keywords);
     return {handle:auto.handle, category:cat.id, label:cat.label, full:cat.full, color:cat.color,
-      hint:cat.hint, keywords, auto:false};
+      hint:cat.hint, keywords, keywordColors:kwColors(keywords, cat.color), auto:false};
   }
   async function edit(handle, patch) {
     const h = normalize(handle);
@@ -85,7 +116,7 @@
     await chrome.storage.local.set({[KEY]: map});
     return map;
   }
-  const api = {KEY, CATEGORIES, BUILDERS:[...BUILDERS], normalize, parseKeywords, keywordsOf, autoMeta, meta, edit};
+  const api = {KEY, CATEGORIES, KW_PALETTE, BUILDERS:[...BUILDERS], normalize, parseKeywords, keywordsOf, kwColors, autoMeta, meta, edit};
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
     return;

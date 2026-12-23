@@ -31,6 +31,16 @@ test('member tags classify the whole roster with local rules only', () => {
   assert.equal(tags.meta('Blonskr', null, false).category, 'user');
   assert.equal(tags.meta('random_timeline_user', null, false).label, '普通用户');
   assert.deepEqual(tags.meta('random_timeline_user', null, false).keywords, []);
+  // 1.5.82：每个关键词独立配色——数量与关键词一致、同一标签内互不重复、不与类别色相同
+  for (const h of allMembers) {
+    const t = tags.meta(h);
+    assert.equal(t.keywordColors.length, t.keywords.length);
+    assert.equal(new Set(t.keywordColors).size, t.keywordColors.length);
+    assert.ok(t.keywordColors.every(c => /^#[0-9a-f]{6}$/i.test(c) && c.toLowerCase() !== t.color.toLowerCase()));
+  }
+  assert.deepEqual(tags.meta('TapeOutWorld').keywordColors, ['#c084fc', '#4ade80']);
+  assert.deepEqual(tags.meta('TapeAIAgent').keywordColors, ['#4ade80', '#60a5fa']);
+  assert.deepEqual(tags.meta('cryptoJane', null, false).keywordColors, ['#f472b6']);
 });
 
 test('member tag overrides accept categories, keywords and reset', () => {
@@ -39,6 +49,8 @@ test('member tag overrides accept categories, keywords and reset', () => {
   assert.equal(overridden.category, 'builder');
   assert.equal(overridden.full, '社区建设者');
   assert.deepEqual(overridden.keywords, ['自定义','TapeOut']);
+  assert.equal(overridden.keywordColors.length, 2);
+  assert.notEqual(overridden.keywordColors[0], overridden.keywordColors[1]);
   assert.equal(overridden.auto, false);
   const kwOnly = tags.meta('tapeoutworld', {keywords:'#alpha beta'});
   assert.equal(kwOnly.category, 'eco');

@@ -16,7 +16,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.81';
+  return 'v1.5.82';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================

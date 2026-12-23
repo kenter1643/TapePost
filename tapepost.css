@@ -190,43 +190,57 @@ body.tp-app{
   border-color:rgba(255,176,160,.98)!important;
   box-shadow:0 2px 9px rgba(233,20,44,.58),inset 0 1px 0 rgba(255,255,255,.36)!important;
 }
-/* 1.5.76：X 账号列表（UserCell）里头像下方追加类别 / 关键词标签（本机标注；有粉丝胶囊时排在它下面） */
+/* 1.5.76 / 1.5.82：X 账号列表（UserCell）头像下方 + 信息流作者名字行的类别 / 关键词标签
+ * 1.5.82：类别与每个关键词拆成独立小胶囊——宽度随字数自动撑开（不设 max-width、不截断），
+ *         类别用类别色（--tp-cat），每个关键词独立配色（--tp-kw，由 member-tags.js 分配并避开类别色）。 */
+.tp-fire-tags{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+  box-sizing:border-box!important;width:max-content!important;max-width:none!important;white-space:nowrap!important;
+  background:none!important;border:0!important;padding:0!important;box-shadow:none!important;
+  font:800 9px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
+}
+.tp-fire-tags > .tp-tag{
+  position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto!important;box-sizing:border-box!important;white-space:nowrap!important;overflow:visible!important;
+  width:auto!important;max-width:none!important;height:16px!important;padding:0 7px!important;border-radius:999px!important;
+  font-weight:800!important;font-size:9px!important;line-height:14px!important;letter-spacing:.1px!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.45)!important;
+}
+.tp-fire-tags > .tp-tag-cat{
+  border:1px solid var(--tp-cat,#9aa4b2)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tp-cat,#9aa4b2) 44%,#10161f) 0%,color-mix(in srgb,var(--tp-cat,#9aa4b2) 20%,#0b1018) 100%)!important;
+  color:#fff!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.34),0 0 7px color-mix(in srgb,var(--tp-cat,#9aa4b2) 38%,transparent),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.tp-fire-tags > .tp-tag-kw{
+  border:1px solid color-mix(in srgb,var(--tp-kw,#60a5fa) 66%,transparent)!important;
+  background:color-mix(in srgb,var(--tp-kw,#60a5fa) 18%,#0b1018)!important;
+  color:var(--tp-kw,#60a5fa)!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+/* 头像下（列表 / 主页）：绝对定位居中，宽度随胶囊内容自适应；有粉丝胶囊时排在它下面 */
 .tp-fire-host > .tp-fire-tags{
   position:absolute!important;left:50%!important;top:calc(100% + 11px)!important;transform:translateX(-50%)!important;
-  z-index:4!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;
-  box-sizing:border-box!important;max-width:122px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;pointer-events:none!important;
-  padding:0 5px!important;height:14px!important;border-radius:999px!important;
-  border:1px solid rgba(170,210,255,.55)!important;
-  background:linear-gradient(180deg,rgba(30,41,59,.96) 0%,rgba(15,20,31,.97) 100%)!important;
-  color:#dbe9ff!important;font:800 8.5px/12px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
-  letter-spacing:.1px!important;text-shadow:0 1px 1px rgba(0,0,0,.45)!important;
-  box-shadow:0 1px 4px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.12)!important;
+  z-index:4!important;pointer-events:none!important;
 }
-.tp-fire-host > .tp-fire-tags::before{
-  content:""!important;flex:none!important;width:5px!important;height:5px!important;border-radius:50%!important;
-  background:var(--tp-cat,#9aa4b2)!important;box-shadow:0 0 4px var(--tp-cat,#9aa4b2)!important;
-}
+.tp-fire-host > .tp-fire-tags > .tp-tag{height:14px!important;padding:0 6px!important;font-size:8.5px!important;line-height:12px!important}
 .tp-fire-host > .tp-fire-fans + .tp-fire-tags{top:calc(100% + 27px)!important}
 /* 给带标签的 X 账号列表行留出下方空间，避免标签压到下一行 */
 [data-testid="UserCell"]:has(.tp-fire-tags){padding-bottom:48px!important}
-.tp-fire-host > .tp-fire-tags[data-size="profile"]{top:auto!important;bottom:-29px!important;height:18px!important;max-width:150px!important;padding:0 8px!important;font-size:10px!important;line-height:16px!important}
-/* 1.5.80：信息流帖子作者名字行标签（@handle 后）——所有时间线账号都打类别 + 关键词，不占额外行高、不压正文 */
+.tp-fire-host > .tp-fire-tags[data-size="profile"]{top:auto!important;bottom:-29px!important}
+.tp-fire-host > .tp-fire-tags[data-size="profile"] > .tp-tag{height:18px!important;padding:0 9px!important;font-size:10px!important;line-height:16px!important}
+/* 普通用户：类别胶囊灰色中性，关键词照常各自配色 */
+.tp-fire-tags[data-cat="user"] > .tp-tag-cat{
+  border-color:rgba(180,188,200,.55)!important;
+  background:linear-gradient(180deg,rgba(58,64,78,.96) 0%,rgba(28,32,42,.97) 100%)!important;
+  color:#c9d2de!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)!important;
+}
+/* 1.5.80：信息流帖子作者名字行标签（@handle 后）——各胶囊独立、随字数变长，不占额外行高 */
 .tp-fire-tags[data-place="name"]{
-  position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;
-  flex:none!important;vertical-align:middle!important;margin-left:5px!important;top:-1px!important;
-  box-sizing:border-box!important;max-width:138px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
-  padding:0 6px!important;height:16px!important;border-radius:999px!important;z-index:2!important;cursor:default!important;
-  border:1px solid rgba(170,210,255,.5)!important;
-  background:linear-gradient(180deg,rgba(30,41,59,.96) 0%,rgba(15,20,31,.97) 100%)!important;
-  color:#dbe9ff!important;font:800 9px/14px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
-  letter-spacing:.1px!important;text-shadow:0 1px 1px rgba(0,0,0,.45)!important;
-  box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.12)!important;
+  position:relative!important;vertical-align:middle!important;margin-left:5px!important;top:-1px!important;
+  z-index:2!important;cursor:default!important;
 }
-.tp-fire-tags[data-place="name"]::before{
-  content:""!important;flex:none!important;width:5px!important;height:5px!important;border-radius:50%!important;
-  background:var(--tp-cat,#9aa4b2)!important;box-shadow:0 0 4px var(--tp-cat,#9aa4b2)!important;
-}
-.tp-fire-tags[data-place="name"][data-cat="user"]{border-color:rgba(180,188,200,.42)!important;color:#c9d2de!important;background:linear-gradient(180deg,rgba(48,54,66,.94) 0%,rgba(24,28,36,.96) 100%)!important}
 .tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1

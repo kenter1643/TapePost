@@ -355,13 +355,36 @@
     }
     return null;
   }
-  function newTag(tagInfo, tagText) {
+  // 1.5.82：类别与关键词拆成独立小胶囊（宽度随字数自适应）；关键词按各自配色显示，过滤与类别同名的重复词
+  function tagParts(tagInfo) {
+    const kws = [];
+    (tagInfo.keywords || []).forEach((k, i) => {
+      if (String(k).toLowerCase() === String(tagInfo.label).toLowerCase()) return;
+      kws.push({text: k, color: (tagInfo.keywordColors && tagInfo.keywordColors[i]) || '#60a5fa'});
+    });
+    return kws;
+  }
+  function tagSig(tagInfo, parts) {
+    return tagInfo ? [tagInfo.category, tagInfo.label, parts.map(p => p.text).join(',')].join('|') : '';
+  }
+  function newTag(tagInfo, parts) {
     const tag = document.createElement('span');
     tag.className = 'tp-fire-tags';
     tag.dataset.cat = tagInfo.category;
+    tag.dataset.sig = tagSig(tagInfo, parts);
     tag.style.setProperty('--tp-cat', tagInfo.color);
-    tag.title = tagInfo.full + (tagInfo.keywords.length ? '：' + tagInfo.keywords.join('、') : '');
-    tag.textContent = tagText;
+    tag.title = tagInfo.full + (parts.length ? '：' + parts.map(p => p.text).join('、') : '');
+    const cat = document.createElement('span');
+    cat.className = 'tp-tag tp-tag-cat';
+    cat.textContent = tagInfo.label;
+    tag.append(cat);
+    for (const p of parts) {
+      const kw = document.createElement('span');
+      kw.className = 'tp-tag tp-tag-kw';
+      kw.textContent = p.text;
+      kw.style.setProperty('--tp-kw', p.color);
+      tag.append(kw);
+    }
     return tag;
   }
   function paint() {
@@ -387,32 +410,32 @@
       // 1.5.80：信息流帖子（含回复 / 引用）作者头像 → 标签改放作者名字行；不再限制成员名单，所有账号都打
       const tweet = !inCard && !inList && size === 'feed' ? host.closest?.('article[data-testid="tweet"]') : null;
       const tagInfo = !inCard && handle && tagApi ? tagApi.meta(handle, tagStore[handle], member) : null;
-      const kws = tagInfo ? tagInfo.keywords.filter(k => String(k).toLowerCase() !== String(tagInfo.label).toLowerCase()) : [];
-      const tagText = tagInfo ? tagInfo.label + (kws.length ? '｜' + kws.slice(0,2).join('·') : '') : '';
+      const parts = tagInfo ? tagParts(tagInfo) : [];
+      const tagSigText = tagSig(tagInfo, parts);
       const tagOnAvatar = !!(tagInfo && inList);
       const tagOnName = !!(tagInfo && tweet);
       if (tagOnName) {
         const anchor = nameAnchor(tweet, handle);
         const prev = nameTags.get(host);
         if (anchor) {
-          if (prev && prev.tag.isConnected && prev.anchor === anchor && prev.text === tagText &&
-              prev.cat === tagInfo.category && prev.color === tagInfo.color) {
+          if (prev && prev.tag.isConnected && prev.anchor === anchor && prev.sig === tagSigText &&
+              prev.cat === tagInfo.category) {
             liveNameTags.add(prev.tag);
           } else {
             let tag = null;
             const sib = anchor.nextElementSibling;
             if (sib && sib.classList?.contains('tp-fire-tags') && sib.dataset.place === 'name' &&
-                sib.dataset.handle === handle && sib.textContent === tagText && sib.dataset.cat === tagInfo.category) {
+                sib.dataset.handle === handle && sib.dataset.sig === tagSigText && sib.dataset.cat === tagInfo.category) {
               tag = sib;
               if (prev && prev.tag !== tag) prev.tag.remove();
             } else {
               if (prev) prev.tag.remove();
-              tag = newTag(tagInfo, tagText);
+              tag = newTag(tagInfo, parts);
               tag.dataset.place = 'name';
               tag.dataset.handle = handle;
               anchor.insertAdjacentElement('afterend', tag);
             }
-            nameTags.set(host, {tag, anchor, text: tagText, cat: tagInfo.category, color: tagInfo.color});
+            nameTags.set(host, {tag, anchor, sig: tagSigText, cat: tagInfo.category});
             liveNameTags.add(tag);
           }
         } else if (prev) {
@@ -428,12 +451,12 @@
       const oldStars = host.querySelector(':scope > .tp-card-stars');
       const oldTags = host.querySelector(':scope > .tp-fire-tags');
       const tier = tiers.findLast(t => total != null && total >= t.min);
-      const hostTags = tagOnAvatar ? tagText : '';
+      const hostTags = tagOnAvatar ? tagSigText : '';
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
           old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
           old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === hostTags) {
         if ((!fans || (oldFans && oldFans.textContent === fans && oldFans.dataset.hot === fansHot)) &&
-            (!hostTags || (oldTags && oldTags.textContent === tagText))) continue;
+            (!hostTags || (oldTags && oldTags.dataset.sig === hostTags && oldTags.dataset.cat === tagInfo.category))) continue;
       }
       old?.remove();
       oldFans?.remove();
@@ -455,7 +478,7 @@
           host.append(label);
         }
         if (tagOnAvatar) {
-          const tag = newTag(tagInfo, tagText);
+          const tag = newTag(tagInfo, parts);
           tag.dataset.size = size === 'feed' ? 'feed' : 'profile';
           host.append(tag);
         }

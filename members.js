@@ -64,7 +64,7 @@
 
   function tagOf(handle) {
     return Tags ? Tags.meta(handle, storedTags[handle])
-      : {handle, category:'member', label:'成员', full:'社区成员', color:'#9aa4b2', hint:'', keywords:[], auto:true};
+      : {handle, category:'member', label:'成员', full:'社区成员', color:'#9aa4b2', hint:'', keywords:[], keywordColors:[], auto:true};
   }
   function initials(handle) {
     return (handle.replace(/[^a-z0-9]/gi, '').slice(0, 2) || '?').toUpperCase();
@@ -170,10 +170,13 @@
       const kws = document.createElement('span');
       kws.className = 'm-kws';
       if (t.keywords.length) {
-        t.keywords.forEach(k => {
+        t.keywords.forEach((k, i) => {
           const kk = document.createElement('span');
           kk.className = 'm-kw';
           kk.textContent = '#' + k;
+          // 1.5.82：每个关键词用各自的配色，和 X 页面上的关键词胶囊一致
+          const c = t.keywordColors && t.keywordColors[i];
+          if (c) kk.style.setProperty('--tp-kw', c);
           kws.append(kk);
         });
       } else {
