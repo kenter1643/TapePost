@@ -5,11 +5,18 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.73**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.73_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：67 文件（与 1.5.72 文件清单一致；1.5.73 只更新浏览流速取数、徽标样式、头像粉丝标签与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
+- 版本：**1.5.74**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.74_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：67 文件（与 1.5.73 文件清单一致；1.5.74 只更新头像下粉丝数的显示单位（k / 万）与文档，无新增文件）。1.5.68 较 1.5.67 新增 `avatar-fire.js`、`hot-reader.js`、`members.css` / `members.html` / `members.js`、`tasks.css` / `tasks.html` / `tasks.js`。59 文件为 1.5.49~1.5.67 口径（1.5.49 新增静态 `bluev.js`，1.5.50 把蓝V语料从 20 句扩到 100 句，1.5.53 新增 `creator.js` 和 `tapepost.css`）；56 文件为 1.5.45~1.5.48 的历史口径。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.74：头像下方粉丝数改用 k / 万 作单位
+
+- **改了什么**：粉丝数标签统一按单位缩写——**1 千以下**显示原数（如 `320粉`），**1 千 ~ 1 万**显示 `x.xk`（如 `1.2k粉`、`3.5k粉`，整千显示 `1k粉`），**1 万以上**显示 `x.x万`（如 `1.2万粉`、`123万粉`），**1 亿以上**显示 `x.x亿粉`。
+- **覆盖位置**：信息流头像、帖子内头像、个人主页大头像与侧栏账号头像下方的金边粉丝标签全部生效；只改显示格式，粉丝数来源仍只读当前 X 页面已经加载的公开资料（`TAPE_AVATAR_COUNTS` 与本页粉丝链接），不额外发请求、未知不猜。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 listener；不新增请求、存储键、外发或第三方接收方；商店包仍 67 文件，发布与回复仍由你手动完成。
+- **怎么确认**：`chrome://extensions` 重新加载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部显示 v1.5.74）→ 看带头像火焰圈 / BEM 帽的头像下方：一千粉左右的账号显示 `x.xk粉`，一万粉以上显示 `x.x万粉`。
 
 ### 1.5.73：修好浏览流速显示 · 徽标样式重做 · 头像下方显示「几万粉」
 

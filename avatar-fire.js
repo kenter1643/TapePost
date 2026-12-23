@@ -14,7 +14,7 @@
     {min:1000000, level:5, seconds:.9,   label:'100万+'}
   ];
   const names = ['火种', '星火', '蓝焰', '青焰', '橙焰', '赤焰'];
-  // 1.5.73：头像下方粉丝数标签（几万粉）：1 万以下显示原数，万以上保留 1 位小数（≥100 万取整）
+  // 1.5.74：头像下方粉丝数标签统一用 k / 万 作单位：<1 千显示原数，1 千~1 万显示 x.xk，1 万以上 x.x万（≥100 万取整），≥1 亿 x.x亿
   function fmtFans(n) {
     if (!Number.isFinite(n) || n <= 0) return '';
     if (n >= 1e8) return (Math.round(n / 1e7) / 10).toFixed(1).replace(/\.0$/, '') + '亿粉';
@@ -23,6 +23,7 @@
       const t = w >= 100 ? String(Math.round(w)) : (Math.round(w * 10) / 10).toFixed(1).replace(/\.0$/, '');
       return t + '万粉';
     }
+    if (n >= 1000) return (Math.round(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k粉';
     return Math.round(n) + '粉';
   }
   // Rim, midtone, hot core, highlight.

@@ -262,7 +262,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.73', CUR, '1.5.73');
+eq('manifest 版本 1.5.74', CUR, '1.5.74');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -291,7 +291,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.73'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.74'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -338,10 +338,14 @@ ok('1.5.73：流速样式重做 + 均速兜底 + 头像下粉丝数接线（hot-
   /均速 ≈/.test(read('content.js')) && /线性渐变|linear-gradient\(180deg,rgb\(/i.test(read('content.js')) && /--wbx-vts/.test(read('content.js')) &&
   /\.wbx-vico/.test(read('tapepost.css')) && /\.wbx-vrate::before/.test(read('tapepost.css')) && /\[data-flow="blast"\]/.test(read('tapepost.css')) &&
   /function fmtFans/.test(read('avatar-fire.js')) && /万粉/.test(read('avatar-fire.js')) && /tp-fire-fans/.test(read('avatar-fire.js')) && /\.tp-fire-fans/.test(read('tapepost.css')));
+ok('1.5.74：头像下粉丝数标签改用 k / 万 单位（<1 千原数，1 千~1 万 x.xk，≥1 万 x.x万 / ≥1 亿 x.x亿）',
+  /function fmtFans/.test(read('avatar-fire.js')) && /n >= 1000/.test(read('avatar-fire.js')) && /\+ 'k粉'/.test(read('avatar-fire.js')) &&
+  /\+ '万粉'/.test(read('avatar-fire.js')) && /\+ '亿粉'/.test(read('avatar-fire.js')) && /\+ '粉'/.test(read('avatar-fire.js')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.73 流速/徽标/头像粉数说明 + 保留 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.73') &&
-  /流速/.test(listing.detailed_description[0]) && /均速/.test(listing.detailed_description[0]) && /徽标/.test(listing.detailed_description[0]) && /粉/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
+ok('上架详细描述首条为 1.5.74 头像粉丝数 k / 万 单位说明 + 保留 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.74') &&
+  /粉丝/.test(listing.detailed_description[0]) && /k粉/.test(listing.detailed_description[0]) && /万粉/.test(listing.detailed_description[0]) && /67 文件/.test(listing.detailed_description[0]) &&
+  listing.detailed_description.some((x) => String(x).startsWith('【1.5.73')) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.72')) &&
   /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
   listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
@@ -353,12 +357,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.73 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.73_store\.zip（67 文件/.test(x)));
+ok('发布清单指向 1.5.74 包 / 67 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.74_store\.zip（67 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.73', /适用版本：1\.5\.73/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.74', /适用版本：1\.5\.74/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -367,7 +371,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.73 / V2.0 / 今日热点章节', /version: 1\.5\.73/.test(tut) && /适用版本：\*\*v1\.5\.73\*\*/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.74 / V2.0 / 今日热点章节', /version: 1\.5\.74/.test(tut) && /适用版本：\*\*v1\.5\.74\*\*/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 

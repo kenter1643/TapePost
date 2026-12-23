@@ -50,3 +50,25 @@ test('1.5.73 follower count label under avatars', () => {
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\{/);
   assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-size="profile"\]\{/);
 });
+
+// 1.5.74：粉丝数改用 k / 万 作单位（<1 千原数，1 千~1 万 x.xk，≥1 万 x.x万）
+test('1.5.74 follower count uses k / 万 units', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const m = src.match(/function fmtFans\(n\) \{[\s\S]*?\n  \}/);
+  assert.ok(m, 'fmtFans should be extractable');
+  const fmtFans = new Function('return (' + m[0] + ')')();
+  assert.equal(fmtFans(0), '');
+  assert.equal(fmtFans(NaN), '');
+  assert.equal(fmtFans(320), '320粉');
+  assert.equal(fmtFans(999), '999粉');
+  assert.equal(fmtFans(1000), '1k粉');
+  assert.equal(fmtFans(1200), '1.2k粉');
+  assert.equal(fmtFans(3456), '3.5k粉');
+  assert.equal(fmtFans(9999), '10k粉');
+  assert.equal(fmtFans(10000), '1万粉');
+  assert.equal(fmtFans(12345), '1.2万粉');
+  assert.equal(fmtFans(1234567), '123万粉');
+  assert.equal(fmtFans(123456789), '1.2亿粉');
+  assert.match(src, /\+ 'k粉'/);
+  assert.match(src, /\+ '万粉'/);
+});
