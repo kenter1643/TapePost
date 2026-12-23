@@ -16,7 +16,7 @@ const WBX_VERSION = (function () {
       if (m && m.version) return 'v' + m.version;
     }
   } catch (e) {}
-  return 'v1.5.72';
+  return 'v1.5.73';
 })();
 
 /* ==================== 1.5.11：后台连接自愈 ====================
@@ -5213,7 +5213,7 @@ function wbxRgbLum(c) {
   }
   return out;
 }
-function wbxHeatPaint(views, likes, reposts, replies, rate) {
+function wbxHeatPaint(views, likes, reposts, replies, rate, mode) {
   var t = wbxRampPos(views, likes, reposts, replies);
   var c = wbxRampColor(t);
   var y = wbxRgbLum(c);
@@ -5222,22 +5222,29 @@ function wbxHeatPaint(views, likes, reposts, replies, rate) {
   var darkGap = (y + 0.05) / (darkY + 0.05);
   var fg = whiteGap >= darkGap ? [255, 255, 255] : [11, 26, 43];
   var bd = y > 0.2 ? wbxRgbMix(c, [0, 0, 0], 0.18) : wbxRgbMix(c, [255, 255, 255], 0.22);
-  // 1.5.72：流速只改流光强度 / 颜色 / 周期与速度文字色，不改底色（底色=浏览量）
+  // 1.5.73：底色做成上亮下深的釉面渐变（仍由浏览量色阶决定），文字加对比色 / 轻投影
+  var hi = wbxRgbMix(c, [255, 255, 255], y > 0.45 ? 0.2 : 0.14);
+  var lo = wbxRgbMix(c, [0, 0, 0], 0.07);
+  var bg = 'linear-gradient(180deg,rgb(' + hi[0] + ',' + hi[1] + ',' + hi[2] + ') 0%,rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ') 52%,rgb(' + lo[0] + ',' + lo[1] + ',' + lo[2] + ') 100%)';
+  // 1.5.72 / 1.5.73：流速只改流光强度 / 周期与速度胶囊，不改底色（底色=浏览量）
   var flow = wbxFlowTier(rate);
-  var vop = flow === 'blast' ? 0.8 : flow === 'fast' ? 0.62 : flow === 'flow' ? 0.45 : flow === 'trickle' ? 0.3 : 0;
+  var vop = flow === 'blast' ? 0.82 : flow === 'fast' ? 0.64 : flow === 'flow' ? 0.46 : flow === 'trickle' ? 0.3 : 0;
   var shineRgb = fg[0] === 255 ? '255,255,255' : '236,35,52';
   var rc = 'rgb(' + fg[0] + ',' + fg[1] + ',' + fg[2] + ')';
   return {
     t: t,
-    bg: 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')',
+    bg: bg,
     fg: 'rgb(' + fg[0] + ',' + fg[1] + ',' + fg[2] + ')',
     bd: 'rgb(' + bd[0] + ',' + bd[1] + ',' + bd[2] + ')',
-    sh: '0 1px ' + Math.round(4 + 6 * t) + 'px rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.16 + 0.22 * t).toFixed(2) + ')',
+    sh: '0 1px ' + Math.round(3 + 5 * t) + 'px rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.18 + 0.2 * t).toFixed(2) + ')',
+    ts: fg[0] === 255 ? '0 1px 1px rgba(0,0,0,.22)' : 'none',
     flow: flow,
     vop: vop,
     shine: 'rgba(' + shineRgb + ',' + vop + ')',
     rc: rc,
-    vrb: fg[0] === 255 ? 'rgba(255,255,255,.24)' : 'rgba(255,255,255,.34)',
+    vrb: fg[0] === 255
+      ? (mode === 'avg' ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.26)')
+      : (mode === 'avg' ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.46)'),
     dur: wbxFlowDur(rate)
   };
 }
@@ -5266,25 +5273,78 @@ function wbxFmtRate(n) {
   n = Number(n) || 0;
   if (n <= 0) return '0';
   if (n < 10) return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
-  if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿';
-  if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1) + '万';
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  if (n >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, '') + '亿';
+  if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '万';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
   return String(Math.round(n));
 }
-function wbxArticleFlow(article, now) {
+/* 发帖时间（毫秒）：优先取本条帖子 /status 链接里的 <time datetime>，避开引用帖 */
+function wbxPostedAt(article) {
+  if (!article || !article.querySelectorAll) return 0;
+  var links = article.querySelectorAll('a[href*="/status/"]');
+  for (var i = 0; i < links.length; i++) {
+    var a = links[i];
+    if (a.closest && a.closest('article') !== article) continue;
+    var t = a.querySelector && a.querySelector('time[datetime]');
+    if (!t) continue;
+    var ms = Date.parse(t.getAttribute('datetime') || '');
+    if (isFinite(ms) && ms > 0) return ms;
+  }
+  var any = article.querySelector && article.querySelector('time[datetime]');
+  if (any) {
+    var ms2 = Date.parse(any.getAttribute('datetime') || '');
+    if (isFinite(ms2) && ms2 > 0) return ms2;
+  }
+  return 0;
+}
+/* 1.5.73：流速取数分两级——
+ *   1) live：本机对同一条帖留过 ≥2 个时间点且最近 60 分钟有增长 → 实时新增浏览/小时；
+ *   2) avg ：只有一次样本（首页新加载的帖大多如此）时，用「公开浏览量 ÷ 发帖时长」
+ *      给出均速参考（至少按 0.5 小时算），并明确标成 ≈ / 均速，不冒充实时测量。
+ * 这样每条有浏览量的帖子一打开就有流速可看，不再因为只见过一次而完全空白。 */
+function wbxArticleFlowInfo(article, now, views) {
+  var t = Number(now) || Date.now();
   var map = null;
   try { map = window.__tapeFlow; } catch (e) { map = null; }
-  if (!map) return 0;
   var id = wbxStatusId(article);
-  if (!id) return 0;
-  var ent = map[id];
-  var s = ent && ent.s;
-  if (!s || !s.length) return 0;
-  try {
-    var C = window.HotCore;
-    if (C && C.flowRate) return Number(C.flowRate(s, now || Date.now())) || 0;
-  } catch (e) {}
-  return 0;
+  if (map && id) {
+    var ent = map[id];
+    var s = ent && ent.s;
+    if (s && s.length) {
+      try {
+        var C = window.HotCore;
+        if (C && C.flowRate) {
+          var live = Number(C.flowRate(s, t)) || 0;
+          if (live > 0) return { rate: live, mode: 'live', hours: 0 };
+        }
+      } catch (e) {}
+    }
+  }
+  var v = Number(views) || 0;
+  if (!v) { try { v = wbxArticleViews(article); } catch (e) { v = 0; } }
+  if (v > 0) {
+    var posted = wbxPostedAt(article);
+    if (posted > 0 && t > posted) {
+      var hours = (t - posted) / 3600000;
+      var avg = 0;
+      try {
+        var HC = window.HotCore;
+        if (HC && HC.flowAvg) avg = Number(HC.flowAvg(v, posted, t)) || 0;
+      } catch (e) {}
+      if (!avg) avg = Math.max(1, Math.round(v / Math.max(0.5, hours)));
+      if (avg > 0) return { rate: avg, mode: 'avg', hours: hours };
+    }
+  }
+  return { rate: 0, mode: 'none', hours: 0 };
+}
+function wbxArticleFlow(article, now) {
+  return wbxArticleFlowInfo(article, now).rate;
+}
+function wbxFmtAge(hours) {
+  var h = Number(hours) || 0;
+  if (h < 1) return Math.max(1, Math.round(h * 60)) + ' 分钟';
+  if (h < 24) return (Math.round(h * 10) / 10) + ' 小时';
+  return (Math.round(h / 2.4) / 10) + ' 天';
 }
 
 /* 1.5.61：从回复按钮往上找同时包含点赞按钮、且不包含正文的那一行（操作栏）。
@@ -5365,11 +5425,17 @@ function decorateXViews() {
       badge.setAttribute('data-wbx-ramp', '1');
       badge.setAttribute('data-wbx-flow', '1');
       badge.__wbxPaint = '';
+      // 1.5.73：徽标改成「眼睛图标 + 浏览量 + 速度胶囊」两段式，更紧凑也更好认
+      var icoEl = document.createElement('span');
+      icoEl.className = 'wbx-vico';
+      icoEl.setAttribute('aria-hidden', 'true');
+      icoEl.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.6 12 5.6 21.5 12 21.5 12 18 18.4 12 18.4 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
       var numEl = document.createElement('span');
       numEl.className = 'wbx-vnum';
       var rateEl = document.createElement('span');
       rateEl.className = 'wbx-vrate';
       rateEl.setAttribute('aria-hidden', 'true');
+      badge.appendChild(icoEl);
       badge.appendChild(numEl);
       badge.appendChild(rateEl);
       badge.__wbxNum = numEl;
@@ -5384,19 +5450,21 @@ function decorateXViews() {
     var reposts = wbxReadMetric(art, WBX_SEL_REPOST);
     var replies = wbxReadMetric(art, WBX_SEL_REPLY);
     var tier = wbxHeatTier(views, likes, reposts, replies);
-    var text = '浏览 ' + wbxFmtCount(views);
-    if (badge.__wbxNum.textContent !== text) badge.__wbxNum.textContent = text;
-    // 1.5.72：流速 → 速度小字 + data-flow 档位 + 流光周期 / 强度变量
-    var rate = wbxArticleFlow(art);
+    var countText = wbxFmtCount(views);
+    if (badge.__wbxNum.textContent !== countText) badge.__wbxNum.textContent = countText;
+    // 1.5.72 / 1.5.73：流速（实时优先，否则均速兜底）→ 速度胶囊 + 档位 + 流光周期
+    var info = wbxArticleFlowInfo(art, 0, views);
+    var rate = info.rate;
     var flowTier = wbxFlowTier(rate);
-    var rateText = rate > 0 ? '↑' + wbxFmtRate(rate) + '/h' : '';
+    var rateText = rate > 0 ? (info.mode === 'live' ? '↑' : '≈') + wbxFmtRate(rate) + '/h' : '';
     if (badge.__wbxRate.textContent !== rateText) badge.__wbxRate.textContent = rateText;
     if (badge.getAttribute('data-tier') !== tier) badge.setAttribute('data-tier', tier);
     if (badge.getAttribute('data-flow') !== flowTier) badge.setAttribute('data-flow', flowTier);
-    // 1.5.63：连续色阶——按浏览量 + 互动的对数位置算出底色 / 文字 / 边框，写进 CSS 变量
-    var paint = wbxHeatPaint(views, likes, reposts, replies, rate);
+    if (badge.getAttribute('data-mode') !== info.mode) badge.setAttribute('data-mode', info.mode);
+    // 1.5.63 / 1.5.73：按浏览量 + 互动对数位置算底色渐变 / 文字 / 边框，写进 CSS 变量
+    var paint = wbxHeatPaint(views, likes, reposts, replies, rate, info.mode);
     var depth = Math.round(paint.t * 100);
-    var pkey = paint.bg + '|' + paint.fg + '|' + paint.bd + '|' + paint.sh + '|' + depth + '|' + flowTier + '|' + rate + '|' + paint.dur;
+    var pkey = paint.bg + '|' + paint.fg + '|' + paint.bd + '|' + paint.sh + '|' + paint.ts + '|' + depth + '|' + flowTier + '|' + rate + '|' + info.mode + '|' + paint.dur;
     if (badge.__wbxPaint !== pkey) {
       badge.__wbxPaint = pkey;
       if (badge.style && badge.style.setProperty) {
@@ -5404,6 +5472,7 @@ function decorateXViews() {
         badge.style.setProperty('--wbx-vfg', paint.fg);
         badge.style.setProperty('--wbx-vbd', paint.bd);
         badge.style.setProperty('--wbx-vsh', paint.sh);
+        badge.style.setProperty('--wbx-vts', paint.ts);
         badge.style.setProperty('--wbx-vshine', paint.shine);
         badge.style.setProperty('--wbx-vrc', paint.rc);
         badge.style.setProperty('--wbx-vrate-bg', paint.vrb);
@@ -5412,9 +5481,13 @@ function decorateXViews() {
     }
     if (badge.getAttribute('data-depth') !== String(depth)) badge.setAttribute('data-depth', String(depth));
     if (badge.getAttribute('data-vel') !== String(rate)) badge.setAttribute('data-vel', String(rate));
-    var tip = '访问量 ' + wbxFmtCount(views) + ' · 热度：' + (WBX_VIEW_TIER[tier] || '') +
-      (rate > 0 ? ' · 流速 ' + wbxFmtRate(rate) + '/小时（' + (WBX_FLOW_TIER[flowTier] || '') + '）' : ' · 流速：有待多次看到后估算') +
-      ' · 深度 ' + depth + '%（颜色越深浏览量越高，流光越快涨得越快，按页面可见数与本机前后两次变化估算）';
+    var flowTip = rate > 0
+      ? (info.mode === 'live'
+        ? ' · 实时流速 ' + wbxFmtRate(rate) + '/小时（' + (WBX_FLOW_TIER[flowTier] || '') + '）'
+        : ' · 均速 ≈' + wbxFmtRate(rate) + '/小时（按发布 ' + wbxFmtAge(info.hours) + '平均估算，多次看到后转为实时流速）')
+      : ' · 流速：暂无足够样本';
+    var tip = '浏览量 ' + countText + ' · 热度：' + (WBX_VIEW_TIER[tier] || '') + flowTip +
+      ' · 深度 ' + depth + '%（底色越深浏览量越高；流光越快涨得越快）';
     if (badge.title !== tip) badge.title = tip;
     if (badge.getAttribute('aria-label') !== tip) badge.setAttribute('aria-label', tip);
   }

@@ -35,3 +35,18 @@ test('1.5.71 profile / account-menu avatar fallback host', () => {
   assert.match(src, /fallbackAvatars\(hosts\);/);
   assert.match(css, /\.tp-fire-host\.tp-fire-pos\s*\{position:relative!important\}/);
 });
+
+// 1.5.73：头像下方粉丝数标签（几万粉）
+test('1.5.73 follower count label under avatars', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  assert.match(src, /function fmtFans\(n\)/);
+  assert.match(src, /万粉/);
+  assert.match(src, /亿粉/);
+  assert.match(src, /const fans = fmtFans\(total\);/);
+  assert.match(src, /old\.dataset\.fans === fans/);
+  assert.match(src, /label\.className = 'tp-fire-fans'/);
+  assert.match(src, /host\.querySelector\(':scope > \.tp-fire-fans'\)\?\.remove\(\)/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-fans\{/);
+  assert.match(css, /\.tp-fire-host > \.tp-fire-fans\[data-size="profile"\]\{/);
+});

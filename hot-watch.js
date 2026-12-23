@@ -177,8 +177,36 @@
       var st = r && r.tapeHotStateV1;
       if (st && st.items) {
         var list = [];
-        for (var k in st.items) { if (Object.prototype.hasOwnProperty.call(st.items, k)) list.push(st.items[k]); }
+        var hotMerged = false;
+        for (var k in st.items) {
+          if (!Object.prototype.hasOwnProperty.call(st.items, k)) continue;
+          var hotItem = st.items[k];
+          if (!hotItem) continue;
+          list.push(hotItem);
+          /* 1.5.73：把本机热点快照里同一条帖的多点浏览样本并入本机流速采样，
+           * 这样首页刚加载、只有一次旁听的新帖也能用以前看到过的点算实时流速；
+           * 只有单点或非法样本跳过（不猜、不补）。 */
+          var hv = hotItem.viewSamples;
+          if (!Array.isArray(hv) || hv.length < 2) continue;
+          var hp = [];
+          for (var h = 0; h < hv.length; h++) {
+            var hpv = hv[h];
+            if (!hpv) continue;
+            var ht = Number(hpv.t), hval = Number(hpv.v);
+            if (isFinite(ht) && isFinite(hval) && ht > 0 && hval > 0) hp.push([ht, hval]);
+          }
+          if (hp.length < 2) continue;
+          hp.sort(function (a, b) { return a[0] - b[0]; });
+          var hid = String(hotItem.id || k).replace(/[^0-9]/g, '') || String(k);
+          var oldS = flowMap[hid] && flowMap[hid].s;
+          flowMap[hid] = { s: flowMerge(oldS, hp) };
+          dirtyFlow[hid] = 1;
+          var lastHv = flowMap[hid].s[flowMap[hid].s.length - 1][1];
+          if (lastHv > (viewsMap[hid] || 0)) viewsMap[hid] = lastHv;
+          hotMerged = true;
+        }
         noteViews(list);
+        if (hotMerged) persistFlowSoon();
       }
       notifyViews();
     });

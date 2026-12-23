@@ -113,7 +113,7 @@ body.tp-app{
 .tp-app :is(#openCtx,#openVideoDl) .he-new{font-size:10px;display:inline-block;padding:1px 5px;border-radius:8px;margin-left:5px}
 
 /* 1.5.59：X 帖子访问量徽标（只加在操作栏末尾；按热度四档不同颜色） */
-.wbx-x-views{flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 7px;border-radius:999px;border:1px solid transparent;font-size:11px;font-weight:700;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.1px;cursor:default;user-select:none}
+.wbx-x-views{flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:2px 8px 2px 7px;border-radius:999px;border:1px solid transparent;font-size:11px;font-weight:800;line-height:15px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.15px;cursor:default;user-select:none}
 .wbx-x-views[data-tier="low"]{color:#6b7c8c;background:rgba(123,138,151,.14);border-color:rgba(123,138,151,.3)}
 .wbx-x-views[data-tier="mid"]{color:#0b85d0;background:rgba(29,155,240,.13);border-color:rgba(29,155,240,.36)}
 .wbx-x-views[data-tier="warm"]{color:#fff;background:#d96500;border-color:#d96500;box-shadow:0 1px 6px rgba(217,101,0,.22)}
@@ -122,20 +122,24 @@ body.tp-app{
   .wbx-x-views[data-tier="low"]{color:#9aabba;background:rgba(139,152,165,.16);border-color:rgba(139,152,165,.3)}
   .wbx-x-views[data-tier="mid"]{color:#5cc0ff;background:rgba(29,155,240,.18);border-color:rgba(29,155,240,.4)}
 }
-/* 1.5.63：连续色阶——x-enhance.js 按浏览量算出浅灰→鲜红的底色 / 文字 / 边框写进变量，
- * 覆盖上面四档固定色，数字差一档颜色就深一截，1k 与 10k 一眼可分 */
-.wbx-x-views[data-wbx-ramp="1"]{color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,rgba(123,138,151,.14));border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);transition:background-color .2s ease,color .2s ease,border-color .2s ease}
-/* 1.5.72：浏览流速——底色仍按浏览量连续色阶（浅灰→鲜红），流速用「流动的光带」表达：
- * 流速越大（--wbx-vdur 越短）光带扫得越快、越亮（--wbx-vshine 透明度由档位决定）；
- * 疾速加火色外发光，炽爆再加一圈脉冲光环；速度小字与主文字同色（--wbx-vrc）并垫一层半透明白底（--wbx-vrate-bg）做成速度胶囊。
- * 没有足够样本（still）时不动、不显示速度小字。 */
-.wbx-x-views[data-wbx-flow="1"]{position:relative;isolation:isolate}
-.wbx-x-views[data-wbx-flow="1"] .wbx-vnum,.wbx-x-views[data-wbx-flow="1"] .wbx-vrate{position:relative;z-index:1}
-.wbx-x-views[data-wbx-flow="1"] .wbx-vrate{display:none;margin-left:4px;padding:0 3px;border-radius:999px;background:var(--wbx-vrate-bg,transparent);font-size:9.5px;font-weight:800;line-height:13px;letter-spacing:0;color:var(--wbx-vrc,inherit);opacity:.96}
-.wbx-x-views[data-wbx-flow="1"]:not([data-flow="still"]) .wbx-vrate{display:inline}
-.wbx-x-views[data-wbx-flow="1"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(108deg,transparent 24%,var(--wbx-vshine,transparent) 50%,transparent 76%);background-size:230% 100%;background-repeat:no-repeat;background-position:130% 0}
+/* 1.5.63 / 1.5.73：浏览量徽标（数据来自 x-enhance.js 的连续色阶与流速）——
+ * 底色 = 浏览量 + 互动（浅灰 → 粉 → 鲜红，上亮下深釉面渐变 + 细边 + 柔和投影）；
+ * 左侧眼睛图标 + 数字表示「有多少」；右侧速度胶囊 ↑/≈…/h 表示「涨得多快」：
+ *   · 实时流速（≥2 个样本）用 ↑，均速参考（按发帖时长均摊）用 ≈，颜色更淡；
+ *   · 流速越大光带扫得越快（--wbx-vdur 越短）、越亮（--wbx-vshine 透明度越高），
+ *     疾速加火色外发光，炽爆再加脉冲光环；无数据时保持静止。 */
+.wbx-x-views[data-wbx-ramp="1"]{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;overflow:hidden;isolation:isolate;color:var(--wbx-vfg,#6b7c8c);background:var(--wbx-vbg,#e8ebee);border-color:var(--wbx-vbd,rgba(123,138,151,.3));box-shadow:var(--wbx-vsh,none);text-shadow:var(--wbx-vts,none);transition:color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.wbx-x-views[data-wbx-ramp="1"] .wbx-vico{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;opacity:.86}
+.wbx-x-views[data-wbx-ramp="1"] .wbx-vico svg{display:block}
+.wbx-x-views[data-wbx-ramp="1"] .wbx-vnum{position:relative;z-index:1}
+.wbx-x-views[data-wbx-ramp="1"] .wbx-vrate{display:none;position:relative;z-index:1;align-items:center;margin-left:1px;padding:0 4px 0 5px;height:13px;line-height:13px;border-radius:999px;background:var(--wbx-vrate-bg,rgba(255,255,255,.26));font-size:9.5px;font-weight:800;letter-spacing:0;color:var(--wbx-vrc,currentColor);white-space:nowrap}
+.wbx-x-views[data-wbx-ramp="1"] .wbx-vrate::before{content:"";display:inline-block;width:1px;height:8px;margin-right:4px;border-radius:1px;background:currentColor;opacity:.32}
+.wbx-x-views[data-wbx-ramp="1"]:not([data-flow="still"]) .wbx-vrate{display:inline-flex}
+.wbx-x-views[data-wbx-ramp="1"][data-flow="still"]{padding-right:7px}
+.wbx-x-views[data-wbx-flow="1"]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 28%,var(--wbx-vshine,transparent) 48%,rgba(255,255,255,.22) 52%,transparent 72%);background-size:240% 100%;background-repeat:no-repeat;background-position:130% 0}
 .wbx-x-views[data-wbx-flow="1"]:not([data-flow="still"])::before{animation:wbxFlowSweep var(--wbx-vdur,3s) linear infinite}
 @keyframes wbxFlowSweep{0%{background-position:130% 0}100%{background-position:-130% 0}}
+.wbx-x-views[data-wbx-flow="1"][data-flow="flow"]{box-shadow:var(--wbx-vsh,none),0 0 6px rgba(255,126,58,.16)}
 .wbx-x-views[data-wbx-flow="1"][data-flow="fast"]{box-shadow:var(--wbx-vsh,none),0 0 9px rgba(255,96,30,.42)}
 .wbx-x-views[data-wbx-flow="1"][data-flow="blast"]{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5);animation:wbxFlowPulse calc(var(--wbx-vdur,.6s) * 2.6) ease-out infinite}
 @keyframes wbxFlowPulse{0%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,.48)}70%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.35),0 0 0 4px rgba(255,96,30,0)}100%{box-shadow:var(--wbx-vsh,none),0 0 11px rgba(255,72,24,.5),0 0 0 0 rgba(255,96,30,0)}}
@@ -152,6 +156,24 @@ body.tp-app{
 #tp-fire-preview i {position:relative;display:block;width:23px;height:23px;border-radius:50%;background:#382119 url('icons/icon48.png') center/cover}
 .tp-fire-host {overflow:visible!important}
 .tp-fire-host.tp-fire-pos {position:relative!important}
+/* 1.5.73：头像下方粉丝数标签（几万粉）——深色金边小胶囊，压在星标/火焰圈上层 */
+.tp-fire-host > .tp-fire-fans{
+  position:absolute!important;left:50%!important;top:calc(100% + 11px)!important;transform:translateX(-50%)!important;
+  z-index:3!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  box-sizing:border-box!important;white-space:nowrap!important;pointer-events:none!important;
+  padding:0 5px!important;height:14px!important;border-radius:999px!important;
+  border:1px solid rgba(255,205,120,.72)!important;
+  background:linear-gradient(180deg,rgba(44,31,61,.96) 0%,rgba(19,13,30,.97) 100%)!important;
+  color:#ffe4b3!important;font:800 9px/12px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
+  letter-spacing:.1px!important;text-shadow:0 1px 1px rgba(0,0,0,.4)!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.14)!important;
+}
+.tp-fire-host > .tp-fire-fans[data-size="profile"]{
+  top:auto!important;bottom:-9px!important;height:19px!important;padding:0 9px!important;
+  font-size:11px!important;line-height:17px!important;letter-spacing:.2px!important;
+  border-color:rgba(255,214,138,.85)!important;
+  box-shadow:0 2px 7px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
 .tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1

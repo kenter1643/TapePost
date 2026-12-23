@@ -14,6 +14,17 @@
     {min:1000000, level:5, seconds:.9,   label:'100万+'}
   ];
   const names = ['火种', '星火', '蓝焰', '青焰', '橙焰', '赤焰'];
+  // 1.5.73：头像下方粉丝数标签（几万粉）：1 万以下显示原数，万以上保留 1 位小数（≥100 万取整）
+  function fmtFans(n) {
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n >= 1e8) return (Math.round(n / 1e7) / 10).toFixed(1).replace(/\.0$/, '') + '亿粉';
+    if (n >= 1e4) {
+      const w = n / 1e4;
+      const t = w >= 100 ? String(Math.round(w)) : (Math.round(w * 10) / 10).toFixed(1).replace(/\.0$/, '');
+      return t + '万粉';
+    }
+    return Math.round(n) + '粉';
+  }
   // Rim, midtone, hot core, highlight.
   const colors = [
     ['#ff9954','#ffb510','#ffcf45','#fff7a4'],
@@ -29,10 +40,10 @@
     return el;
   };
 
-  function ring(tier, member = false, size = 'feed') {
+  function ring(tier, member = false, size = 'feed', fans = '') {
     const {min, level, seconds} = tier || {min:'unknown',level:0,seconds:0};
     const [ink, mid, hot, highlight] = colors[level];
-    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
+    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
     const circle = (r, stroke, width, extra={}) =>
       art.append(svg('circle', {cx:20,cy:20,r,fill:'none',stroke,'stroke-width':width,...extra}));
     if (member) {
@@ -316,15 +327,28 @@
       const size = sizes.get(host);
       const member = members.has(handle);
       const total = counts.get(handle) ?? (handle && size!=='feed' ? profileTotal(handle) : undefined);
+      const fans = fmtFans(total);
       const old = host.querySelector(':scope > .tp-avatar-fire');
+      const oldFans = host.querySelector(':scope > .tp-fire-fans');
       const tier = tiers.findLast(t => total != null && total >= t.min);
       if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
-          old.dataset.member === String(member) && old.dataset.size === size) continue;
+          old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans) {
+        if (!fans || (oldFans && oldFans.textContent === fans)) continue;
+      }
       old?.remove();
+      oldFans?.remove();
       host.classList.toggle('tp-fire-host', !!tier || member);
       if (tier || member) {
         if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
-        host.append(ring(tier,member,size));
+        host.append(ring(tier,member,size,fans));
+        // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）
+        if (fans) {
+          const label = document.createElement('span');
+          label.className = 'tp-fire-fans';
+          label.dataset.size = size === 'feed' ? 'feed' : 'profile';
+          label.textContent = fans;
+          host.append(label);
+        }
       } else {
         host.classList.remove('tp-fire-pos');
       }
@@ -358,6 +382,7 @@
     } else {
       document.querySelectorAll('.tp-fire-host').forEach(host => {
         host.querySelector(':scope > .tp-avatar-fire')?.remove();
+        host.querySelector(':scope > .tp-fire-fans')?.remove();
         host.classList.remove('tp-fire-host','tp-fire-pos');
       });
     }

@@ -15,7 +15,7 @@
   let timer = 0;
 
   function version() {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.72'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.73'; }
   }
   function say(id, text) { const el = $(id); if (el) el.textContent = text || ''; }
   function esc(s) {

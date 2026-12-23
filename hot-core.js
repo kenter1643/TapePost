@@ -102,6 +102,17 @@
     if (dv <= 0) return 0;
     return Math.round(dv / (dt / HOUR));
   }
+  /* 1.5.73：没有实时采样时的参考流速——按发帖时长把公开浏览量均摊成每小时，
+   * 至少按 0.5 小时算，避免刚发几秒的帖子被个位数浏览量放大成虚高。只是展示
+   * 用的「均速」，不冒充实时测量；一旦本机有两点以上实时采样就改用 flowRate。 */
+  function flowAvg(views, postedAt, now) {
+    var v = num(views);
+    var p = Number(postedAt);
+    var t = Number(now) || Date.now();
+    if (!v || !isFinite(p) || p <= 0 || t <= p) return 0;
+    var hours = Math.max(0.5, (t - p) / HOUR);
+    return Math.max(1, Math.round(v / hours));
+  }
 
   function num(v) {
     var n = Number(v);
@@ -738,7 +749,7 @@
     normalizeConfig: normalizeConfig, emptyState: emptyState, normalizeState: normalizeState,
     cleanTweet: cleanTweet, mergeItem: mergeItem, ingest: ingest, score: score,
     velocityTier: velocityTier, velocityLabel: velocityLabel,
-    flowTier: flowTier, flowClean: flowClean, flowAppend: flowAppend, flowRate: flowRate,
+    flowTier: flowTier, flowClean: flowClean, flowAppend: flowAppend, flowRate: flowRate, flowAvg: flowAvg,
     cleanTrend: cleanTrend, ingestTrends: ingestTrends, trendsOf: trendsOf, trendSummary: trendSummary,
     trendKeys: trendKeys, relatedPosts: relatedPosts, radar: radar,
     rank: rank, summary: summary, withRewrite: withRewrite, notifyText: notifyText
