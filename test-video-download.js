@@ -15,7 +15,7 @@ function eq(name, a, b) { ok(name + ' (' + JSON.stringify(a) + ')', a === b); }
 
 console.log('== 1. 版本与权限基线 ==');
 const manifest = JSON.parse(read('manifest.json'));
-eq('manifest 版本 1.5.78', manifest.version, '1.5.78');
+eq('manifest 版本 1.5.79', manifest.version, '1.5.79');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('固定 host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 ok('localhost 只在 optional_host_permissions',
@@ -34,8 +34,8 @@ ok('悬停按钮脚本/样式只进第一段 ISOLATED',
   !manifest.content_scripts[2].js.includes('video-dl-hover.js') &&
   !manifest.content_scripts[0].world);
 ['content.js', 'popup.js', 'growth.js', 'hot.js', 'context.js'].forEach((f) =>
-  ok('版本兜底同步：' + f, /1\.5\.78/.test(read(f))));
-ok('video-dl.html / .js 版本 1.5.78', /1\.5\.78/.test(read('video-dl.html')) && /1\.5\.78/.test(read('video-dl.js')));
+  ok('版本兜底同步：' + f, /1\.5\.79/.test(read(f))));
+ok('video-dl.html / .js 版本 1.5.79', /1\.5\.79/.test(read('video-dl.html')) && /1\.5\.79/.test(read('video-dl.js')));
 
 console.log('== 2. 纯逻辑：站点与入口 ==');
 eq('默认端口 7799（错开小耳 7788）', C.DEFAULT_PORT, 7799);
@@ -375,31 +375,31 @@ ok('下载页不把令牌写进 URL 或日志',
 
 console.log('== 9. 发版资料一致性 ==');
 const readme = read('README.md');
-ok('README 顶部版本 1.5.78', /版本：\*\*1\.5\.78\*\*/.test(readme));
+ok('README 顶部版本 1.5.79', /版本：\*\*1\.5\.79\*\*/.test(readme));
 ok('README 有 1.5.48 章节并保留 1.5.47 / 1.5.41', /### 1\.5\.48：/.test(readme) && /### 1\.5\.47：/.test(readme) && /### 1\.5\.41：/.test(readme));
 ok('README 写明商店包 68 文件', /68 文件/.test(readme));
 const listing = JSON.parse(read('store/listing.json'));
-eq('listing 版本 1.5.78', listing.version, '1.5.78');
-ok('listing 首条为本版流速红光特效说明', listing.detailed_description[0].startsWith('【1.5.78') &&
-  /5\/h/.test(listing.detailed_description[0]) && /鲜红/.test(listing.detailed_description[0]) && /流速/.test(listing.detailed_description[0]) &&
+eq('listing 版本 1.5.79', listing.version, '1.5.79');
+ok('listing 首条为本版流速红光特效说明', listing.detailed_description[0].startsWith('【1.5.79') &&
+  /100\/h/.test(listing.detailed_description[0]) && /鲜红/.test(listing.detailed_description[0]) && /流速/.test(listing.detailed_description[0]) &&
   /9 项/.test(listing.detailed_description[0]) && /34 条/.test(listing.detailed_description[0]) && /68 文件/.test(listing.detailed_description[0]));
 ok('listing 保留 1.5.41 历史条目', listing.detailed_description.some((x) => String(x).startsWith('【1.5.41')));
-ok('listing 发布清单指向 1.5.78 / 68 文件',
-  listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.78_store\.zip（68 文件/.test(x)));
+ok('listing 发布清单指向 1.5.79 / 68 文件',
+  listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.79_store\.zip（68 文件/.test(x)));
 ok('listing 无需新固定权限', /固定 host_permissions 仍 34 条、permissions 仍 9 项/.test(listing.host_access_justification));
-ok('listing 无新增第三方接收方', /【1.5.78】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients));
+ok('listing 无新增第三方接收方', /【1.5.79】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients));
 const fields = listing.dashboard_permission_justifications.fields;
 eq('justification en 长度仍 963', fields[0].en.length, 963);
 eq('justification en 长度仍 917', fields[1].en.length, 917);
 for (const f of ['docs/privacy.html', 'store/privacy-site/index.html', '../vote-ledger/privacy.html']) {
   const s = fs.readFileSync(path.join(__dirname, f), 'utf8');
-  ok(f + ' 适用版本 1.5.78', /适用版本：1\.5\.78/.test(s));
+  ok(f + ' 适用版本 1.5.79', /适用版本：1\.5\.79/.test(s));
   ok(f + ' 有本机下载声明', /本机服务/.test(s) && /127\.0\.0\.1:7799/.test(s));
   ok(f + ' 有悬停按钮声明', /悬停/.test(s));
 }
 ok('docs 介绍页有 1.5.48 卡片', /多站视频下载 · 悬停即下/.test(read('docs/index.html')));
 const tut = fs.readFileSync('/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md', 'utf8');
-ok('Obsidian 教程同步 1.5.78', /version: 1\.5\.78/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·38、1\.5\.71/.test(tut.replace('·三十八','·38')) && /十二·37、1\.5\.70/.test(tut.replace('·三十七','·37')) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) && /十二·十八、1\.5\.51/.test(tut));
+ok('Obsidian 教程同步 1.5.79', /version: 1\.5\.79/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·38、1\.5\.71/.test(tut.replace('·三十八','·38')) && /十二·37、1\.5\.70/.test(tut.replace('·三十七','·37')) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) && /十二·十八、1\.5\.51/.test(tut));
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败' + (fail === 0 ? ' ✓' : ''));
 process.exit(fail ? 1 : 0);
