@@ -6,14 +6,14 @@
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
 - 版本：**1.5.83**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.83_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：68 文件（1.5.83 把标签规则改成通用词典：账号名 + 当前页面已渲染的 bio 简介都能识别，类别扩到 13 类、关键词 120+ 条、每账号最多 5 个（只改 `member-tags.js` / `avatar-fire.js` 与测试文档，构建进既有 `content.js`，不新增运行时文件，文件清单与 1.5.82 一致；1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
+- **本版商店包**：68 文件（1.5.83 把标签规则改成通用词典：账号名 + 当前页面已渲染的 bio 简介都能识别，类别扩到 13 类、关键词 99 条（98 个关键词）、每账号最多 5 个（只改 `member-tags.js` / `avatar-fire.js` 与测试文档，构建进既有 `content.js`，不新增运行时文件，文件清单与 1.5.82 一致；1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
 
 ### 1.5.83：通用 bio 标签——不依赖 TapeOut，按账号名 + bio 区分类别与关键词
 
-- **不再只看账号名 / TapeOut 名单**：`member-tags.js` 关键词词典扩到 120+ 条、类别从 7 类扩到 13 类；除账号名外，还读当前页面已渲染的简介（`[data-testid="UserDescription"]`，资料卡 / 账号列表 / 个人主页）并按中英文词边界匹配。普通账号的 bio 写着 "AI researcher / crypto trader / frontend developer / travel blogger" 也能直接打上对应类别与关键词。
+- **不再只看账号名 / TapeOut 名单**：`member-tags.js` 关键词词典扩到 99 条（98 个关键词）、类别从 7 类扩到 13 类；除账号名外，还读当前页面已渲染的简介（`[data-testid="UserDescription"]`，资料卡 / 账号列表 / 个人主页）并按中英文词边界匹配。普通账号的 bio 写着 "AI researcher / crypto trader / frontend developer / travel blogger" 也能直接打上对应类别与关键词。
 - **新增通用类别**：AI / Web3 之外新增 开发、金融、设计、创作、学术、创业（连同 生态 / 建设者 / 项目 / 成员 / 普通用户 共 13 类）；每个账号最多 5 个关键词，仍各自独立配色。
 - **边界不变**：bio 只在当前标签页内存中参与本机计算，不发请求、不上传、不新增存储键；权限 9 项 / 34 条固定主机 / 3 段 content_scripts / 后台 7 个 listener / 接收方 0；商店包仍 68 文件。
 - **怎么确认**：重载 TapePost → x.com 强刷（弹窗底部 v1.5.83）→ 把鼠标停在头像上或打开账号列表 / 个人主页，让简介出现后，该账号的标签会按 bio 更新类别与关键词。
