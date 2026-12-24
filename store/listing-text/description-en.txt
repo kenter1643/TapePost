@@ -1,0 +1,32 @@
+TapeOut Growth Toolkit (TapePost) is a browser extension that helps you keep a steady posting habit on X. It turns content you find on other sites into drafts for X, helps you write replies with AI, and keeps your daily posting and engagement plan on your own computer. You always review and click send yourself. The extension never publishes posts for you, and never follows, likes, or sends direct messages automatically.
+
+Turn content into drafts
+On a post or article from Weibo, Zhihu, WeChat Official Accounts, Bilibili, Douban, Xiaohongshu, or X, a "One-click repost" button appears next to the content. When you click it, the extension extracts the text and images, cleans up extra spaces and symbols, processes the media according to your settings, and fills the text into the X composer. You confirm and publish it yourself.
+
+Local image and video tools
+Image processing happens entirely in your browser: the extension detects watermarks on the image and rebuilds those pixels, with an optional 4K upscale saved as lossless PNG. If no watermark is found, the original pixels are left untouched.
+For video, you can join one to four clips in order, remove watermarks frame by frame, choose 540p, 720p, or 1080p, and export an MP4.
+On supported sites, a "Download video" button appears when you hover over a video. For more sites, you can run the optional helper service on your own computer that uses yt-dlp. The extension only talks to it over 127.0.0.1.
+
+Replies and posting plan on X
+Click "AI reply" next to the reply box, and the extension generates reply candidates based on the post you are viewing (five by default, adjustable from one to ten) in seven writing styles. You can write a candidate into the reply box, copy it, or ask for another batch. It can use Grok on X, or your own xAI API or DeepSeek API key. Keys are stored only in your browser and are used only for requests you start.
+The X Growth Plan lets you set daily goals for posts and replies, tracks your progress, and reminds you when it is time to post. You add and manage the list of accounts you want to reply to, and the statistics stay on your computer.
+
+More information on X pages
+View count badges show the public view count of a post, colored by how popular it is, with a moving light effect when views are rising quickly.
+Avatars get a flame ring, and the public follower count appears below the avatar (highlighted in red at 10,000 followers or more). Hover over an avatar to see the account's profile card.
+Accounts in your timeline and lists get category and keyword tags based on their display name and the public bio already shown on the page. The tags are computed and displayed locally.
+A member page lets you keep your own member list, and listed accounts show a member hat badge.
+
+Ecosystem tools
+Today's Hot Topics collects trending terms and popular posts on X, and can draft rewrite suggestions by topic.
+Wallet and market: read-only queries of public on-chain data show the BEM market and your BSC and X Layer assets. Check-in records stay in a local ledger and can optionally be shared to X.
+Ecosystem directory: a built-in list of TapeOut ecosystem sites that you can use to verify collected links.
+
+Permissions and data
+The extension reads only content already displayed on the current page and public responses that the X page has loaded itself.
+Except for AI endpoints that you configure yourself, the content you view is not sent to any other server. Settings, lists, and statistics are stored in your browser's local storage and can be cleared at any time in the extension settings.
+The extension does not collect your account password and does not send login credentials to the developer or any third party.
+Privacy policy: https://kenter1643.github.io/TapePost/privacy.html
+
+TapePost is not affiliated with X, Weibo, or any other site mentioned here. All product names and trademarks belong to their respective owners.

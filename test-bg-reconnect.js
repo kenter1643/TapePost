@@ -188,7 +188,8 @@ const TRANSIENT = () => Promise.reject(new Error('Could not establish connection
     const listing = JSON.parse(fs.readFileSync(path.join(__dirname, 'store', 'listing.json'), 'utf8'));
     ok('版本号统一 ' + CUR, listing.version === CUR &&
       vRe('appVersion">v', '<').test(html) && vRe("return 'v", "';").test(SRC));
-    ok('描述首条为 ' + CUR, String(listing.detailed_description[0]).startsWith('【' + CUR));
+    const changelog = JSON.parse(fs.readFileSync(path.join(__dirname, 'store', 'CHANGELOG.json'), 'utf8'));
+    ok('更新日志首条为 ' + CUR + '（商店描述已改为纯功能说明，不再放版本说明）', String(changelog[0]).startsWith('【' + CUR));
   }
 
   console.log('\n结果：' + passed + '/' + (passed + failed) + ' 通过，' + failed + ' 条失败');

@@ -399,8 +399,9 @@ const BemQuotes = ctx.BemQuotes, BemAvatars = ctx.BemAvatars;
   ok('独立部署副本同步', privSite158.includes('api.fabx.tech') && privSite158.includes('34 条'));
   ok('上架资料列出三条新域名', ['api.fabx.tech', 'rpc.xlayer.tech', 'xlayerrpc.okx.com']
     .every((h) => JSON.stringify(list158).includes(h)));
-  ok('上架详细描述含 ' + CUR + ' 说明', list158.detailed_description[0].startsWith('【' + CUR));
-  ok('上架详细描述保留 1.5.16 下线说明', list158.detailed_description.some((x) => String(x).startsWith('【1.5.16')));
+  const log158 = JSON.parse(read('store/CHANGELOG.json'));
+  ok('更新日志含 ' + CUR + ' 说明', String(log158[0]).startsWith('【' + CUR));
+  ok('更新日志保留 1.5.16 下线说明', log158.some((x) => String(x).startsWith('【1.5.16')));
   ok('商店描述不超 132 字', man158.description.length <= 132 && list158.summary_132.length <= 132);
   ok('UI 版本兜底统一 v' + CUR, vRe('v').test(html158) && vRe('v').test(read('panel.html')) &&
     vRe('v').test(read('content.js')) && vRe('v').test(pop158));

@@ -262,7 +262,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.86', CUR, '1.5.86');
+eq('manifest 版本 1.5.87', CUR, '1.5.87');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -291,7 +291,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.86'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.87'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -366,35 +366,39 @@ ok('1.5.81：万粉以上粉丝数标签底色渐变红（avatar-fire / CSS）',
 ok('1.5.82：类别与关键词拆成独立胶囊、宽度随字数自适应、关键词各自配色', /function kwColors\(keywords, categoryColor\)/.test(read('member-tags.js')) && /const KW_PALETTE = \['#60a5fa','#f472b6','#4ade80','#facc15','#c084fc','#fb923c','#2dd4bf','#f87171'\];/.test(read('member-tags.js')) && /keywordColors:kwColors\(keywords, cat\.color\), auto:false/.test(read('member-tags.js')) && /function tagParts\(tagInfo\)/.test(read('avatar-fire.js')) && /cat\.className = 'tp-tag tp-tag-cat'/.test(read('avatar-fire.js')) && /kw\.className = 'tp-tag tp-tag-kw'/.test(read('avatar-fire.js')) && /kw\.style\.setProperty\('--tp-kw', p\.color\)/.test(read('avatar-fire.js')) && /\.tp-fire-tags > \.tp-tag\{[^}]*width:auto!important;max-width:none!important/.test(read('tapepost.css')) && /\.tp-fire-tags > \.tp-tag-kw\{[^}]*var\(--tp-kw/.test(read('tapepost.css')) && /\.tp-fire-tags > \.tp-tag-cat\{[^}]*var\(--tp-cat/.test(read('tapepost.css')) && /var\(--tp-kw/.test(read('members.css')));
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
-ok('上架详细描述首条为 1.5.86 头像火圈修复说明 + 保留 1.5.85 / 1.5.84 / 1.5.83 / 1.5.82 / 1.5.81 / 1.5.80 / 1.5.79 / 1.5.78 / 1.5.77 / 1.5.76 / 1.5.75 / 1.5.74 / 1.5.73 / 1.5.72 / 1.5.51 / 1.5.50 / 1.5.49 / 1.5.48 / 1.5.41 历史条目', String(listing.detailed_description[0]).startsWith('【1.5.86') &&
-  /runCapture/.test(listing.detailed_description[0]) && /avatar-counts\.js/.test(listing.detailed_description[0]) && /63 文件/.test(listing.detailed_description[0]) && /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.85') && /互粉管理/.test(x)) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.81')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.80')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.79')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.78')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.77')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.76')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.75')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.74')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.73')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.72')) &&
-  /9 项 \/ 34 条/.test(listing.detailed_description[0]) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.50')) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.39') && /上下文评论/.test(x)) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.38') && /题材/.test(x)));
-
+const changelog = JSON.parse(read('store/CHANGELOG.json'));
+ok('更新日志首条为 1.5.87 文案合规整改 + 保留 1.5.86 / 1.5.85 / 1.5.81 / 1.5.80 / 1.5.79 / 1.5.78 / 1.5.77 … 1.5.38 历史条目', String(changelog[0]).startsWith('【1.5.87') &&
+  /Keyword Spam|关键词/.test(changelog[0]) &&
+  String(changelog[1]).startsWith('【1.5.86') && /runCapture/.test(changelog[1]) && /avatar-counts\.js/.test(changelog[1]) && /63 文件/.test(changelog[1]) &&
+  changelog.some((x) => String(x).startsWith('【1.5.85') && /互粉管理/.test(x)) &&
+  changelog.some((x) => String(x).startsWith('【1.5.81')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.80')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.79')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.78')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.77')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.76')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.75')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.74')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.73')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.72')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.50')) &&
+  changelog.some((x) => String(x).startsWith('【1.5.40') && /趋势词/.test(x)) &&
+  changelog.some((x) => String(x).startsWith('【1.5.39') && /上下文评论/.test(x)) &&
+  changelog.some((x) => String(x).startsWith('【1.5.38') && /题材/.test(x)));
+ok('商店详细描述已改为纯功能说明（段落式、无版本印记、无关键词串、无过期功能字样）', Array.isArray(listing.detailed_description) && listing.detailed_description.length >= 4 &&
+  !/【1\.5\./.test(listing.detailed_description.join('\n')) && !/互F|速批量取F|破万粉|240 万浏览/.test(listing.detailed_description.join('\n')) &&
+  listing.summary_132.length <= 132 && listing.manifest_description_132 === listing.summary_132 &&
+  !/互F|速批量取F/.test(listing.summary_132));
 ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 / 1.5.39 历史条目', listing.host_access_justification.startsWith('【' + CUR + ' 补充') && /【1\.5\.48 补充/.test(listing.host_access_justification) &&
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.86 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.86_store\.zip（63 文件/.test(x)));
+ok('发布清单指向 1.5.87 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.87_store\.zip（63 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.86', /适用版本：1\.5\.86/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.87', /适用版本：1\.5\.87/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -403,7 +407,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.86 / V2.0 / 今日热点章节', /version: 1\.5\.86/.test(tut) && /适用版本：\*\*v1\.5\.86\*\*/.test(tut) && /十二·五十三、1\.5\.86/.test(tut) && /十二·五十二、1\.5\.85/.test(tut) && /十二·五十一、1\.5\.84/.test(tut) && /十二·五十、1\.5\.83/.test(tut) && /十二·四十九、1\.5\.82/.test(tut) && /十二·四十八、1\.5\.81/.test(tut) && /十二·四十七、1\.5\.80/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.87 / V2.0 / 今日热点章节', /version: 1\.5\.87/.test(tut) && /适用版本：\*\*v1\.5\.87\*\*/.test(tut) && /十二·五十四、1\.5\.87/.test(tut) && /十二·五十三、1\.5\.86/.test(tut) && /十二·五十二、1\.5\.85/.test(tut) && /十二·五十一、1\.5\.84/.test(tut) && /十二·五十、1\.5\.83/.test(tut) && /十二·四十九、1\.5\.82/.test(tut) && /十二·四十八、1\.5\.81/.test(tut) && /十二·四十七、1\.5\.80/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 

@@ -32,10 +32,11 @@ function eq(name, actual, expected) {
 
 const manifest = JSON.parse(read('manifest.json'));
 const listing = JSON.parse(read('store/listing.json'));
-// 上架详细描述按版本号查找，不按数组下标（每次新版本插到最前，下标就会整体后移）
-const D = (v) => String((listing.detailed_description || []).find((x) => String(x).startsWith('【' + v)) || '');
-const descOrderOk = (vs) => vs.every((v, i) => i === 0 || listing.detailed_description.findIndex((x) => String(x).startsWith('【' + vs[i - 1])) <
-  listing.detailed_description.findIndex((x) => String(x).startsWith('【' + v)));
+// 1.5.87 起版本更新日志移入 store/CHANGELOG.json（商店描述只放面向用户的功能说明）
+const changelog = JSON.parse(read('store/CHANGELOG.json'));
+const D = (v) => String((changelog || []).find((x) => String(x).startsWith('【' + v)) || '');
+const descOrderOk = (vs) => vs.every((v, i) => i === 0 || changelog.findIndex((x) => String(x).startsWith('【' + vs[i - 1])) <
+  changelog.findIndex((x) => String(x).startsWith('【' + v)));
 const bg = read('background.js');
 const popHtml = read('popup.html');
 const popJs = read('popup.js');
@@ -113,10 +114,10 @@ ok('BSC / X Layer 两组资产格仍在',
   /id="xlFab"/.test(popHtml) || /xlayer-grid/.test(popHtml));
 
 console.log('== 5. 合规资料与文档同步 ==');
-ok('详细描述首条为当前版本（' + CUR + '），其后按版本从新到旧保留 1.5.26 / 1.5.25 … 历史说明',
-  String(listing.detailed_description[0]).startsWith('【' + CUR) &&
+ok('更新日志首条为当前版本（' + CUR + '），其后按版本从新到旧保留 1.5.26 / 1.5.25 … 历史说明',
+  String(changelog[0]).startsWith('【' + CUR) &&
   descOrderOk([CUR, '1.5.26', '1.5.25', '1.5.24', '1.5.23', '1.5.22', '1.5.21', '1.5.20']) &&
-  listing.detailed_description.some((x) => String(x).startsWith('【1.5.16')));
+  changelog.some((x) => String(x).startsWith('【1.5.16')));
 ok('主机访问理由含 1.5.16 下线补充', /1\.5\.16 补充：host_permissions 36 → 34 条/.test(listing.host_access_justification));
 ok('逐项权限理由已移除 tapeup.io 注入描述',
   !/tapeup\.io \/ \*\.tapeup\.io 仅用于注入内容脚本/.test(listing.permission_justifications.host_permissions) &&

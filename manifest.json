@@ -2,10 +2,10 @@
   "manifest_version": 3,
   "name": "TapeOut 涨粉神器",
   "short_name": "TapeOut 涨粉神器",
-  "version": "1.5.86",
+  "version": "1.5.87",
   "author": "TapeOut 社区 · 昆哥",
   "minimum_chrome_version": "116",
-  "description": "7 站一键转发到 X + 本机多站视频下载：逐张去水印 + 4K、视频剪接；免 Key 站内 Grok，可切 xAI / DeepSeek；X 增长计划与大 V 评论清单；BEM 行情 + 双链资产 + 打卡；导航核验。",
+  "description": "把微博、知乎、公众号、B站等平台的内容整理成 X 草稿，图片本机去水印并放大，视频可剪接；在 X 上用 AI 写回复候选、记录每天的发帖计划。发送由你手动完成。",
   "action": {
     "default_popup": "popup.html",
     "default_title": "TapePost · 转发 / AI 评论 / 生态面板",

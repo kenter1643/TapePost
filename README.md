@@ -5,12 +5,20 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.86**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.86_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：63 文件（1.5.86 修复头像火焰圈 / 粉丝数不显示——`avatar-counts.js` 启动时 `runCapture` 引用错误已修复；1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
+- 版本：**1.5.87**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.87_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：63 文件（1.5.87 商店文案合规整改——按 Chrome Web Store 拒审「Keyword Spam」重写对外文案：详细描述改为纯功能说明（中 / 英），短描述与 manifest description 改为一句自然描述并去掉已下线功能字样，更新日志移入 `store/CHANGELOG.json`；1.5.86 修复头像火焰圈 / 粉丝数不显示——`avatar-counts.js` 启动时 `runCapture` 引用错误已修复；1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
 
+### 1.5.87：上架文案合规整改——商店描述不再堆砌关键词与更新日志
+
+- **拒审原因**：Chrome Web Store 邮件判定「Keyword Spam：Having excessive and / or irrelevant keywords in the item's description」，引用的是商店「说明」里那段「我刚在 X 上破了万粉…TapePost 就是我为了解决这件事做的工具」；同时仓库里 `store/listing.json` 的商店描述其实是 143 行版本更新日志（关键词与版本号堆叠），而线上说明又是另一份带战绩宣传的文案，两边都不符合「描述只写功能」。
+- **对外文案重写**：`store/listing-text/` 下新增 4 个可直接粘贴的纯文本（`description-zh.txt` / `description-en.txt` / `summary-zh.txt` / `summary-en.txt`）。详细描述改为一段用途说明 + 六个小节（内容整理成草稿 / 图片与视频处理 / X 回复与发布计划 / X 页面信息增强 / 生态与其他工具 / 权限与数据说明），全部用完整句子写「这个功能做什么」，不再出现口号堆叠、战绩宣传（破万粉、240 万浏览）、关键词串联与版本更新日志。
+- **短描述与 manifest description**：统一为同一句 80 字自然描述「把微博、知乎、公众号、B站等平台的内容整理成 X 草稿，图片本机去水印并放大，视频可剪接；在 X 上用 AI 写回复候选、记录每天的发帖计划。发送由你手动完成。」，删除已下线的「X F注互F分析 / 限速批量取F」等过期字样；英文短描述 128 字符。
+- **更新日志移出商店描述**：`store/listing.json` 的 `detailed_description` 只放对外描述，旧 143 条版本日志完整迁到 `store/CHANGELOG.json` 并在首条追加 1.5.87 说明；相关测试改为读 CHANGELOG.json，并新增 `tests/listing-copy.test.cjs` 锁住「描述里不得出现版本印记 / 战绩宣传 / 已下线功能字样，摘要 ≤132 字，段落必须是完整句子」等合规底线。
+- **代码与边界不变**：除 manifest description 与版本号外没有运行时代码改动；仍 9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 onMessage listener、第三方接收方 0；商店包仍 **63 文件**。
+- **怎么重新提交**：Chrome Web Store Dashboard → 该条目 → 把「说明」整段替换为 `store/listing-text/description-zh.txt`（Summary 用 `summary-zh.txt`；英文页用 `-en.txt`）→ 保存后重新提交审核；不需要改动或更换商店图标、宣传图与 zip（如仍想换包则上传 `store/TapePost_1.5.87_store.zip`）。
 ### 1.5.86：修复头像火圈消失——公开粉丝数采集模块启动报错
 
 - **原因**：1.5.85 把互粉采集器精简为 `avatar-counts.js` 时，`runCapture(api)` 写在了 UMD 外层，但 `runCapture` 定义在 factory 内部、也没有随导出对象返回；脚本在 MAIN world 一执行就抛 `ReferenceError: runCapture is not defined`，fetch / XHR 没被接管、粉丝数一条也没收到。`avatar-fire.js` 按 `total` 计算火焰等级，`total` 为空时信息流 / 列表头像的 `tier` 为 undefined，整圈火焰与「几万粉」标签都不画（只有成员帽还在）。
