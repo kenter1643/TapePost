@@ -76,7 +76,7 @@ const TapeCreator = (() => {
         get id() { return safe(() => chrome.runtime.id, ''); },
         get lastError() { return safe(() => chrome.runtime.lastError, undefined); },
         getManifest: () => safe(() => chrome.runtime.getManifest(), {version: ''}) || {version: ''},
-        getURL: path => safe(() => chrome.runtime.getURL(/^(growth|follow|hot)\.html$/.test(path) ? path+'?account='+account : path), ''),
+        getURL: path => safe(() => chrome.runtime.getURL(/^(growth|hot)\.html$/.test(path) ? path+'?account='+account : path), ''),
         sendMessage(msg, done) {
           if (!live()) return;
           return safe(() => chrome.runtime.sendMessage({...msg, account}, result => {

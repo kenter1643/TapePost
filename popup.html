@@ -106,24 +106,6 @@
     /* 主/次按钮：统一圆角、最小高度与状态 */
     #save,#openPanel,#check { width:100%; min-height:38px; padding:var(--sp-2) var(--sp-3);
       border-radius:var(--r-sm); font-size:var(--fs-subhead); font-weight:700; cursor:pointer; }
-    /* 顶部主入口：互F管理（1.5.22 起固定在品牌头正下方，弹窗第一眼可见） */
-    #openFollow { display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:58px;
-      margin:0 0 var(--sp-3); padding:var(--sp-2) var(--sp-3); text-align:left; cursor:pointer;
-      border:1px solid rgba(34,211,238,.58); border-radius:var(--r-md);
-      background:linear-gradient(100deg,rgba(34,211,238,.24),rgba(167,139,250,.22) 54%,rgba(255,138,61,.20));
-      box-shadow:0 10px 26px rgba(34,211,238,.20),inset 0 0 0 1px rgba(255,255,255,.05);
-      color:var(--text-1); }
-    #openFollow:hover { border-color:rgba(34,211,238,.85);
-      background:linear-gradient(100deg,rgba(34,211,238,.36),rgba(167,139,250,.32) 54%,rgba(255,138,61,.30));
-      box-shadow:0 12px 30px rgba(34,211,238,.30); }
-    #openFollow .he-ico { flex:0 0 auto; font-size:24px; line-height:1; }
-    #openFollow .he-txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-    #openFollow .he-title { font-size:var(--fs-subhead); font-weight:800; color:#fff; letter-spacing:.3px; }
-    #openFollow .he-sub { font-size:var(--fs-caption); line-height:1.45; color:var(--cyan-soft); }
-    #openFollow .he-new { display:inline-block; margin-left:var(--sp-1); vertical-align:1px;
-      font-size:var(--fs-micro); font-weight:800; color:var(--text-onbrand);
-      background:var(--grad-brand); border-radius:var(--r-pill); padding:1px var(--sp-2); white-space:nowrap; }
-    #openFollow .he-arrow { flex:0 0 auto; font-size:var(--fs-title); color:var(--cyan-soft); line-height:1; }
     /* 1.5.26：X 增长计划统计卡（发推 / 评论今日进度，点击进详情页） */
     #openGrowth { display:block; width:100%; margin:0 0 var(--sp-3); padding:var(--sp-2) var(--sp-3);
       text-align:left; cursor:pointer; border:1px solid rgba(255,138,61,.52); border-radius:var(--r-md);
@@ -409,7 +391,7 @@
 </head>
 <body class="tp-app">
   <!-- 1.5.36：产品名改为「TapeOut 涨粉神器」；品牌字标与中文名分层，靠 5px 视觉间距分隔 -->
-  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.84</span></h1>
+  <h1><span class="tp-logo" aria-hidden="true"></span><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span><span class="appver" id="appVersion">v1.5.85</span></h1>
 
   <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px;font-size:13px">
     <a href="tasks.html" target="_blank" rel="noopener" style="color:#ffaf70;font-weight:700;text-decoration:none">后台任务中心 ↗</a>
@@ -425,16 +407,6 @@
     <a href="members.html" target="_blank" rel="noopener" style="display:block;color:#ffab54;margin:8px 0;font-weight:700">BEM 帽子 · TapeOut 成员管理 ↗</a>
     <div id="tp-fire-preview" aria-label="粉丝数等级预览"></div>
   </section>
-  <!-- 1.5.22：互F管理主入口固定在品牌头正下方，打开 X F注F系分析独立面板 -->
-  <button id="openFollow" type="button" title="打开 X F注F系分析面板（未回F统计 / 分类明细 / 批量取F）">
-    <span class="he-ico" aria-hidden="true"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7m1 3q4 1 4 6"/></svg></span>
-    <span class="he-txt">
-      <span class="he-title">互F管理<span class="he-new">新增</span></span>
-      <span class="he-sub">X F注F系分析 · 未回F统计 / 批量取F</span>
-    </span>
-    <span class="he-arrow" aria-hidden="true">›</span>
-  </button>
-
   <!-- 1.5.26：X 增长计划统计卡（今日发推 / 评论进度，点击进详情页看明细与推荐清单） -->
   <button id="openGrowth" type="button" title="查看 X 增长计划：每日 40 发推 / 1000 评论进度、明细与大 V 推荐清单">
     <span class="gr-head"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4L21 6 M14 6h7v7"/></svg> X 增长计划</span><span class="gr-new">今日</span></span>

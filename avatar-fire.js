@@ -556,7 +556,7 @@
   }
   window.addEventListener('message', event => {
     const d = event.data;
-    if (event.source !== window || event.origin !== location.origin || d?.__tapeFollow !== true ||
+    if (event.source !== window || event.origin !== location.origin || d?.__tapeAvatar !== true ||
         d.type !== 'TAPE_AVATAR_COUNTS' || !Array.isArray(d.entries)) return;
     for (const entry of d.entries.slice(-800)) {
       if (!Array.isArray(entry)) continue;
@@ -569,7 +569,7 @@
     }
     schedule();
   });
-  window.postMessage({__tapeFollow:true,type:'TAPEFOLLOW_CMD',action:'avatarReady'},location.origin);
+  window.postMessage({__tapeAvatar:true,type:'TAPE_AVATAR_READY'},location.origin);
   window.addEventListener('resize',schedule);
   window.addEventListener('popstate',schedule);
   window.navigation?.addEventListener('navigatesuccess',schedule);

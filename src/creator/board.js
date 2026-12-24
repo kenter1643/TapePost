@@ -32,8 +32,8 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
   progress::-webkit-progress-bar{background:var(--line);border-radius:999px;overflow:hidden}
   progress::-webkit-progress-value{background:linear-gradient(90deg,#ffab4a,#f05a0a);border-radius:999px}
   #cb::-webkit-progress-value{background:repeating-linear-gradient(115deg,#ff751c 0 6px,#ffa145 6px 10px)}
-  .tiles{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line)}
-  .tiles button{padding:11px 14px 12px;text-align:left}.tiles button+button{border-left:1px solid var(--line)}
+  .tiles{display:grid;grid-template-columns:1fr;border-block:1px solid var(--line)}
+  .tiles button{padding:11px 14px 12px;text-align:left}
   .tiles button:hover{background:var(--soft)}
   .tiles b{font-size:19px;display:block;margin:2px 0 1px}
   footer{display:flex;align-items:center;gap:6px;padding:10px 14px;color:var(--sub);font-size:11.5px;flex-wrap:wrap;background:var(--soft)}
@@ -92,7 +92,6 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
       <div class="row">发帖 <b class="push" id="post">—</b></div><progress id="pb" aria-label="发帖进度" max="100" value="0"></progress>
       <div class="row">评论 <b class="push" id="comment">—</b></div><progress id="cb" aria-label="评论进度" max="100" value="0"></progress></button>
     <div class="tiles">
-      <button data-page="follow">互粉管理 ›<b id="mutual">—</b><small id="relation">已采集互粉</small></button>
       <button data-page="hot">今日热点 ›<b id="today">—</b><small id="trends">今日收录</small></button>
     </div>
     <footer><span>规划中</span><span>收益分析</span><span>AI 创作</span><button type="button" id="radarBtn" aria-expanded="false" aria-controls="radar" aria-label="展开爆款雷达">爆款雷达 ›</button></footer>
@@ -321,7 +320,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     if (el.hasAttribute('data-rw')) { radarRewrite(el.getAttribute('data-rw')); return; }
   };
 
-  function refresh(includeFollow = false) {
+  function refresh() {
     if (!live() || !enabled) return;
     api.runtime.sendMessage({type:'GROWTH_STATE'}, r => {
       const s = r?.summary;
@@ -335,28 +334,20 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     api.runtime.sendMessage({type:'HOT_STATE'}, r => {
       $('today').textContent = r?.summary?.today ?? '—';
     });
-    if (includeFollow) api.storage.local.get(['followData'], r => {
-      const data = r.followData;
-      const ready = data?.updatedAt?.following && data?.updatedAt?.followers;
-      $('mutual').textContent = ready ? FollowCore.relationSets(data.following,data.followers).mutual.length : '—';
-      $('relation').textContent = ready ? '已采集互粉' : '待采集双方名单';
-    });
   }
-  let needFollow = false;
   api.storage.onChanged.addListener(ch => {
     if (ch.creatorFolded) {folded = !!ch.creatorFolded.newValue; renderMode();}
     if (ch.tapeHotStateV1 && radarOpen) { clearTimeout(radarTimer); radarTimer = setTimeout(radarLoad, 600); }
-    if (!ch.tapeGrowthStateV1 && !ch.tapeHotStateV1 && !ch.followData) return;
-    needFollow ||= !!ch.followData;
+    if (!ch.tapeGrowthStateV1 && !ch.tapeHotStateV1) return;
     if (!refreshTimer) refreshTimer = setTimeout(() => {
-      refreshTimer = null; refresh(needFollow); needFollow = false;
+      refreshTimer = null; refresh();
     }, 350);
   });
   function configure(settings) {
     if (!live()) return;
     enabled = settings.enabledSites?.x !== false && settings.creatorBoard !== false;
     position();
-    if (enabled) refresh(true);
+    if (enabled) refresh();
   }
   /* 1.5.62：扩展重载后旧上下文里的 storage 调用会同步抛 Extension context invalidated，全部静默兜底 */
   const readSettings = () => {

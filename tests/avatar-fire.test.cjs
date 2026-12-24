@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {pickRelationSignals} = require('../follow-core.js');
+const {pickCounts} = require('../avatar-counts.js');
 
-test('public follower counts support both X profile formats without polluting relation signals', () => {
+test('1.5.85 public follower counts support both X profile formats (avatar counts stub)', () => {
   const seen = new Map();
   const data = [
     {__typename:'User', core:{screen_name:'First'}, legacy:{followers_count:0}},
@@ -15,10 +15,10 @@ test('public follower counts support both X profile formats without polluting re
     {__typename:'Tweet',screen_name:'NotAUser',followers_count:100},
     {screen_name:'Unknown',followers_count:null}
   ];
-  const signals = pickRelationSignals(JSON.stringify(data),(h,n)=>seen.set(h,n));
+  const pairs = pickCounts(JSON.stringify(data),(h,n)=>seen.set(h,n));
   assert.deepEqual(Object.fromEntries(seen),{first:0,second:1000000,third:10001,fourth:100,another:2000});
-  assert.deepEqual(signals,pickRelationSignals(data));
-  assert.deepEqual(signals.map(s=>s.handle),['second']);
+  assert.deepEqual(Object.fromEntries(pairs),Object.fromEntries(seen));
+  assert.deepEqual(pickCounts(data).map(x=>x[0]).sort(),['another','first','fourth','second','third']);
 });
 
 // 1.5.71：个人主页大头像 / 侧栏账号头像挂载兜底（静态接线校验；渲染行为另用 mock 页实测）

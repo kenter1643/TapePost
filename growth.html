@@ -97,7 +97,7 @@
     .status { margin-top:var(--sp-3); padding:var(--sp-2) var(--sp-3); border-radius:var(--r-sm);
       background:rgba(8,12,20,.6); border:1px solid var(--border-1); font-size:var(--fs-caption); color:var(--text-2); }
 
-    /* 统计卡：点击切到对应明细视图（复用 follow 面板交互范式） */
+    /* 统计卡：点击切到对应明细视图 */
     .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:var(--sp-3); }
     .card { text-align:left; padding:var(--sp-4); border:1px solid var(--border-1); border-radius:var(--r-md);
       background:var(--surface-1); cursor:pointer; min-height:132px; }
@@ -186,15 +186,15 @@
       <div class="logo" aria-hidden="true"></div>
       <h1><span class="brand-word">TapePost</span><span class="brand-cn">涨粉神器</span>
         <span class="h1-sep">/</span><span class="h1-page">X 增长计划</span></h1>
-      <span class="ver" id="growthVer">v1.5.84</span>
+      <span class="ver" id="growthVer">v1.5.85</span>
     </div>
-    <p class="sub">每天至少发 <b>40 条 Post</b>、写 <b>1000 条评论</b>。进度只在本机统计，点统计卡看明细；评论对象推荐清单从「互F管理」已采到的大 V 导入。</p>
+    <p class="sub">每天至少发 <b>40 条 Post</b>、写 <b>1000 条评论</b>。进度只在本机统计，点统计卡看明细；评论对象推荐清单手动添加要评论的大 V。</p>
     <div class="privacy">
       <b>计数口径与隐私边界</b>
       <ul>
         <li><b>发送成功才 +1</b>：你在 x.com 点 X 自己的「发布 / 回复」按钮（或 Ctrl/⌘+Enter）后，扩展看 X 给出的结果——出现「已发送」提示、输入框清空或发送窗关闭（且不是你手动删字）才算成功并计数；X 报错或 15 秒没结果只记日志、不计数。刚用 TapeOut 涨粉神器「打开发推 / 写入回复框」准备过的那条只会被确认、不重复算，你自己手写发的也会 +1。评论对象是清单里的大 V 时自动记进度。手动删字、手动关窗、关标签都不会误算成功。</li>
         <li><b>数据与隐私</b>：统计、明细与清单存在本机 <code>chrome.storage.local</code>；发送日志（时间、类型、对象、结果与最多 280 字正文）存在扩展自己的本地数据库（IndexedDB），保留 90 天，可在本页查看 / 导出 / 清空。扩展<b>不代点、不阻止、不发请求、不读登录凭证</b>；不新增权限、域名或第三方接收方。</li>
-        <li>推荐清单只读你本机「互F管理」已采到的公开主页资料（用户名、昵称、粉丝数、认证标记），<b>不发请求、不读登录凭证、不调用任何私有接口</b>。</li>
+        <li>推荐清单由你手动添加 X 用户名，清单只存在本机 <code>chrome.storage.local</code>，<b>不发请求、不读登录凭证、不调用任何私有接口</b>。</li>
         <li>监督提醒按北京时间在你设定的时间点（可设多个）检查，未达标发系统通知；若明显落后节奏也会穿插提醒。都可在下方关闭或改时间。</li>
       </ul>
     </div>
@@ -216,8 +216,6 @@
   <section id="secTargets">
     <h2>③ 评论对象推荐清单 <span class="badge" id="targetBadge">今日轮换</span></h2>
     <div class="row">
-      <button id="importBigV" class="primary">从互F管理导入大 V</button>
-      <button id="openFollow" class="ghost">去采集 / 查看F注名单</button>
       <button id="clearTargets" class="ghost mini">清空清单</button>
     </div>
     <div class="row">
@@ -226,7 +224,7 @@
       <button id="addTarget" class="ghost">＋ 添加</button>
     </div>
     <p class="hint">排序：<b>今天还没评过的优先 → 最久没评的 → 粉丝多的</b>，每天自然轮换。点「去看帖子」打开主页挑高互动帖子评论；
-      在 x.com 点「回复」发出后会<b>自动</b>给这个大 V 记一条。在手机等其他地方评论的，回来点「手动记一条」。大 V 判定：认证账号或粉丝数 ≥ 1 万。</p>
+      在 x.com 点「回复」发出后会<b>自动</b>给这个大 V 记一条。在手机等其他地方评论的，回来点「手动记一条」。手动添加的对象同样是清单里的大 V；在 X 主页或时间线评论后会自动记进度。</p>
     <div class="list" id="targetList"></div>
   </section>
 

@@ -6,8 +6,10 @@
  *   2) growth.html 独立面板页：统计卡与明细渲染；
  *   3) Node vm       test-growth.js：离线断言。
  *
- * 隐私边界：只读本机 followData（F注F系分析已采到的公开主页资料），
- * 不发任何请求、不读登录凭证、不写 X 私有接口、不自动发帖/评论/取F。
+ * 隐私边界：只读本机统计与推荐清单（chrome.storage.local / IndexedDB），
+ * 不发任何请求、不读登录凭证、不写 X 私有接口、不自动发帖/评论/关注。
+ * 1.5.85：互粉管理下线，原「从关注分析导入了哪个大 V」逻辑一并删除，
+ * 推荐清单改为纯手动添加。
  * 1.5.28 起「发送成功才 +1」：点扩展预填 / 写回复框只登记「待发送」，
  * 由 growth-watch.js 旁听 X 给出成功结果后才确认计数；不代点、不自动发布。
  */
@@ -26,8 +28,6 @@
     commentGoal: 1000,              // 每天至少写 1000 条评论
     reminderEnabled: true,
     reminderHour: 21,               // 北京时间 21:00 起检查当天是否达标
-    minBigFollowers: 10000,         // 与 FollowCore.DEFAULTS.bigFollowers 一致
-    verifiedFloorRatio: 0.2,        // 认证账号的粉丝下限 = 阈值 × 0.2（默认 2000）
     maxTargets: 200,                // 推荐清单最多保留多少个大 V
     maxHistoryDays: 90,
     maxDedupeIds: 1500,             // 1.5.28：每天 1000 条评论，600 不够去重
@@ -176,7 +176,7 @@
         name: String(t.name || h).slice(0, 80),
         followers: Math.max(0, int(t.followers, 0)),
         reason: String(t.reason || '大 V').slice(0, 20),
-        source: String(t.source || 'follow-big').slice(0, 30),
+        source: String(t.source || 'manual').slice(0, 30),
         addedAt: num(t.addedAt, 0),
         done: Math.max(0, int(t.done, 0)),
         lastAt: num(t.lastAt, 0),
@@ -548,66 +548,6 @@
     };
   }
 
-  /* 从 followData.following（本机已采的公开主页资料）筛大 V 作为评论推荐清单。
-   * 认证或粉丝 ≥ 阈值即可入选；不读粉丝页、不发请求、不碰登录态。 */
-  /* 1.5.28：只有蓝标（付费订阅）不算大 V。X 的 verified 字段里混着 is_blue_verified，
-   * 旧版凡是带蓝标就入选，几百粉的订阅号也进了「大 V 评论清单」，评论他们几乎没有曝光。
-   * 现在：粉丝 ≥ 阈值；或认证且粉丝 ≥ 阈值的 1/5（默认 2000）。 */
-  function isBigV(u, opts) {
-    if (!isObj(u)) return false;
-    var threshold = int((opts && opts.minBigFollowers), DEFAULTS.minBigFollowers);
-    var f = num(u.followers, 0);
-    if (f >= threshold) return true;
-    return !!(u.verified || u.blue) && f >= Math.round(threshold * DEFAULTS.verifiedFloorRatio);
-  }
-  function importBigV(state, followData, now, opts) {
-    var s = normalizeState(state, now);
-    var d = isObj(followData) ? followData : {};
-    var following = isObj(d.following) ? d.following : {};
-    var t = nowMs(now);
-    var existing = Object.create(null);
-    s.targets.forEach(function (x) { existing[x.handle] = x; });
-    var added = 0, updated = 0;
-    Object.keys(following).forEach(function (k) {
-      var u = following[k];
-      var h = lowerHandle(k || (isObj(u) && u.handle));
-      if (!validHandle(h) || !isBigV(u, opts)) return;
-      var followers = Math.max(0, int(isObj(u) && u.followers, 0));
-      var verified = !!(isObj(u) && (u.verified || u.blue));
-      var reason = verified && followers >= int(opts && opts.minBigFollowers, DEFAULTS.minBigFollowers)
-        ? '认证大 V' : (verified ? '认证账号' : '大 V');
-      if (existing[h]) {
-        var old = existing[h];
-        if (followers !== old.followers || reason !== old.reason) {
-          old.followers = followers; old.reason = reason;
-          updated++;
-        }
-        return;
-      }
-      var target = {
-        handle: h, name: String((isObj(u) && u.name) || h).slice(0, 80),
-        followers: followers, reason: reason, source: 'follow-big',
-        addedAt: t, done: 0, lastAt: 0
-      };
-      existing[h] = target;
-      s.targets.push(target);
-      added++;
-    });
-    // 已经在互F管理里取F（或全量扫描确认已不在F注列表）的大 V 从清单里拿掉；
-    // 手动添加的对象和仍在F注列表里的不动。只认墓碑，不因为名单没采全就误删。
-    var gone = isObj(d.gone) && isObj(d.gone.following) ? d.gone.following : {};
-    var removed = 0;
-    s.targets = s.targets.filter(function (x) {
-      if (x.manual || x.source === 'manual' || following[x.handle]) return true;
-      if (num(gone[x.handle], 0) > 0) { removed++; return false; }
-      return true;
-    });
-    s.targets = normalizeTargets(s.targets);
-    s.updatedAt = t;
-    if (added || updated || removed) s.config.importedAt = t;
-    return { state: s, added: added, updated: updated, removed: removed, total: s.targets.length };
-  }
-
   function markTargetDone(state, handle, now) {
     var s = normalizeState(state, now);
     var hit = findTarget(s, handle);
@@ -953,8 +893,6 @@
     emptyState: emptyState,
     normalizeState: normalizeState,
     normalizeConfig: normalizeConfig,
-    isBigV: isBigV,
-    importBigV: importBigV,
     record: record,
     prepare: prepare,
     logKey: logKey,

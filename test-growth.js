@@ -95,46 +95,32 @@ ok('发送日志首次自动回退到最近有记录的一天，之后不再跳'
   /logFirst/.test(panelSrc) && /prevDays\[0\]/.test(panelSrc));
 ok('弹窗增长卡同步显示昨日 / 近 7 天', /grPrev/.test(popSrc) && /historyBrief/.test(popSrc));
 
-console.log('== 5. 从已F注大 V 导入推荐清单 ==');
-const follow = {
-  following: {
-    alice: { handle: 'alice', name: 'Alice', followers: 120000, verified: true, tweets: 3000 },
-    bob: { handle: 'bob', name: 'Bob', followers: 500, verified: false, tweets: 200 },
-    carol: { handle: 'carol', name: 'Carol', followers: 18000, verified: false, tweets: 100 },
-    dave: { handle: 'dave', name: 'Dave', followers: 60000, verified: false, tweets: 100 },
-    'bad-handle!': { handle: 'bad-handle!', followers: 999999 }
-  }
-};
-let imp = G.importBigV(G.emptyState(), follow, T);
-eq('新增 3 个大 V', imp.added, 3);
-eq('总数 3', imp.total, 3);
-eq('alice 排第一', imp.state.targets[0].handle, 'alice');
-ok('bob 粉丝少未认证被排除', !imp.state.targets.some((t) => t.handle === 'bob'));
-ok('非法 handle 被排除', !imp.state.targets.some((t) => t.handle === 'bad-handle!'));
-ok('认证账号标注认证大 V', imp.state.targets[0].reason === '认证大 V');
-ok('非认证大 V 标注大 V', imp.state.targets.some((t) => t.handle === 'carol' && t.reason === '大 V'));
-let imp2 = G.importBigV(imp.state, follow, T + 1000);
-eq('重复导入新增 0', imp2.added, 0);
-eq('重复导入总数不变', imp2.total, 3);
-let more = JSON.parse(JSON.stringify(follow));
-more.following.eve = { handle: 'eve', name: 'Eve', followers: 30000, verified: false };
-let imp3 = G.importBigV(imp.state, more, T + 2000);
-eq('后续导入增量 1', imp3.added, 1);
-eq('累计 4 个', imp3.total, 4);
-ok('导入时间已记录', imp3.state.config.importedAt === T + 2000);
+console.log('== 5. 手动维护评论对象清单（1.5.85 互粉导入已下线）==');
+let st5 = G.emptyState();
+ok('1.5.85 移除自动导入大 V 接口', typeof G.importBigV === 'undefined' && typeof G.isBigV === 'undefined');
+for (const [h, name] of [['alice','Alice'],['carol','Carol'],['dave','Dave']]) {
+  const r5 = G.addTarget(st5, h, name, T);
+  ok('手动添加 ' + h, r5.ok === true);
+  st5 = r5.state;
+}
+eq('总数 3', st5.targets.length, 3);
+ok('手动对象标记 manual / 来源 manual / 原因手动添加',
+  st5.targets.every((t) => t.manual && t.source === 'manual' && t.reason === '手动添加'));
+eq('重复添加被拒', G.addTarget(st5, 'ALICE', '', T + 500).reason, 'exists');
+eq('非法 handle 被拒', G.addTarget(st5, 'bad-handle!', '', T + 600).reason, 'invalid');
+ok('添加不写入旧的导入时间', st5.config.importedAt === 0);
 
 console.log('== 6. 大 V 评论打卡与清空 ==');
-let done = G.markTargetDone(imp.state, 'ALICE', T + 3000);
+let done = G.markTargetDone(st5, 'ALICE', T + 3000);
 ok('大小写 handle 也能记一条', done.ok === true && done.done === 1);
-ok('不存在的大 V 记不上', G.markTargetDone(imp.state, 'nobody', T).ok === false);
-let cleared = G.clearTargets(imp.state, T + 4000);
+ok('不存在的大 V 记不上', G.markTargetDone(st5, 'nobody', T).ok === false);
+let cleared = G.clearTargets(st5, T + 4000);
 eq('清空后清单为空', cleared.targets.length, 0);
-eq('清空后导入时间归零', cleared.config.importedAt, 0);
 
 console.log('== 7. 统计摘要 ==');
 let st = G.emptyState();
 for (let i = 0; i < 8; i++) st = G.record(st, 'post', 'p' + i, T).state;
-st = G.importBigV(st, follow, T).state;
+for (const h of ['alice','carol','dave']) st = G.addTarget(st, h, '', T).state;
 const sum = G.summary(st, T);
 eq('摘要发推 8', sum.post, 8);
 eq('摘要目标 40', sum.postGoal, 40);
@@ -143,7 +129,6 @@ eq('发推未达标', sum.postDone, false);
 eq('评论未达标', sum.commentDone, false);
 eq('大 V 数 3', sum.targetCount, 3);
 ok('明细倒序最近在前', sum.events.length === 8 && sum.events[0].ref === 'p7');
-eq('北京时钟展示', sum.clock, '20:00');
 
 console.log('== 8. 监督提醒 ==');
 let rs = G.emptyState();
@@ -361,10 +346,10 @@ console.log('== 15. 接线：manifest / 后台路由 / 面板 / 内容脚本 =='
 {
   const manifest = JSON.parse(read('manifest.json'));
   const seg = manifest.content_scripts[2];
-  ok('growth-watch.js 注入在 X 专属第三段（ISOLATED），排在浮层之前',
-    seg.js.indexOf('growth-watch.js') > seg.js.indexOf('follow-bridge.js') &&
-    seg.js.indexOf('growth-watch.js') < seg.js.indexOf('follow-overlay.js') && !seg.world &&
-    seg.matches.every((m) => /x\.com|twitter\.com/.test(m)));
+  ok('growth-watch.js 注入在 X 专属第三段（ISOLATED），角标样式独立加载且无互粉脚本',
+    seg.js.indexOf('growth-watch.js') > seg.js.indexOf('creator.js') && !seg.world &&
+    seg.matches.every((m) => /x\.com|twitter\.com/.test(m)) &&
+    seg.css.includes('growth-hints.css') && !seg.js.some((f) => f.indexOf('follow-') === 0));
   ok('权限不变（9 项 / 34 条）', manifest.permissions.length === 9 && manifest.host_permissions.length === 34);
   const bg = read('background.js');
   ['GROWTH_SENT', 'GROWTH_TARGET_ADD', 'GROWTH_TARGET_REMOVE'].forEach((t) =>
@@ -393,18 +378,11 @@ console.log('== 15. 接线：manifest / 后台路由 / 面板 / 内容脚本 =='
 
 console.log('== 1.5.28 复查修正 ==');
 {
-  const blueSmall = { handle: 'tiny', followers: 300, verified: true };
-  const blueMid = { handle: 'mid', followers: 2500, verified: true };
-  ok('只有蓝标、几百粉不算大 V', G.isBigV(blueSmall) === false);
-  ok('认证且粉丝 ≥ 2000 算大 V', G.isBigV(blueMid) === true);
-  ok('粉丝 ≥ 1 万不论认证都算', G.isBigV({ followers: 12000 }) === true);
   const T2 = Date.parse('2026-11-22T10:00:00+08:00');
-  let s2 = G.importBigV(G.emptyState(), { following: { big1: { handle: 'big1', followers: 50000 }, big2: { handle: 'big2', followers: 40000 } } }, T2).state;
-  s2 = G.addTarget(s2, 'manualguy', '', T2).state;
-  const r2 = G.importBigV(s2, { following: { big2: { handle: 'big2', followers: 40000 } },
-    gone: { following: { big1: T2 + 1, manualguy: T2 + 1 } } }, T2 + 1000);
-  ok('重新导入：已取F的大 V 移出清单', !r2.state.targets.some((x) => x.handle === 'big1') && r2.removed === 1);
-  ok('重新导入：手动添加的对象即使在墓碑里也保留', r2.state.targets.some((x) => x.handle === 'manualguy'));
+  let s2 = G.addTarget(G.emptyState(), 'manualguy', '', T2).state;
+  ok('手动添加对象仍保留 manual / source 标记', s2.targets.some((x) => x.handle === 'manualguy' && x.manual && x.source === 'manual'));
+  const rm = G.removeTarget(s2, 'MANUALGUY', T2 + 1000);
+  ok('手动对象可移除', rm.ok && !rm.state.targets.some((x) => x.handle === 'manualguy'));
   let s3 = G.emptyState();
   s3 = G.record(s3, 'post', 'only-post', T2).state;
   for (let i = 0; i < 300; i++) s3 = G.record(s3, 'comment', 'c' + i, T2 + 1 + i).state;
@@ -634,7 +612,7 @@ console.log('== 1.5.28 X 按钮角标「还差 N」+ 发送动画 ==');
   ok('动画：重复记录说明未重复计数', /不重复计数/.test(W3.popText('comment', 'ok', { counted: false, summary: {} }).sub));
   const src = read('growth-watch.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ok('角标挂在自己的固定图层里，不往 X 的按钮里插节点', /hintRoot\.appendChild\(b\)/.test(src) && !/btn\.appendChild|btn\.insertBefore/.test(src));
-  const css = read('follow-overlay.css');
+  const css = read('growth-hints.css');
   ok('图层与角标不挡点击（pointer-events:none），并照顾减少动态效果偏好', /#tpgHints \{[^}]*pointer-events: none/.test(css) &&
     /#tpgHints \* \{ pointer-events: none/.test(css) && /prefers-reduced-motion[\s\S]*tpg-spark \{ display: none/.test(css));
   ok('面板设置里有「按钮角标和动画」开关', /id="cfgXHints"/.test(read('growth.html')) && /xHints: !!\$\('cfgXHints'\)\.checked/.test(read('growth.js')));

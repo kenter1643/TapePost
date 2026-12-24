@@ -2,8 +2,8 @@
  * 1.5.26：X 增长计划（每日 40 发推 / 1000 评论）独立模块
  * ---------------------------------------------------------------------
  * 只在本机统计与提醒：辅助动作（打开发推预填 / 写入回复框）触发 +1，
- * 推荐清单从 followData 里已采到的公开「大 V」资料导入，不新增权限 /
- * 域名 / 第三方接收方，不发请求、不读凭证、不自动发帖或评论。
+ * 推荐清单由用户手动添加 X 用户名（1.5.85 起互粉管理下线，不再读取
+ * followData），不新增权限 / 域名 / 第三方接收方，不发请求、不读凭证、不自动发帖或评论。
  * 独立 IIFE + 独立 listener，与 WALLET_ / VOTE_ / PRICE_ 路由完全解耦。
  * ===================================================================== */
 (function growthModule() {
@@ -14,7 +14,6 @@
 
   function createAccount(owner, prefix) {
   const K_GROWTH = prefix + 'tapeGrowthStateV1';
-  const K_FOLLOW = prefix + 'followData';
   const GROWTH_ALARM = prefix + 'tapeGrowthDailyCheck';
   const K_LOG_DAYS = prefix + 'tapeGrowthLogDays';
 
@@ -242,13 +241,6 @@
         const summary = await saveState(s);
         await scheduleGrowthReminder();
         sendResponse({ ok: true, summary: summary });
-      } else if (t === 'GROWTH_IMPORT') {
-        const r = await readLocal([K_GROWTH, K_FOLLOW]);
-        const s = GrowthCore.normalizeState(r[K_GROWTH], Date.now());
-        const result = GrowthCore.importBigV(s, r[K_FOLLOW], Date.now());
-        const summary = await saveState(result.state);
-        sendResponse({ ok: true, added: result.added, updated: result.updated,
-          removed: result.removed || 0, total: result.total, summary: summary });
       } else if (t === 'GROWTH_TARGET_DONE') {
         // 1.5.28：「手动记一条」= 给这个大 V 记进度 + 算一条评论（2 分钟内已自动计到则合并）
         const s = await growthState();

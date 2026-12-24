@@ -36,7 +36,7 @@ const CreatorKeys = (() => {
     return !!owner && (['/home','/explore','/notifications','/notifications/verified','/notifications/mentions','/search','/i/bookmarks','/i/account_analytics'].includes(p) || p === '/' + owner);
   }
   function panel(page, owner) {
-    if (!['growth','follow','hot'].includes(page)) throw Error('无效面板');
+    if (!['growth','hot'].includes(page)) throw Error('无效面板');
     return page + '.html?account=' + handle(owner);
   }
   return {handle, detect, prefix, visible, panel};

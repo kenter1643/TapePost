@@ -56,9 +56,9 @@ ok('content_scripts 不再匹配 tapeup.io',
   !manifest.content_scripts.some((c) => (c.matches || []).some((m) => /tapeup\.io/.test(m))));
 ok('content_scripts 不再引用 tapeup-price.js',
   !manifest.content_scripts.some((c) => (c.js || []).includes('tapeup-price.js')));
-eq('content_scripts 为三段（新增 X F注桥接段）', manifest.content_scripts.length, 3);
-ok('新增段只注入 X 且不污染 7 站段',
-  manifest.content_scripts[2].js.includes('follow-bridge.js') &&
+eq('content_scripts 为三段', manifest.content_scripts.length, 3);
+ok('第三段只注入 X 且互粉脚本已下线', manifest.content_scripts[2].js.includes('creator.js') &&
+  manifest.content_scripts[2].js.every((f) => f.indexOf('follow-') !== 0) &&
   manifest.content_scripts[2].matches.every((m) => /x\.com|twitter\.com/.test(m)) &&
   manifest.content_scripts[0].js.every((f) => f.indexOf('follow-') !== 0));
 ok('UI 版本兜底统一 v' + CUR, vRe('v').test(popHtml) && vRe('v').test(panelHtml) &&
@@ -132,8 +132,8 @@ ok('数据使用披露不再声称读取 tapeup.io 页面',
   !/tapeup\.io 交易页的内盘价由内容脚本读取/.test(listing.data_use_disclosure.what_is_transmitted) &&
   /1\.5\.16 起已停止 tapeup\.io 页面采集/.test(listing.data_use_disclosure.what_is_transmitted));
 ok('数据使用表单答案补 1.5.16', /【1\.5\.16 补充】/.test(listing.data_usage_form_answers));
-ok('发布清单指向 ' + CUR + ' 包 / 68 文件',
-  listing.pre_submit_checklist.some((x) => vRe('TapePost_', '_store\\.zip（68 文件').test(x)));
+ok('发布清单指向 ' + CUR + ' 包 / 63 文件',
+  listing.pre_submit_checklist.some((x) => vRe('TapePost_', '_store\\.zip（63 文件').test(x)));
 ok('README 有 1.5.16 段', /### 1\.5\.16：TapeUP 网页采集全部下线/.test(readme));
 
 [['仓库隐私政策', priv], ['独立部署副本', privSite]].forEach(([name, html]) => {
@@ -170,7 +170,7 @@ if (fs.existsSync(zip)) {
   }
   const names = entries.map((e) => e.name);
   ok('商店包不含 tapeup-price.js', !names.includes('tapeup-price.js'));
-  eq('商店包 68 文件（1.5.76 新增 member-tags.js；1.5.71 新增 avatar-fire / hot-reader / members / tasks；1.5.49 bluev.js，1.5.53 creator.js 和 tapepost.css）', names.length, 68);
+  eq('商店包 63 文件（1.5.85 删 7 个互粉文件，增 avatar-counts.js / growth-hints.css；1.5.76 增 member-tags.js；1.5.71 增 avatar-fire / hot-reader / members / tasks）', names.length, 63);
   const manEntry = entries.find((e) => e.name === 'manifest.json');
   ok('包内根目录有 manifest.json', !!manEntry);
   if (manEntry) {

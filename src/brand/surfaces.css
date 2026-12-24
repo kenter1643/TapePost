@@ -83,14 +83,14 @@ body.tp-app{
 }
 .tp-app .privacy,.tp-app .privacy b{color:#ffcea7;border-color:#7d4324;background:#ff7e1812}
 .tp-app .privacy b{color:#ff9b56;background:none}
-.tp-app :is(#openFollow,#openGrowth,#openHot,#openCtx,#openVideoDl){
+.tp-app :is(#openGrowth,#openHot,#openCtx,#openVideoDl){
   border-radius:14px 14px 14px 4px;border:1px solid #714023;
   background:linear-gradient(105deg,#3b2317,#271c16);box-shadow:0 3px 9px #150a0626;
 }
-.tp-app :is(#openFollow,#openGrowth,#openHot,#openCtx,#openVideoDl):hover{border-color:var(--tp-fire);background:#482817}
-.tp-app :is(#openFollow,#openHot,#openCtx,#openVideoDl) :is(.ht-ico,.he-ico){display:flex;color:#ff984d}
-.tp-app :is(#openFollow,#openHot,#openCtx,#openVideoDl) :is(.ht-num,.he-new,.he-sub,.ht-sub){color:#ffd2ab}
-.tp-app :is(#openFollow,#openHot,#openCtx,#openVideoDl) .he-new{background:#703810;border-color:#a75727}
+.tp-app :is(#openGrowth,#openHot,#openCtx,#openVideoDl):hover{border-color:var(--tp-fire);background:#482817}
+.tp-app :is(#openHot,#openCtx,#openVideoDl) :is(.ht-ico,.he-ico){display:flex;color:#ff984d}
+.tp-app :is(#openHot,#openCtx,#openVideoDl) :is(.ht-num,.he-new,.he-sub,.ht-sub){color:#ffd2ab}
+.tp-app :is(#openHot,#openCtx,#openVideoDl) .he-new{background:#703810;border-color:#a75727}
 .tp-app :is(#save,#openPanel){background:var(--tp-fill);color:#371602;box-shadow:none;border-radius:var(--tp-shape)}
 .tp-app :is(#save,#openPanel):hover{filter:brightness(1.08)}
 .tp-app .gr-head svg{vertical-align:-4px;margin-right:4px;color:#ff974d}

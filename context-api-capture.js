@@ -2,7 +2,7 @@
  * TapePost · X 智能互动助手 V2.0 功能集 / 插件 1.5.41
  * context-api-capture.js —— MAIN world 被动旁听（只读，1.5.41）
  * ---------------------------------------------------------------
- * 与 hot-capture.js / follow-capture.js 完全相同的硬边界：
+ * 与 hot-capture.js 完全相同的硬边界：
  *   - 只读 X 网页客户端「自己已经发出并收到」的 GraphQL 响应体；
  *   - 不发请求、不重放、不改参数、不读 Authorization / ct0 / Cookie /
  *     transaction-id / 任何请求头或登录凭证；

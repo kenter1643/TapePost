@@ -595,7 +595,7 @@ ok('aiBrowse 回答不是数组时安全返回空', SS.parseAiBrowse({ choices: 
 
   /* ============================================================ 12. 接线 / 版本 / 合规 */
   console.log('== 12. 接线、版本、权限与隐私合规 ==');
-  eq('manifest 版本 1.5.84', manifest.version, '1.5.84');
+  eq('manifest 版本 1.5.85', manifest.version, '1.5.85');
   eq('产品名仍是 TapeOut 涨粉神器', manifest.name, 'TapeOut 涨粉神器');
   eq('permissions 仍 9 项', manifest.permissions.length, 9);
   eq('host_permissions 仍 34 条（检索不新增固定域名）', manifest.host_permissions.length, 34);
@@ -607,8 +607,8 @@ ok('aiBrowse 回答不是数组时安全返回空', SS.parseAiBrowse({ choices: 
     mainJs.indexOf('context-core.js') !== -1 && mainJs.indexOf('context-api-capture.js') === mainJs.indexOf('context-core.js') + 1);
   ok('ISOLATED 段注入 context-core.js / context-capture.js 且顺序正确',
     isoJs.indexOf('context-capture.js') === isoJs.indexOf('context-core.js') + 1);
-  ok('follow-overlay.js 仍收尾', isoJs[isoJs.length - 1] === 'follow-overlay.js');
-  eq('ISOLATED 段 css 未变', manifest.content_scripts[2].css[0], 'follow-overlay.css');
+  ok('第三段不再加载互粉脚本，增长角标样式独立', !isoJs.some((f) => f.indexOf('follow-') === 0) && isoJs.includes('growth-watch.js'));
+  eq('ISOLATED 段 css 为增长角标样式', manifest.content_scripts[2].css[0], 'growth-hints.css');
 
   const bg = read('background.js'), content = read('content.js');
   const popupHtml = read('popup.html'), popupJs = read('popup.js');
@@ -684,30 +684,30 @@ ok('aiBrowse 回答不是数组时安全返回空', SS.parseAiBrowse({ choices: 
   ok('设置页有测试检索 / 可选授权 / 清 Key / 保存',
     ['testSearch', 'requestPerm', 'clearKey', 'saveAll'].every((id) => ctxHtml.indexOf('id="' + id + '"') !== -1));
   ok('设置页声明数据边界（本机 / 不落盘 / 手动发布）', /本机/.test(ctxHtml) && /手动/.test(ctxHtml));
-  ok('设置页版本徽标 v1.5.84', /v1\.5\.84/.test(ctxHtml));
+  ok('设置页版本徽标 v1.5.85', /v1\.5\.85/.test(ctxHtml));
   ['CTX_CONFIG_GET', 'CTX_CONFIG_SET', 'CTX_SEARCH_TEST', 'CTX_PERMISSION_REQUEST'].forEach((t) =>
     ok('context.js 调用 ' + t, ctxJs.indexOf(t) !== -1));
   ok('context.js 支持 clearKey', /clearKey/.test(ctxJs));
   ok('context.js 动态读 manifest 版本', /getManifest\(\)\.version/.test(ctxJs));
 
   const readme = read('README.md');
-  ok('README 顶部版本 1.5.84', /版本：\*\*1\.5\.84\*\*/.test(readme));
+  ok('README 顶部版本 1.5.85', /版本：\*\*1\.5\.85\*\*/.test(readme));
   ok('README 有 1.5.39 V2.0 章节', /1\.5\.39：X 智能互动助手 V2\.0/.test(readme));
   const listing = JSON.parse(read('store/listing.json'));
-  eq('listing 版本 1.5.84', String(listing.version), '1.5.84');
+  eq('listing 版本 1.5.85', String(listing.version), '1.5.85');
   ok('listing 首条描述含 V2.0 与 1.5.38 历史', /V2\.0|智能互动/.test(JSON.stringify(listing.detailed_description || '')) &&
     /1\.5\.38/.test(JSON.stringify(listing.detailed_description || '')));
   const privacyFiles = ['docs/privacy.html', 'store/privacy-site/index.html'];
   privacyFiles.forEach((f) => {
     const s = read(f);
-    ok(f + ' 适用版本 1.5.84', /适用版本：1\.5\.84/.test(s));
+    ok(f + ' 适用版本 1.5.85', /适用版本：1\.5\.85/.test(s));
     ok(f + ' 说明本机上下文采集与不上传', /1\.5\.39/.test(s) && /本机/.test(s) && /不落盘|不上/.test(s));
   });
   const votePrivacy = path.join(DIR, '..', 'vote-ledger', 'privacy.html');
   ok('vote-ledger 隐私政策存在', fs.existsSync(votePrivacy));
   if (fs.existsSync(votePrivacy)) {
     const vp = fs.readFileSync(votePrivacy, 'utf8');
-    ok('vote-ledger 隐私政策也同步 1.5.84', /适用版本：1\.5\.84/.test(vp) && /1\.5\.39/.test(vp));
+    ok('vote-ledger 隐私政策也同步 1.5.85', /适用版本：1\.5\.85/.test(vp) && /1\.5\.39/.test(vp));
   }
   ok('docs 介绍页有智能互动卡片 08', /智能互动/.test(read('docs/index.html')));
   const tutorial = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
@@ -718,8 +718,8 @@ ok('aiBrowse 回答不是数组时安全返回空', SS.parseAiBrowse({ choices: 
   }
   ['context-core.js', 'context-capture.js', 'context-api-capture.js', 'search-service.js',
     'context.html', 'context.js'].forEach((f) => ok('新增运行时文件存在：' + f, exists(f)));
-  ['hot.js', 'growth.js', 'content.js', 'popup.js', 'panel.html', 'popup.html', 'follow.html', 'hot.html']
-    .forEach((f) => ok('版本兜底同步：' + f, /1\.5\.84/.test(read(f))));
+  ['hot.js', 'growth.js', 'content.js', 'popup.js', 'panel.html', 'popup.html', 'hot.html', 'growth.html']
+    .forEach((f) => ok('版本兜底同步：' + f, /1\.5\.85/.test(read(f))));
   ok('V2 代码不写死任何第三方 API Key', !/sk-[A-Za-z0-9]{20,}/.test(read('search-service.js')));
   const ssSrc = read('search-service.js');
   ok('检索模块不改写固定权限清单', !/host_permissions\s*:/.test(ssSrc) && !/chrome\.permissions|manifest\./.test(ssSrc));

@@ -53,11 +53,6 @@
       }); } catch (e) { resolve({}); }
     });
   }
-  function openPage(file) {
-    try { chrome.tabs.create({ url: chrome.runtime.getURL(file) }, function () {
-      void (chrome.runtime && chrome.runtime.lastError);
-    }); } catch (e) {}
-  }
   function openX(handle) {
     try { chrome.tabs.create({ url: 'https://x.com/' + encodeURIComponent(handle) }, function () {
       void (chrome.runtime && chrome.runtime.lastError);
@@ -94,7 +89,7 @@
       { id: 'targets', k: '大 V 评论对象', v: s.targetsTouchedToday || 0, goal: tTotal,
         pct: tTotal ? Math.min(100, Math.round((s.targetsTouchedToday || 0) * 100 / tTotal)) : 0,
         done: false, tone: 'plain',
-        d: tTotal ? '今天已覆盖 ' + fmt(s.targetsTouchedToday || 0) + ' 个，点开看今天该评谁' : '先从互F管理导入',
+        d: tTotal ? '今天已覆盖 ' + fmt(s.targetsTouchedToday || 0) + ' 个，点开看今天该评谁' : '先添加评论对象，点开看今天该评谁',
         sent: '' }
     ];
     $('cards').innerHTML = cards.map(function (c) {
@@ -276,7 +271,7 @@
   // ---------------------------------------------------------------- 推荐清单
   function renderTargets(targets) {
     if (!targets || !targets.length) {
-      return '<div class="empty-list">还没有评论对象。点上方「从互F管理导入大 V」（先在关注分析面板采一次关注名单），或手动添加 @用户名。</div>';
+      return '<div class="empty-list">还没有评论对象。在上方「手动添加 @用户名」里添加要评论的大 V，每评论过一个自动记一条进度。</div>';
     }
     return targets.map(function (t, i) {
       return '<div class="item"><div class="main">' +
@@ -435,7 +430,7 @@
 
   // ---------------------------------------------------------------- 绑定（只绑一次）
   $('growthVer').textContent = 'v' + (function () {
-    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.84'; }
+    try { return chrome.runtime.getManifest().version; } catch (e) { return '1.5.85'; }
   })();
   $('cards').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null;
@@ -456,15 +451,6 @@
     else say(r.reason === 'exists' ? '@' + h + ' 已经在清单里了。' : (r.reason === 'full' ? '清单已满（最多 200 个），先移除一些再添加。' : '没能添加 @' + h + '。'));
   }));
   $('addHandle').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('addTarget').click(); });
-  $('importBigV').addEventListener('click', safe(async function () {
-    var r = apply(await send({ type: 'GROWTH_IMPORT' }));
-    if (r.summary) {
-      say('已导入 ' + (r.added || 0) + ' 个大 V（更新 ' + (r.updated || 0) + ' 个' +
-        (r.removed ? '，移除已取F的 ' + r.removed + ' 个' : '') + '），共 ' + (r.total || 0) +
-        ' 个。北京时间 ' + state.summary.clock + '。');
-    }
-  }));
-  $('openFollow').addEventListener('click', function () { openPage('follow.html'); });
   $('logDay').addEventListener('change', function (e) { loadLog(e.target.value).catch(swallow); });
   $('logFilter').addEventListener('change', function (e) { state.logFilter = e.target.value || ''; renderLog(); });
   $('logExport').addEventListener('click', exportLog);

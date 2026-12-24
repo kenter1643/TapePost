@@ -5,11 +5,21 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.84**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.84_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：68 文件（1.5.84 把类别 / 关键词胶囊的底色改成对应颜色的实色渐变（白字 + 浅色描边 + 同色微光，关键词不再只是透明底＋彩字），只改 `src/brand/surfaces.css` 与 `members.css` 并构建进既有 `tapepost.css`，不新增运行时文件，文件清单与 1.5.83 一致；1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
+- 版本：**1.5.85**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.85_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：63 文件（1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.85：删除「互粉管理」——整条关注分析 / 批量取关链路下线
+
+- **删掉的功能**：弹窗顶部「互F管理」入口、`follow.html` 独立面板（未回关统计、分类明细、限速批量取关、谁取关了我）、X 页面内互关高亮浮层 / 批量取关按钮、创作者看板里的「互粉管理」卡片与 `followData` 刷新、增长计划里的「从互F管理导入大 V」按钮与 `GROWTH_IMPORT` 路由。
+- **删掉的运行时文件（7 个）**：`follow-core.js`、`follow-bridge.js`、`follow-capture.js`、`follow-overlay.js`、`follow-overlay.css`、`follow.html`、`follow.js`。
+- **保留的能力**：头像下方「几万粉」标签还需要公开粉丝数，原采集器中只保留最小只读能力为 `avatar-counts.js`（仍只旁听 X 页面自己已加载的公开响应，不主动发请求、不读凭证、不落盘、不外发）；增长角标/发送动画样式从旧 `follow-overlay.css` 拆到独立的 `growth-hints.css`（`content_scripts[2].css` 改为加载它）。
+- **增长计划改为手动清单**：删除 `GrowthCore.importBigV / isBigV` 与后台 `GROWTH_IMPORT`，推荐清单只支持在面板里手动添加 @用户名，已有手动对象与历史数据保留；`normalizeTargets` 默认来源改 `manual`。
+- **旧数据清理**：后台在 `onInstalled` / `onStartup` 清理旧版本留下的本机互粉缓存键（`followData`、`followCapture`、`followTask`、`followWhitelist`、`followSettings`、`followScanAnchor`、`followSignals`、`followSelectionDraft`、`followOverlayUi`、`followPageMarks` 及账号分区的 `tp:<账号>:follow*` 同名键）；只删除旧键，不读取也不上传内容。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 onMessage listener、第三方接收方 0；不新增存储键或请求；商店包 68 → **63 文件**（见上）。
+- **怎么确认**：重载 TapePost 并 ⌘⇧R 强刷 x.com（弹窗底部 v1.5.85）→ 弹窗不再有「互F管理」；打开 `/following` 不再出现互关高亮浮层；打开增长计划面板（`growth.html`），评论对象清单只能手动添加，「从互F管理导入大 V」按钮消失；头像下「几万粉」胶囊仍正常显示。
 
 ### 1.5.84：标签底色改成实色渐变——类别与关键词都用各自颜色做底
 
@@ -260,9 +270,9 @@
 
 ### 1.5.53：X 侧栏运营看板
 
-加载扩展后刷新 X 首页。宽屏在右栏查看当日发帖与评论进度、已采集互粉人数、今日收录的热点数。窄屏在导航中点 T 打开。弹窗顶部可关闭看板。收益、爆款和创作入口为规划项。
+加载扩展后刷新 X 首页。宽屏在右栏查看当日发帖与评论进度、今日收录的热点数。窄屏在导航中点 T 打开。弹窗顶部可关闭看板。收益、爆款和创作入口为规划项。
 
-按 X 导航中识别到的用户名隔离增长、发送日志、互粉、热点和折叠状态。切换账号时停止旧会话。独立面板显示打开时绑定的账号，弹窗使用最近活跃账号。点面板顶部「查看旧记录」可查升级前数据，旧数据不自动归属。用户名变更会建立新分区。AI 配置、钱包及全局偏好仍共用。开发流程见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+按 X 导航中识别到的用户名隔离增长、发送日志、热点和折叠状态。切换账号时停止旧会话。独立面板显示打开时绑定的账号，弹窗使用最近活跃账号。点面板顶部「查看旧记录」可查升级前数据，旧数据不自动归属。用户名变更会建立新分区。AI 配置、钱包及全局偏好仍共用。开发流程见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 ## 它做什么
 

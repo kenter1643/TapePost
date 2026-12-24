@@ -195,13 +195,6 @@ bind('openPanel', () => {
   }); }
   catch (e) { grokStatus('打开生态面板失败：' + String(e && e.message || e), false); }
 });
-// 1.5.22：弹窗顶部「👥 互F管理」主入口 → X F注F系分析面板（未回F统计 / 分类明细 / 限速批量取F）
-bind('openFollow', () => {
-  try { chrome.tabs.create({ url: chrome.runtime.getURL('follow.html') }, function () {
-    void (chrome.runtime && chrome.runtime.lastError); // 1.5.23
-  }); }
-  catch (e) { grokStatus('打开F注分析面板失败：' + String(e && e.message || e), false); }
-});
 // 1.5.26：增长计划统计卡 → 详情页（40 发推 / 1000 评论进度、明细、大 V 推荐清单）
 bind('openGrowth', () => {
   try { chrome.tabs.create({ url: chrome.runtime.getURL('growth.html') }, function () {

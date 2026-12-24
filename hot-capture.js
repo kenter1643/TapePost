@@ -8,7 +8,7 @@
  * 带回新帖 rest_id 才算成功，只从请求体取 in_reply_to_tweet_id 区分类型），
  * 以 TAPEHOT_SENT 交给 growth-watch.js 计入增长计划。
  *
- * 与 follow-capture.js 一致的硬边界：
+ * 与 context-capture.js 一致的硬边界：
  *   - 不发任何请求、不重放、不改参数、不读取 Authorization / ct0 / Cookie /
  *     transaction-id / 任何请求头或凭证；
  *   - 只看 X 自己的 /i/api/graphql、/graphql/ 响应体，用 clone() 读，不影响页面；

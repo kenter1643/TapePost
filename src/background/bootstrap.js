@@ -29,22 +29,22 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   return false;
 });
 
-/* 1.5.21：X 页面内「互F管理」扫描浮层要打开独立分析面板。
+/* 1.5.21：X 页面内浮层要打开独立面板（增长计划 / 今日热点）。
  * 内容脚本里 window.open('chrome-extension://…') 会被 Chrome 拦（清单也没有
  * web_accessible_resources），所以改由扩展内部 runtime 消息请后台创建标签页。
- * 只打开扩展自己的 follow.html，不访问任何外部网址、不读取页面内容、
+ * 只打开扩展自己的页面，不访问任何外部网址、不读取页面内容、
  * 不新增权限或数据流向；与 TAPE_WAKE 一样在文件顶部同步注册，保证 SW 冷启动
- * 就有接收端。 */
+ * 就有接收端。1.5.85：互F管理 / F注分析面板已整体下线，不再接受页面浮层
+ * 请后台打开 follow.html 的消息。 */
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
-  if (!msg || msg.type !== 'TAPEFOLLOW_OPEN_PANEL' && msg.type !== 'CREATOR_PANEL' && msg.type !== 'CREATOR_ACTIVE') return false;
+  if (!msg || msg.type !== 'CREATOR_PANEL' && msg.type !== 'CREATOR_ACTIVE') return false;
   sendResponse = guardedResponse(sendResponse);
   try {
     if (msg.type === 'CREATOR_ACTIVE') {
       registerCreator(msg.account).then(sendResponse, () => sendResponse({ok:false}));
       return true;
     }
-    const page = msg.type === 'CREATOR_PANEL' ? msg.page : 'follow';
-    const url = chrome.runtime.getURL(CreatorKeys.panel(page, msg.account));
+    const url = chrome.runtime.getURL(CreatorKeys.panel(msg.page, msg.account));
     var p = chrome.tabs.create({ url, active: true });
     if (p && typeof p.catch === 'function') p.catch(function () {});
     sendResponse({ ok: true });
@@ -53,6 +53,27 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   }
   return false;
 });
+
+/* 1.5.85：互F管理 / F注F系分析整体下线后，清掉旧版本留在本机的互粉缓存
+ * （名单、采集状态、取F任务、白名单、设置、锚点、关系信号、浮层草稿）。
+ * 只删除上述旧键，不读取也不上传内容；账号分区键（tp:<账号>:follow*）一并清理。 */
+const LEGACY_FOLLOW_KEYS = ['followData', 'followCapture', 'followTask', 'followWhitelist', 'followSettings',
+  'followScanAnchor', 'followSignals', 'followSelectionDraft', 'followOverlayUi', 'followPageMarks'];
+function purgeLegacyFollow() {
+  try {
+    if (!chrome.storage || !chrome.storage.local || !chrome.storage.local.get) return;
+    chrome.storage.local.get(null, function (all) {
+      try {
+        void (chrome.runtime && chrome.runtime.lastError);
+        const keys = Object.keys(all || {}).filter(k =>
+          LEGACY_FOLLOW_KEYS.includes(k) || /^tp:[a-z0-9_]{1,15}:follow(Data|Capture|Task|Whitelist|Settings|ScanAnchor|Signals|SelectionDraft|OverlayUi|PageMarks)$/.test(k));
+        if (keys.length) chrome.storage.local.remove(keys);
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
+if (chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener) chrome.runtime.onInstalled.addListener(purgeLegacyFollow);
+if (chrome.runtime.onStartup && chrome.runtime.onStartup.addListener) chrome.runtime.onStartup.addListener(purgeLegacyFollow);
 
 // ---- 1. DNR：给图床注入 Referer ----
 /*
