@@ -1,7 +1,7 @@
-TapeOut Growth Toolkit (TapePost) is a browser extension that helps you keep a steady posting habit on X. It turns content you find on other sites into drafts for X, helps you write replies with AI, and keeps your daily posting and engagement plan on your own computer. You always review and click send yourself. The extension never publishes posts for you, and never follows, likes, or sends direct messages automatically.
+TapeOut Growth Toolkit (TapePost) is a browser extension that helps you keep a steady posting habit on X. It turns content you find while browsing into drafts for X, helps you write replies with AI, and keeps your daily posting and engagement plan on your own computer. You always review and click send yourself. The extension never publishes posts for you, and never follows, likes, or sends direct messages automatically.
 
 Turn content into drafts
-On a post or article from Weibo, Zhihu, WeChat Official Accounts, Bilibili, Douban, Xiaohongshu, or X, a "One-click repost" button appears next to the content. When you click it, the extension extracts the text and images, cleans up extra spaces and symbols, processes the media according to your settings, and fills the text into the X composer. You confirm and publish it yourself.
+On a supported content page, a "One-click repost" button appears next to the post. When you click it, the extension extracts the text and images, cleans up extra spaces and symbols, processes the media according to your settings, and fills the text into the X composer. You confirm and publish it yourself.
 
 Local image and video tools
 Image processing happens entirely in your browser: the extension detects watermarks on the image and rebuilds those pixels, with an optional 4K upscale saved as lossless PNG. If no watermark is found, the original pixels are left untouched.
@@ -29,4 +29,4 @@ Except for AI endpoints that you configure yourself, the content you view is not
 The extension does not collect your account password and does not send login credentials to the developer or any third party.
 Privacy policy: https://kenter1643.github.io/TapePost/privacy.html
 
-TapePost is not affiliated with X, Weibo, or any other site mentioned here. All product names and trademarks belong to their respective owners.
+TapePost is not affiliated with X. All product names and trademarks belong to their respective owners.

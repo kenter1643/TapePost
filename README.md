@@ -5,11 +5,23 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.87**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.87_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：63 文件（1.5.87 商店文案合规整改——按 Chrome Web Store 拒审「Keyword Spam」重写对外文案：详细描述改为纯功能说明（中 / 英），短描述与 manifest description 改为一句自然描述并去掉已下线功能字样，更新日志移入 `store/CHANGELOG.json`；1.5.86 修复头像火焰圈 / 粉丝数不显示——`avatar-counts.js` 启动时 `runCapture` 引用错误已修复；1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
+- 版本：**1.5.88**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.88_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：63 文件（1.5.88 商店文案二次整改——短描述 / 详细描述（中英）/ manifest description 删除全部其他平台名称，改为「支持的内容页」「网页上的好内容」等通用表述，避免 Keyword Spam 复审再次命中站点关键词；1.5.87 商店文案合规整改：详细描述改为纯功能说明、短描述与 manifest description 改为自然描述、更新日志移入 `store/CHANGELOG.json`；1.5.86 修复头像火焰圈 / 粉丝数显示；1.5.85 下线「互粉管理 / 关注分析」整条功能链；1.5.84 标签底色实色化、1.5.83 通用 bio 标签、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.88：商店文案二次整改——公开文案不再出现任何其他平台名称
+
+- **起因**：1.5.87 重写文案后，短描述仍写着「把微博、知乎、公众号、B站等平台的内容整理成 X 草稿」，详细描述里也逐一列出这些站点名；按「不能出现其他平台的关键词描述」的要求，公开文案不再点名任何其他平台。
+- **改了什么**：
+  - 短描述与 manifest description：改为「把你在网页上看到的好内容整理成 X 草稿，图片本机去水印并放大，视频可剪接；在 X 上用 AI 写回复候选、记录每天的发帖计划。发送由你手动完成。」（73 字，仍 ≤132 字）。
+  - 详细描述（中）：开篇改为「把你在网页上看到的好内容整理成 X 草稿」，「在微博、知乎、微信公众号、B站、豆瓣、小红书和 X 的内容页上」改为「在支持的内容页上」，结尾关联声明改为只提 X（其他名称归各自权利人）。
+  - 详细描述（英）：开篇改为「It turns content you find while browsing into drafts for X」，「On a post or article from Weibo, Zhihu…」改为「On a supported content page」，结尾声明改为「TapePost is not affiliated with X.」。
+  - 英文短描述保持不变（本就未点名平台）；`store/listing-text/*.txt` 与 `listing.json` 字段同步。
+- **测试**：`tests/listing-copy.test.cjs` 新增一项断言——公开文案（中英详细描述 / 短描述 / manifest description）不得出现任何其他平台名称或英文名（微博 / 知乎 / 公众号 / B站 / 豆瓣 / 小红书 / 抖音 / Weibo / Zhihu / WeChat / Bilibili / Douban / Xiaohongshu）。
+- **代码与边界不变**：运行时代码零改动；仍 9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 onMessage listener、第三方接收方 0；商店包仍 **63 文件**。
+- **怎么重新提交**：Chrome Web Store Dashboard → 该条目 → Build / Store listing：把「说明」整段替换为 `store/listing-text/description-zh.txt`，摘要替换为 `summary-zh.txt`（英文页用 `-en.txt`）→ 保存后 Submit for review；如需换包上传 `store/TapePost_1.5.88_store.zip`。
 
 ### 1.5.87：上架文案合规整改——商店描述不再堆砌关键词与更新日志
 

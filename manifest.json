@@ -2,10 +2,10 @@
   "manifest_version": 3,
   "name": "TapeOut 涨粉神器",
   "short_name": "TapeOut 涨粉神器",
-  "version": "1.5.87",
+  "version": "1.5.88",
   "author": "TapeOut 社区 · 昆哥",
   "minimum_chrome_version": "116",
-  "description": "把微博、知乎、公众号、B站等平台的内容整理成 X 草稿，图片本机去水印并放大，视频可剪接；在 X 上用 AI 写回复候选、记录每天的发帖计划。发送由你手动完成。",
+  "description": "把你在网页上看到的好内容整理成 X 草稿，图片本机去水印并放大，视频可剪接；在 X 上用 AI 写回复候选、记录每天的发帖计划。发送由你手动完成。",
   "action": {
     "default_popup": "popup.html",
     "default_title": "TapePost · 转发 / AI 评论 / 生态面板",
