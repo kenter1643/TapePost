@@ -5,11 +5,19 @@
 - 介绍页：<https://kenter1643.github.io/TapePost/>
 - 隐私政策：<https://kenter1643.github.io/TapePost/privacy.html>
 - 源码：<https://github.com/kenter1643/TapePost>
-- 版本：**1.5.85**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.85_store.zip`　｜　Manifest V3　｜　Chrome 116+
-- **本版商店包**：63 文件（1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
+- 版本：**1.5.86**（本仓库源码）　｜　本地候选包 `store/TapePost_1.5.86_store.zip`　｜　Manifest V3　｜　Chrome 116+
+- **本版商店包**：63 文件（1.5.86 修复头像火焰圈 / 粉丝数不显示——`avatar-counts.js` 启动时 `runCapture` 引用错误已修复；1.5.85 下线「互粉管理 / 关注分析」整条功能链：删除 7 个互粉运行时文件、新增 1 个只保留公开粉丝数采集的 `avatar-counts.js` 与 1 个从旧浮层样式独立出来的 `growth-hints.css`，并把增长计划里的「从互粉管理导入大 V」改为纯手动添加清单；1.5.84 标签底色实色化、1.5.83 通用 bio 标签 / 13 类 / 99 条关键词、1.5.82 标签拆胶囊 / 关键词分色、1.5.81 万粉红底、1.5.80 标签覆盖时间线所有账号并放名字行、1.5.79 流速阈值 >100/h）。
 - **版本规则**：未经明确授权，只在 1.5 系列里顺延补丁号（1.5.3 → 1.5.4 …），**不自行跳 1.6 / 2.0 等大版本**；新增功能一律算补丁，不改动 minor / major 号。
 
 ![TapePost 功能示意](docs/assets/screenshots/01_overview_1280x800.png)
+
+### 1.5.86：修复头像火圈消失——公开粉丝数采集模块启动报错
+
+- **原因**：1.5.85 把互粉采集器精简为 `avatar-counts.js` 时，`runCapture(api)` 写在了 UMD 外层，但 `runCapture` 定义在 factory 内部、也没有随导出对象返回；脚本在 MAIN world 一执行就抛 `ReferenceError: runCapture is not defined`，fetch / XHR 没被接管、粉丝数一条也没收到。`avatar-fire.js` 按 `total` 计算火焰等级，`total` 为空时信息流 / 列表头像的 `tier` 为 undefined，整圈火焰与「几万粉」标签都不画（只有成员帽还在）。
+- **修复**：`avatar-counts.js` 把 `runCapture` 一并导出，外层改为 `api.runCapture(api)` 调用；其余只读旁听逻辑不变（仍只旁听当前 X 页面已加载的公开响应，不主动发请求、不读凭证、不落盘、不外发）。
+- **补测试**：`tests/avatar-fire.test.cjs` 增加 vm 沙箱回归——加载脚本不抛错、`window.fetch` 被包装、收到 `TAPE_AVATAR_READY` 后能发回含公开粉丝数的 `TAPE_AVATAR_COUNTS`。
+- **边界不变**：9 项 permissions、34 条固定 host_permissions、3 段 content_scripts、7 个后台 onMessage listener、第三方接收方 0；商店包仍 **63 文件**。
+- **怎么确认**：`chrome://extensions` 重载 TapePost → x.com 按 ⌘⇧R 强刷（弹窗底部 v1.5.86）→ 信息流头像重新出现 1~6 星火焰圈，头像下显示「几万粉」；个人主页大头像 / 侧栏头像与成员帽不变。
 
 ### 1.5.85：删除「互粉管理」——整条关注分析 / 批量取关链路下线
 

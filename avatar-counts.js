@@ -18,7 +18,9 @@
     return;
   }
   if (root && !root.AvatarCounts) root.AvatarCounts = api;
-  runCapture(api);
+  // 1.5.86：runCapture 定义在 factory 内部，之前外层直接调用会 ReferenceError，
+  // 导致 fetch/XHR 没被接管、粉丝数收不到、头像火圈整圈消失。这里通过 api 调用。
+  if (api && typeof api.runCapture === 'function') api.runCapture(api);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   var HANDLE_RE = /^[A-Za-z0-9_]{1,20}$/;
@@ -183,5 +185,5 @@
     });
   }
 
-  return { pickCounts: pickCounts, apiUrl: apiUrl };
+  return { pickCounts: pickCounts, apiUrl: apiUrl, runCapture: runCapture };
 });

@@ -1,6 +1,41 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {pickCounts} = require('../avatar-counts.js');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// 1.5.86：修复 avatar-counts.js 在 MAIN world 启动时的 ReferenceError（runCapture 未导出）
+// —— 之前 fetch/XHR 没被接管、粉丝数收不到，头像火圈整圈不画。
+test('1.5.86 avatar-counts boots in page world, hooks fetch and posts TAPE_AVATAR_COUNTS', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-counts.js'), 'utf8');
+  const posted = [];
+  const listeners = [];
+  const timers = [];
+  const payload = JSON.stringify({data:{__typename:'User',core:{screen_name:'Alice'},legacy:{followers_count:12345}}});
+  const res = {headers:{get:()=> 'application/json'},clone(){return this},text:()=>Promise.resolve(payload)};
+  const nativeFetch = () => Promise.resolve(res);
+  const win = {
+    addEventListener:(t,f)=>{ if(t==='message') listeners.push(f); },
+    postMessage:(m)=>posted.push(m),
+    fetch:nativeFetch,
+    XMLHttpRequest:function(){}
+  };
+  const ctx = {window:win,globalThis:win,location:{origin:'https://x.com'},
+    setTimeout:(f)=>{ timers.push(f); return timers.length; }, console};
+  assert.doesNotThrow(()=>vm.runInNewContext(src,ctx,{filename:'avatar-counts.js'}));
+  assert.equal(typeof win.AvatarCounts.runCapture, 'function');
+  assert.notEqual(win.fetch, nativeFetch, 'window.fetch should be wrapped');
+  // 模拟 avatar-fire.js 就绪
+  for (const f of listeners) f({source:win,data:{__tapeAvatar:true,type:'TAPE_AVATAR_READY'}});
+  await win.fetch('https://x.com/i/api/graphql/abc/UserByScreenName');
+  for (let i=0;i<4;i++) await Promise.resolve();
+  while (timers.length) timers.shift()();
+  const counts = posted.find(m=>m.type==='TAPE_AVATAR_COUNTS');
+  assert.ok(counts, 'should post TAPE_AVATAR_COUNTS');
+  assert.equal(counts.__tapeAvatar, true);
+  assert.equal(JSON.stringify(counts.entries), JSON.stringify([['alice',12345]]));
+});
 
 test('1.5.85 public follower counts support both X profile formats (avatar counts stub)', () => {
   const seen = new Map();
@@ -22,8 +57,6 @@ test('1.5.85 public follower counts support both X profile formats (avatar count
 });
 
 // 1.5.71：个人主页大头像 / 侧栏账号头像挂载兜底（静态接线校验；渲染行为另用 mock 页实测）
-const fs = require('node:fs');
-const path = require('node:path');
 test('1.5.71 profile / account-menu avatar fallback host', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
