@@ -98,44 +98,58 @@ globalThis.TapeHotReader = function (account) {
     var out = [], seen = Object.create(null);
     for (var i = 0; i < nodes.length && out.length < 50; i++) {
       var el = nodes[i];
-      var texts = [];
+      var lines = [];
+      var addLine = function (s) {
+        s = String(s == null ? '' : s).replace(/\u200b|\u200c|\u200d|\ufeff/g, '').replace(/\s+/g, ' ').trim();
+        if (s && lines.indexOf(s) === -1) lines.push(s);
+      };
+      // 1.5.89：逐个 [dir="ltr"] 节点按换行拆开（容器节点的 textContent 会拼成整块），
+      // 再丢掉包含其他行的容器文本，避免把 "Trending #AI 12K posts" 整块当趋势名。
       var labels = el.querySelectorAll('[dir="ltr"]');
       for (var j = 0; j < labels.length; j++) {
         var raw = '';
-        try { raw = String(labels[j].textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) {}
-        if (raw && texts.indexOf(raw) === -1) texts.push(raw);
+        try { raw = String(labels[j].textContent || ''); } catch (e) {}
+        raw.split(/\n+/).forEach(addLine);
       }
-      if (!texts.length) {
-        try {
-          texts = String(el.innerText || '').split('\n').map(function (x) {
-            return x.replace(/\s+/g, ' ').trim();
-          }).filter(Boolean);
-        } catch (e) { texts = []; }
+      if (!lines.length) {
+        try { String(el.innerText || '').split(/\n+/).forEach(addLine); } catch (e) {}
       }
-      if (!texts.length) continue;
+      if (!lines.length) continue;
+      var kept = [];
+      for (var a = 0; a < lines.length; a++) {
+        var isContainer = false;
+        for (var b = 0; b < lines.length; b++) {
+          if (a !== b && lines[a].length > lines[b].length && lines[a].indexOf(lines[b]) !== -1) { isContainer = true; break; }
+        }
+        if (!isContainer) kept.push(lines[a]);
+      }
+      var texts = kept.length ? kept : lines;
       if (/Promoted|推广|赞助|广告/i.test(texts.join(' '))) continue;
       var name = '', category = '', count = 0;
       for (var k = 0; k < texts.length; k++) {
         var t = texts[k];
-        if (/^[\d\s.,+%·—-]+$/.test(t)) continue;
-        if (/posts?\b|条帖子|条推文/i.test(t) && /\d/.test(t)) {
-          count = Math.max(count, Core.toCount(t));
+        if (/^[\d\s.,+%·•—-]+$/.test(t)) continue;
+        if (/posts?\b|条帖子|条推文|篇帖子/i.test(t) && /\d/.test(t)) {
+          count = Math.max(count, Core.trendCount ? Core.trendCount(t) : Core.toCount(t));
           continue;
         }
-        if (/^(Trending|Sports|Entertainment|News|Only on X|Politics|Technology|Business|Science|Health|趋势|正在流行|体育|娱乐|新闻|政治|科技|商业|热点|推荐)/i.test(t) ||
-            /\s·\s/.test(t)) {
+        // 1.5.89：Trending in China / 中国趋势 / 体育 · 趋势 等栏目说明只当分类，不当趋势名
+        if (Core.trendContextLabel && Core.trendContextLabel(t)) {
           if (!category) category = t.slice(0, 40);
           continue;
         }
+        if (/^(?:Show more|See more|显示更多|查看更多|查看全部|更多)$/i.test(t)) continue;
         if (!name) name = t;
       }
       if (!name) name = texts[0];
-      name = String(name || '').slice(0, 80);
-      if (!name || /^[\d\s.,+%·—-]+$/.test(name) || seen[name]) continue;
-      seen[name] = 1;
+      name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!name || /^[\d\s.,+%·•—-]+$/.test(name)) continue;
+      var seenKey = name.toLowerCase();
+      if (seen[seenKey]) continue;
+      seen[seenKey] = 1;
       var url = '';
-      var a = el.querySelector('a[href*="/search?q="]');
-      if (a) { try { url = String(a.getAttribute('href') || ''); } catch (e) {} }
+      var a2 = el.querySelector('a[href*="/search?q="]');
+      if (a2) { try { url = String(a2.getAttribute('href') || ''); } catch (e) {} }
       out.push({ name: name, rank: out.length + 1, category: category, count: count, url: url });
     }
     return out;
@@ -639,7 +653,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     const ts = d.summary || {};
     let html = '<div class="rd-head"><b>爆款雷达</b><small>' +
       (radarLoading ? '正在读取本机榜单…' : (ts.updatedAt ? 'X 榜单 · ' + rEsc(rAgo(ts.updatedAt)) + ' 采集' : 'X 榜单 · 等待采集')) +
-      '</small><button type="button" class="rd-btn" data-radar-refresh>刷新</button><button type="button" class="rd-btn" data-radar-hot>今日热点</button></div>';
+      '</small><button type="button" class="rd-btn" data-radar-refresh title="重新扫描已打开的 X 页面并重读本机榜单">刷新</button><button type="button" class="rd-btn" data-radar-hot>今日热点</button></div>';
     if (radarNotice) html += '<div class="rd-empty">' + rEsc(radarNotice) + '</div>';
     if (radarLoadErr) html += '<div class="rd-empty rd-err">读取失败：' + rEsc(radarLoadErr) + '</div>';
     if (!trends.length) {
@@ -670,7 +684,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     }
     radarEl.innerHTML = html;
   }
-  function radarLoad() {
+  function radarLoad(after) {
     if (!radarOpen) return;
     radarLoading = true; radarLoadErr = ''; radarRender();
     api.runtime.sendMessage({ type: 'HOT_RADAR', trendLimit: 8, postLimit: 3 }, r => {
@@ -683,6 +697,17 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
         if (radarPick >= (r.trends || []).length) radarPick = 0;
       }
       radarRender();
+      if (after) rNotice(after);
+    });
+  }
+  /* 1.5.89：点「刷新」真正去已打开的 X 标签页重扫一次（只读页面已渲染内容），
+   * 扫完再重读本机榜单；不再只重读旧快照让用户误以为数据没变。 */
+  function radarRescan() {
+    if (radarLoading) return;
+    radarLoading = true; radarLoadErr = ''; radarRender();
+    api.runtime.sendMessage({ type: 'HOT_SCAN' }, r => {
+      radarLoading = false;
+      radarLoad(r && r.ok !== false && r.text ? '已重新扫描：' + r.text : '');
     });
   }
   function radarRewrite(id) {
@@ -705,7 +730,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     const el = ev.target && ev.target.closest ? ev.target.closest('[data-trend],[data-rw],[data-copy],[data-copyv],[data-radar-refresh],[data-radar-hot]') : null;
     if (!el) return;
     if (el.hasAttribute('data-trend')) { const i = Number(el.getAttribute('data-trend')); radarPick = radarPick === i ? -1 : i; radarRender(); return; }
-    if (el.hasAttribute('data-radar-refresh')) { radarLoad(); return; }
+    if (el.hasAttribute('data-radar-refresh')) { radarRescan(); return; }
     if (el.hasAttribute('data-radar-hot')) { api.runtime.sendMessage({ type: 'CREATOR_PANEL', page: 'hot' }); return; }
     if (el.hasAttribute('data-copy')) { const p = rPostById(el.getAttribute('data-copy')); if (p) rCopy(p.text || ''); return; }
     if (el.hasAttribute('data-copyv')) { const id = el.getAttribute('data-pid'); const v = (radarVariants[id] || [])[Number(el.getAttribute('data-copyv'))]; if (v) rCopy(v); return; }

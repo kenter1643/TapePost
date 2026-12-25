@@ -18,17 +18,18 @@ const BANNED = /【1\.\d|互F|速批量取F|破万粉|240 万浏览|240万浏览
 // 1.5.88：公开文案里不得点名的其他平台（中英文名）
 const OTHER_PLATFORMS = /微博|知乎|公众号|微信公众号|B站|哔哩哔哩|豆瓣|小红书|抖音|快手|头条|百家号|Weibo|Zhihu|WeChat|Weixin|Bilibili|Douban|Xiaohongshu|Douyin|TikTok|Kuaishou/i;
 
-test('1.5.88 listing 版本与 manifest 一致，更新日志单独留档', () => {
+test('1.5.89 listing 版本与 manifest 一致，更新日志单独留档', () => {
   assert.equal(listing.version, manifest.version);
   assert.ok(Array.isArray(changelog) && changelog.length > 100);
   assert.ok(String(changelog[0]).startsWith('【' + manifest.version));
+  assert.ok(changelog.some((x) => String(x).startsWith('【1.5.88')));
   assert.ok(changelog.some((x) => String(x).startsWith('【1.5.87')));
   assert.ok(changelog.some((x) => String(x).startsWith('【1.5.86')));
   assert.ok(changelog.some((x) => String(x).startsWith('【1.5.85')));
   assert.equal(listing.detailed_description_changelog, 'store/CHANGELOG.json');
 });
 
-test('1.5.88 短描述（summary / manifest）简短自然、不堆砌关键词、不含已下线功能与其他平台名', () => {
+test('1.5.89 短描述（summary / manifest）简短自然、不堆砌关键词、不含已下线功能与其他平台名', () => {
   assert.ok(listing.summary_132.length <= 132);
   assert.ok(manifest.description.length <= 132);
   assert.equal(listing.summary_132, manifest.description);
@@ -41,7 +42,7 @@ test('1.5.88 短描述（summary / manifest）简短自然、不堆砌关键词�
   }
 });
 
-test('1.5.88 中文商店详细描述为段落式功能说明，不再是更新日志或关键词串', () => {
+test('1.5.89 中文商店详细描述为段落式功能说明，不再是更新日志或关键词串', () => {
   const paras = listing.detailed_description;
   assert.ok(Array.isArray(paras) && paras.length >= 6 && paras.length <= 12);
   assert.ok(zhText.length >= 800 && zhText.length <= 3200, 'zh length=' + zhText.length);
@@ -59,7 +60,7 @@ test('1.5.88 中文商店详细描述为段落式功能说明，不再是更新�
   assert.equal(listing.summary_132, read('store/listing-text/summary-zh.txt').trim());
 });
 
-test('1.5.88 英文商店详细描述同步，且同样不含关键词堆砌与其他平台名', () => {
+test('1.5.89 英文商店详细描述同步，且同样不含关键词堆砌与其他平台名', () => {
   const paras = listing.detailed_description_en;
   assert.ok(Array.isArray(paras) && paras.length >= 6 && paras.length <= 12);
   assert.ok(enText.length >= 1200 && enText.length <= 4500, 'en length=' + enText.length);
@@ -70,11 +71,11 @@ test('1.5.88 英文商店详细描述同步，且同样不含关键词堆砌与�
   assert.equal(listing.summary_en_132, read('store/listing-text/summary-en.txt').trim());
 });
 
-test('1.5.88 上架内部字段（权限理由 / 数据披露）已按 1.5.88 补充', () => {
+test('1.5.89 上架内部字段（权限理由 / 数据披露）已按 1.5.89 补充', () => {
   for (const k of ['single_purpose', 'host_access_justification', 'data_usage_form_answers', 'listing_sync_note']) {
-    assert.ok(String(listing[k]).includes('1.5.88'), k + ' missing 1.5.88');
+    assert.ok(String(listing[k]).includes('1.5.89'), k + ' missing 1.5.89');
   }
-  assert.ok(listing.host_access_justification.startsWith('【1.5.88 补充】'));
-  assert.ok(listing.data_use_disclosure.third_party_data_recipients.startsWith('【1.5.88】无新增第三方接收方'));
-  assert.ok(listing.pre_submit_checklist[0].includes('1.5.88') && listing.pre_submit_checklist[0].includes('description-zh.txt'));
+  assert.ok(listing.host_access_justification.startsWith('【1.5.89 补充】'));
+  assert.ok(listing.data_use_disclosure.third_party_data_recipients.startsWith('【1.5.89】无新增第三方接收方'));
+  assert.ok(listing.pre_submit_checklist[0].includes('1.5.89') && listing.pre_submit_checklist[0].includes('description-zh.txt'));
 });

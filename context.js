@@ -59,7 +59,7 @@
     var e = $('ctxVer');
     if (e && v) e.textContent = 'v' + v;
   } catch (err) {
-    try { var e2 = $('ctxVer'); if (e2) e2.textContent = 'v1.5.88'; } catch (e3) {}
+    try { var e2 = $('ctxVer'); if (e2) e2.textContent = 'v1.5.89'; } catch (e3) {}
   }
 
   /* ---------- 权重行 / 变量表（一次性生成） ---------- */

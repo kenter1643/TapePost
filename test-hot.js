@@ -200,6 +200,42 @@ ok('无关帖子不被匹配', rd.trends[0].posts.every((x) => x.id !== '32'));
 ok('无匹配趋势 posts 为空且 topPosts 有兜底', rd.trends[1].posts.length === 0 && rd.topPosts.length === 3);
 ok('雷达帖子精简字段带热度与互动数', rd.topPosts[0].score > 0 && rd.topPosts[0].likes >= 0 && typeof rd.topPosts[0].text === 'string');
 
+// 1.5.89：爆款雷达准确性——趋势词匹配不再子串误配、多词趋势要求都提到、旧快照不对比升降
+function radarState(items, trends) {
+  let st = Core.ingest(null, items, NOW).state;
+  return Core.ingestTrends(st, trends, NOW).state;
+}
+const acc = radarState([
+  item(41, { id: '41', text: 'AI 大模型刷新纪录，开发者热议' }),
+  item(42, { id: '42', text: 'He said he would wait for the train' }),
+  item(43, { id: '43', text: 'US and EU announce joint statement' }),
+  item(44, { id: '44', text: 'music award season begins' }),
+  item(45, { id: '45', text: 'Elon Musk 宣布新计划' }),
+  item(46, { id: '46', text: 'Musk 的传记很畅销' }),
+  item(47, { id: '47', text: 'management and human resources' })
+], [
+  { name: '#AI', rank: 1 }, { name: 'US', rank: 2 }, { name: 'Art', rank: 3 }, { name: 'Elon Musk', rank: 4 }
+]);
+const radAcc = Core.radar(acc, NOW, { trendLimit: 10, postLimit: 5 });
+const byTrend = (n) => radAcc.trends.find((t) => t.name === n);
+eq('1.5.89：#AI 只匹配独立 AI 词，不误配 said / wait / train', byTrend('#AI').posts.map((x) => x.id).join(','), '41');
+eq('1.5.89：US 不误配 said / music / must 等含 us 的字串', byTrend('US').posts.map((x) => x.id).join(','), '43');
+eq('1.5.89：Art 不把 award / statement 当命中', byTrend('Art').posts.length, 0);
+eq('1.5.89：多词趋势要求关键词都出现', byTrend('Elon Musk').posts.map((x) => x.id).join(','), '45');
+ok('1.5.89：2 字大写缩写保留为趋势词元', Core.trendKeys('#AI').indexOf('ai') >= 0 && Core.trendKeys('Elon Musk').join(',') === 'elon,musk');
+const tsDup = Core.ingestTrends(null, [{ name: '#AI', rank: 1 }, { name: '#ai', rank: 2 }], NOW);
+eq('1.5.89：趋势词大小写去重', tsDup.added, 1);
+const tsSub0 = Core.ingestTrends(null, [{ name: '词A', rank: 1 }, { name: '词B', rank: 2 }, { name: '词C', rank: 3 }], NOW);
+const tsSub1 = Core.ingestTrends(tsSub0.state, [{ name: '词A', rank: 1 }, { name: '词B', rank: 2 }], NOW + 30000);
+eq('1.5.89：同分钟更少条目的子集扫描不覆盖完整榜单', Core.trendsOf(tsSub1.state, NOW + 30000).length, 3);
+const tsOld0 = Core.ingestTrends(null, [{ name: '词A', rank: 1 }, { name: '词B', rank: 2 }], NOW);
+const tsOld1 = Core.ingestTrends(tsOld0.state, [{ name: '词B', rank: 1 }, { name: '词A', rank: 2 }], NOW + 13 * HOUR);
+ok('1.5.89：超过 12 小时的旧快照不再标升降 / 新（标 stale）', Core.trendsOf(tsOld1.state, NOW + 13 * HOUR).every((x) => x.change === 'stale'));
+ok('1.5.89：栏目说明行（中国趋势 / Trending / 体育 · 趋势）不能当趋势词', Core.cleanTrend({ name: '中国趋势', context: '中国趋势' }, NOW) === null &&
+  Core.cleanTrend({ name: 'Trending', url: '/search?q=x' }, NOW) === null && Core.cleanTrend({ name: '体育 · 趋势' }, NOW) === null &&
+  Core.cleanTrend({ name: 'Trending in China' }, NOW) === null);
+eq('1.5.89：带「超过」的帖子量也能解析', Core.trendCount('超过 1.2万 条帖子'), 12000);
+
 function vitem(v, at) {
   return { id: '700', text: 'AI 大模型 发布 新版本', author: 'tester', views: v, createdAt: NOW - HOUR, seenAt: at || NOW };
 }
@@ -262,7 +298,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.88', CUR, '1.5.88');
+eq('manifest 版本 1.5.89', CUR, '1.5.89');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -291,7 +327,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.88'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.89'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -367,10 +403,11 @@ ok('1.5.82：类别与关键词拆成独立胶囊、宽度随字数自适应、�
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
 const changelog = JSON.parse(read('store/CHANGELOG.json'));
-ok('更新日志首条为 1.5.88 商店文案二次整改 + 保留 1.5.87 / 1.5.86 / 1.5.85 / 1.5.81 / 1.5.80 / 1.5.79 / 1.5.78 / 1.5.77 … 1.5.38 历史条目', String(changelog[0]).startsWith('【1.5.88') &&
-  /平台名称/.test(changelog[0]) &&
-  String(changelog[1]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[1]) &&
-  String(changelog[2]).startsWith('【1.5.86') && /runCapture/.test(changelog[2]) && /avatar-counts\.js/.test(changelog[2]) && /63 文件/.test(changelog[2]) &&
+ok('更新日志首条为 1.5.89 爆款雷达准确性修复 + 保留 1.5.88 文案整改 / 1.5.87 合规 / 1.5.86 头像火圈修复 / 1.5.85 互粉下线条目', String(changelog[0]).startsWith('【1.5.89') &&
+  /爆款雷达/.test(changelog[0]) &&
+  String(changelog[1]).startsWith('【1.5.88') && /平台名称/.test(changelog[1]) &&
+  String(changelog[2]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[2]) &&
+  String(changelog[3]).startsWith('【1.5.86') && /runCapture/.test(changelog[3]) && /avatar-counts\.js/.test(changelog[3]) && /63 文件/.test(changelog[3]) &&
   changelog.some((x) => String(x).startsWith('【1.5.85') && /互粉管理/.test(x)) &&
   changelog.some((x) => String(x).startsWith('【1.5.81')) &&
   changelog.some((x) => String(x).startsWith('【1.5.80')) &&
@@ -394,12 +431,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.88 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.88_store\.zip（63 文件/.test(x)));
+ok('发布清单指向 1.5.89 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.89_store\.zip（63 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.88', /适用版本：1\.5\.88/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.89', /适用版本：1\.5\.89/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));
@@ -408,7 +445,7 @@ privs.forEach((p, i) => {
 const tutPath = '/Users/kentermacbook/Documents/Obsidian Vault/文章创作/X文章/TapePost信仰者工具小白教程-2026-11-14.md';
 if (fs.existsSync(tutPath)) {
   const tut = fs.readFileSync(tutPath, 'utf8');
-  ok('Obsidian 教程版本与 1.5.88 / V2.0 / 今日热点章节', /version: 1\.5\.88/.test(tut) && /适用版本：\*\*v1\.5\.88\*\*/.test(tut) && /十二·五十五、1\.5\.88/.test(tut) && /十二·五十四、1\.5\.87/.test(tut) && /十二·五十三、1\.5\.86/.test(tut) && /十二·五十二、1\.5\.85/.test(tut) && /十二·五十一、1\.5\.84/.test(tut) && /十二·五十、1\.5\.83/.test(tut) && /十二·四十九、1\.5\.82/.test(tut) && /十二·四十八、1\.5\.81/.test(tut) && /十二·四十七、1\.5\.80/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
+  ok('Obsidian 教程版本与 1.5.89 / V2.0 / 今日热点章节', /version: 1\.5\.89/.test(tut) && /适用版本：\*\*v1\.5\.89\*\*/.test(tut) && /十二·五十六、1\.5\.89/.test(tut) && /十二·五十五、1\.5\.88/.test(tut) && /十二·五十四、1\.5\.87/.test(tut) && /十二·五十三、1\.5\.86/.test(tut) && /十二·五十二、1\.5\.85/.test(tut) && /十二·五十一、1\.5\.84/.test(tut) && /十二·五十、1\.5\.83/.test(tut) && /十二·四十九、1\.5\.82/.test(tut) && /十二·四十八、1\.5\.81/.test(tut) && /十二·四十七、1\.5\.80/.test(tut) && /十二·四十六、1\.5\.79/.test(tut) && /十二·四十五、1\.5\.78/.test(tut) && /十二·四十四、1\.5\.77/.test(tut) && /十二·四十三、1\.5\.76/.test(tut) && /十二·四十二、1\.5\.75/.test(tut) && /十二·四十一、1\.5\.74/.test(tut) && /十二·四十、1\.5\.73/.test(tut) && /十二·三十九、1\.5\.72/.test(tut) && /十二·三十八、1\.5\.71/.test(tut) && /十二·三十七、1\.5\.70/.test(tut) && /十二·三十六、1\.5\.69/.test(tut) && /十二·三十五、1\.5\.68/.test(tut) &&
     /1\.5\.41 新玩法：多站视频下载/.test(tut) && /1\.5\.40 新玩法：热点趋势词/.test(tut) && /1\.5\.39 新玩法：智能互动助手 V2\.0/.test(tut) && /1\.5\.38 新玩法：今日热点/.test(tut));
 }
 

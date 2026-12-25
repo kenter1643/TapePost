@@ -19,7 +19,7 @@ test('1.5.85 互粉管理运行时文件已删除，列表/包清单一致', () 
 
 test('1.5.85 manifest 第三段不再加载互粉脚本，增长角标样式独立', () => {
   const m = JSON.parse(read('manifest.json'));
-  assert.equal(m.version, '1.5.88');
+  assert.equal(m.version, '1.5.89');
   assert.equal(m.permissions.length, 9);
   assert.equal(m.host_permissions.length, 34);
   assert.equal(m.content_scripts.length, 3);

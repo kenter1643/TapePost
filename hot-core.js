@@ -27,6 +27,14 @@
   var MAX_SAMPLES = 12;
   var MAX_TREND_SNAPSHOTS = 24;
   var TREND_HISTORY_DAYS = 7;
+  /* 1.5.89：只有 12 小时内的相邻快照才对比升降，避免拿几天前的旧榜算「↑ / 新」。 */
+  var TREND_COMPARE_WINDOW = 12 * HOUR;
+  var TREND_STOP = { trending:1, news:1, today:1, now:1, live:1, update:1, updates:1,
+    breaking:1, viral:1, posts:1, post:1, the:1, and:1, for:1, with:1, from:1, this:1,
+    that:1, what:1, why:1, how:1, who:1, over:1, under:1, after:1, before:1, of:1, in:1,
+    on:1, to:1, at:1, by:1, is:1, are:1, was:1, were:1, be:1, as:1, it:1, its:1, or:1, but:1, not:1 };
+  var TREND_ACRONYMS = { ai:1, ml:1, vr:1, ar:1, us:1, eu:1, uk:1, un:1, ui:1, ux:1, pc:1,
+    tv:1, id:1, ip:1, dj:1, mv:1, ok:1, pr:1, hr:1, it:1, qa:1, vc:1, ev:1 };
 
   function velocityTier(v) {
     var n = num(v);
@@ -508,19 +516,43 @@
     var n = text(name, 80);
     return n ? 'https://x.com/search?q=' + encodeURIComponent(n) : '';
   }
+  /* 1.5.89：X 的栏目说明行（Trending / 中国趋势 / 体育 · 趋势 等）不是趋势词，不能当名字。 */
+  function trendContextLabel(s) {
+    var t = text(s, 80).replace(/\u200b|\u200d|\ufeff/g, '').replace(/\s+/g, ' ').trim();
+    if (!t) return false;
+    if (/^\s*[\d.,]+\s*(?:万|亿|[KMB])?\s*(?:posts?|条帖子|条推文)\s*$/i.test(t)) return false;
+    if (/^Trending(?:\s+in\s+.+)?$/i.test(t) && t.length <= 40) return true;
+    if (/[·•]\s*Trending$/i.test(t) && t.length <= 40) return true;
+    if (/^(?:Only on X|Promoted)$/i.test(t)) return true;
+    var cn = t.replace(/\s+/g, '');
+    if (/^(?:(?:中国|全球|本地|地区|为你推荐)[·•]?)?(?:趋势|正在流行|热点|热议|推荐)$/.test(cn)) return true;
+    if (/^(?:体育|娱乐|新闻|政治|科技|商业|科学|健康|音乐|电影|游戏|时尚|旅游|美食|生活|财经|社会|国际|军事|教育|汽车|房产)(?:[·•]?(?:趋势|正在流行|热点))?$/.test(cn)) return true;
+    return false;
+  }
+  function trendCount(v) {
+    if (typeof v === 'number') return Math.max(0, Math.round(v));
+    var s = String(v == null ? '' : v);
+    var m = s.match(/([\d][\d,.]*)\s*(万|亿|[KMB])?/i);
+    if (!m) return 0;
+    return toCount(m[1] + (m[2] || ''));
+  }
   function cleanTrend(raw, now) {
     if (!raw || typeof raw !== 'object') return null;
-    // 1.5.59：推广/广告位不进榜单；兼容走势响应里的 tweet_count 字段
+    // 1.5.59：推广/广告位不进榜单；1.5.89 兼容 tweet_count + 任意位置的数字写法
     if (raw.promoted || raw.promoted_content) return null;
-    var name = text(raw.name != null ? raw.name : (raw.trend != null ? raw.trend : raw.text), 80);
-    if (!name) return null;
+    var name = text(raw.name != null ? raw.name : (raw.trend != null ? raw.trend : raw.text), 80)
+      .replace(/\u200b|\u200d|\ufeff/g, '').replace(/\s+/g, ' ').trim();
+    if (!name || name.length > 80) return null;
+    // 1.5.89：栏目说明 / 纯计数行 / 纯标点不能当成趋势词入库
+    if (trendContextLabel(name)) return null;
+    if (/^[\d\s.,+%·•—-]+$/.test(name)) return null;
     var r = Math.round(num(raw.rank));
     var cnt = raw.count != null ? raw.count : (raw.tweetCount != null ? raw.tweetCount : raw.tweet_count);
     return {
       name: name,
       rank: r > 0 ? r : 0,
       category: text(raw.category != null ? raw.category : raw.context, 40),
-      count: toCount(cnt),
+      count: cnt != null ? trendCount(cnt) : 0,
       url: safeTrendUrl(raw.url, name),
       seenAt: Number(now) || Date.now()
     };
@@ -532,8 +564,10 @@
     var items = [], seen = Object.create(null);
     for (var i = 0; i < arr.length && items.length < 50; i++) {
       var tr = cleanTrend(arr[i], t);
-      if (!tr || seen[tr.name]) continue;
-      seen[tr.name] = 1;
+      if (!tr) continue;
+      var key = tr.name.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = 1;
       if (!tr.rank) tr.rank = items.length + 1;
       items.push(tr);
     }
@@ -541,9 +575,18 @@
     var snaps = s.trends.snapshots.slice();
     var last = snaps.length ? snaps[snaps.length - 1] : null;
     var snap = { at: t, day: dayKey(t), items: items };
-    // 同一分钟内重复采集只替换最新快照，不制造「无变化」的噪音
-    if (last && t - num(last.at) < 60000) snaps[snaps.length - 1] = snap;
-    else snaps.push(snap);
+    // 同一分钟内重复采集只替换最新快照，不制造「无变化」的噪音；
+    // 1.5.89：如果这一批只是上次完整榜单的子集（例如首页侧栏 2 条 vs 探索页 20 条），
+    // 不拿更少条目覆盖完整榜单，保留信息更全的那次快照。
+    if (last && t - num(last.at) < 60000) {
+      var prev = Object.create(null);
+      last.items.forEach(function (x) { prev[String(x.name || '').toLowerCase()] = 1; });
+      var subset = items.every(function (x) { return prev[String(x.name || '').toLowerCase()]; });
+      if (subset && items.length < last.items.length) {
+        return { state: s, added: 0, total: snaps.length };
+      }
+      snaps[snaps.length - 1] = snap;
+    } else snaps.push(snap);
     while (snaps.length > MAX_TREND_SNAPSHOTS) snaps.shift();
     s.trends = { snapshots: snaps, updatedAt: t };
     return { state: s, added: items.length, total: snaps.length };
@@ -554,15 +597,20 @@
     if (!snaps.length) return [];
     var cur = snaps[snaps.length - 1];
     var prev = snaps.length > 1 ? snaps[snaps.length - 2] : null;
+    // 1.5.89：超过 12 小时的旧快照不再拿来对比升降 / 新上榜，避免旧榜差异误导；
+    // 此时标成 stale（界面显示「—」），只有真正的第一次快照才标 first。
+    var stale = false;
+    if (prev && num(cur.at) - num(prev.at) > TREND_COMPARE_WINDOW) { prev = null; stale = true; }
     var prevRank = Object.create(null);
-    if (prev) prev.items.forEach(function (x, i) { prevRank[x.name] = num(x.rank) || i + 1; });
+    if (prev) prev.items.forEach(function (x, i) { prevRank[String(x.name || '').toLowerCase()] = num(x.rank) || i + 1; });
     var out = cur.items.map(function (x, i) {
       var rank = num(x.rank) || i + 1;
-      var change = 'first', delta = 0;
+      var change = prev ? 'same' : (stale ? 'stale' : 'first'), delta = 0;
       if (prev) {
-        if (prevRank[x.name] == null) change = 'new';
+        var pk = String(x.name || '').toLowerCase();
+        if (prevRank[pk] == null) change = 'new';
         else {
-          delta = prevRank[x.name] - rank;
+          delta = prevRank[pk] - rank;
           change = delta > 0 ? 'up' : (delta < 0 ? 'down' : 'same');
         }
       }
@@ -597,30 +645,70 @@
    * 只读本机已有趋势快照与榜单帖子，不发请求、不估算热度。
    * 按趋势词（去掉 # 号 / 引号后）匹配帖子正文与作者；匹配不到时由调用方用
    * topPosts 兜底，保证雷达里总能看到本机最热的帖子。 */
-  function trendKeys(name) {
-    var s = String(name || '').toLowerCase().replace(/^[#＃]+/, '')
+  /* 1.5.89：趋势词匹配改用「词元 + 英文词边界」：
+   * - 旧版把整串（含 2 字缩写 AI / US）当子串匹配，AI 会命中 said / wait / email，
+   *   US 会命中 because / must；现在英文按独立词匹配（2 字全大写缩写还区分大小写）。
+   * - 多词趋势要求每个实义词都出现（或作者 handle 是连写形式），不再只靠一个词命中。
+   * - 中文只做整词包含，不再把长句拆成单个字误配。 */
+  function trendTokens(name) {
+    var raw = String(name == null ? '' : name)
+      .replace(/[\u200b\u200c\u200d\ufeff]/g, ' ')
+      .replace(/^[#＃$＄]+/, '')
       .replace(/[\u300c\u300d\u300e\u300f\u201c\u201d"'\u2018\u2019()\uff08\uff09\[\]\u3010\u3011]/g, ' ');
-    var parts = s.split(/[\s,\uff0c\u3002.!\uff01?\uff1f:\uff1a+\uff0b\u00b7|/\\-]+/).filter(Boolean);
+    var words = raw.match(/[A-Za-z0-9]+|[\u3400-\u9fff]+/g) || [];
     var out = [], seen = Object.create(null);
-    function add(k) { k = String(k || '').trim(); if (k.length < 2 || seen[k]) return; seen[k] = 1; out.push(k); }
-    if (parts.length) add(parts.join(' '));
-    for (var i = 0; i < parts.length; i++) {
-      var p = parts[i];
-      if (/[\u3400-\u9fff]/.test(p)) { if (p.length >= 2) add(p); }
-      else if (p.length >= 3) add(p);
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i], low = w.toLowerCase();
+      if (low.length < 2 || TREND_STOP[low]) continue;
+      if (/[\u3400-\u9fff]/.test(w)) {
+        if (seen['c:' + low]) continue;
+        seen['c:' + low] = 1;
+        out.push({ kind: 'cjk', key: low });
+      } else {
+        if (low.length === 2 && !(/[0-9]/.test(w) || w === w.toUpperCase() || TREND_ACRONYMS[low])) continue;
+        if (seen['l:' + low]) continue;
+        seen['l:' + low] = 1;
+        out.push({ kind: 'latin', key: low, word: w, cs: low.length === 2 && /[A-Z]/.test(w) && w === w.toUpperCase() });
+      }
     }
     return out;
   }
+  function trendKeys(name) {
+    return trendTokens(name).map(function (t) { return t.key; });
+  }
+  function latinHit(hay, key) {
+    var re = new RegExp('(^|[^a-z0-9_])' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9_]|$)');
+    return re.test(hay);
+  }
+  function latinHitExact(hay, word) {
+    var re = new RegExp('(^|[^A-Za-z0-9_])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_]|$)');
+    return re.test(hay);
+  }
   function relatedPosts(trend, items, limit) {
-    var keys = trendKeys(trend && trend.name);
+    var tokens = trendTokens(trend && trend.name);
+    var primary = tokens.filter(function (t) { return t.kind === 'cjk' || t.key.length >= 3; });
+    var use = primary.length ? primary : tokens;
     var out = [], list = Array.isArray(items) ? items : [];
-    if (!keys.length) return out;
+    if (!use.length) return out;
+    var allLatin = use.every(function (t) { return t.kind === 'latin'; });
+    var compact = allLatin && use.length > 1 ? use.map(function (t) { return t.key; }).join('') : '';
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
-      var hay = (String(it.text || '') + ' ' + String(it.author || '')).toLowerCase();
-      for (var j = 0; j < keys.length; j++) {
-        if (hay.indexOf(keys[j]) !== -1) { out.push(it); break; }
+      var origText = String(it.text || '');
+      var origAuthor = String(it.author || '');
+      var textHay = origText.toLowerCase();
+      var author = origAuthor.replace(/^@/, '').toLowerCase();
+      if (compact && author && author.indexOf(compact) !== -1) { out.push(it); continue; }
+      var hay = textHay + ' ' + author;
+      var origHay = origText + ' ' + origAuthor;
+      var hit = true;
+      for (var j = 0; j < use.length; j++) {
+        var t = use[j];
+        if (t.kind === 'cjk') { if (hay.indexOf(t.key) === -1) { hit = false; break; } }
+        else if (t.cs) { if (!latinHitExact(origHay, t.word)) { hit = false; break; } }
+        else if (!latinHit(hay, t.key)) { hit = false; break; }
       }
+      if (hit) out.push(it);
     }
     return out.slice(0, Math.max(1, Math.min(10, Math.round(num(limit) || 3))));
   }
@@ -639,7 +727,7 @@
     var o = opts || {};
     var trendLimit = Math.max(1, Math.min(30, Math.round(num(o.trendLimit) || 8)));
     var postLimit = Math.max(1, Math.min(6, Math.round(num(o.postLimit) || 3)));
-    var all = rank(s, t, { topic: 'all', sort: 'hot', limit: 120, hours: s.config.windowHours, minScore: s.config.minScore });
+    var all = rank(s, t, { topic: 'all', sort: 'hot', limit: 200, hours: s.config.windowHours, minScore: s.config.minScore });
     var trends = trendsOf(s, t, { limit: trendLimit }).map(function (tr) {
       return {
         name: tr.name, rank: tr.rank, category: tr.category, count: tr.count,
@@ -752,6 +840,7 @@
     velocityTier: velocityTier, velocityLabel: velocityLabel,
     flowTier: flowTier, flowClean: flowClean, flowAppend: flowAppend, flowRate: flowRate, flowAvg: flowAvg,
     cleanTrend: cleanTrend, ingestTrends: ingestTrends, trendsOf: trendsOf, trendSummary: trendSummary,
+    trendContextLabel: trendContextLabel, trendCount: trendCount,
     trendKeys: trendKeys, relatedPosts: relatedPosts, radar: radar,
     rank: rank, summary: summary, withRewrite: withRewrite, notifyText: notifyText
   };

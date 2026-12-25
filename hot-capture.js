@@ -282,24 +282,31 @@
     };
   }
   /* 1.5.59：X 榜单趋势节点（Explore / 首页右栏 What's happening 的响应里自带）。
-   * 只认趋势结构：有 trend_url / tweet_count / trend_metadata 或 __typename 含 Trend，
-   * 推广位跳过；普通用户对象、推文对象不会被误收。 */
+   * 只认趋势结构：trend_url / tweet_count / trend_metadata / query 或 __typename 含
+   * Trend，且 URL 必须是站内搜索或 hashtag 路径；普通带 url 的用户 / 媒体对象不会被
+   * 误收。推广位跳过。1.5.89 起兼容 trend_url 为对象与 name 为栏目说明行的脏数据。 */
   function extractTrendNode(node) {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
     var raw = node.trend && typeof node.trend === 'object' ? node.trend : node;
     if (!raw || typeof raw !== 'object') return null;
-    var name = String(raw.name || '').replace(/\s+/g, ' ').trim();
+    var name = String(raw.name == null ? '' : raw.name).replace(/\u200b|\u200c|\u200d|\ufeff/g, '').replace(/\s+/g, ' ').trim();
     if (!name || name.length > 80) return null;
     var kind = String(raw.__typename || raw.typename || '');
-    var countRaw = raw.tweet_count != null ? raw.tweet_count : raw.posts_count;
-    var url = String(raw.trend_url || raw.url || '');
-    var isTrend = !!(url || countRaw != null || raw.trend_metadata || raw.query || /Trend/i.test(kind));
+    var countRaw = raw.tweet_count != null ? raw.tweet_count : (raw.posts_count != null ? raw.posts_count : raw.trend_count);
+    var url = '';
+    if (typeof raw.trend_url === 'string') url = raw.trend_url;
+    else if (raw.trend_url && typeof raw.trend_url === 'object') url = String(raw.trend_url.url || raw.trend_url.path || '');
+    if (!url && typeof raw.url === 'string') url = raw.url;
+    var kindHit = /Trend/i.test(kind);
+    var urlHit = /^\/(search|hashtag)/.test(url);
+    var isTrend = !!(urlHit || raw.trend_url || countRaw != null || raw.trend_metadata || raw.query || (kindHit && name));
     if (!isTrend) return null;
     if (raw.promoted_content || raw.promoted || /promoted/i.test(url)) return null;
-    if (!/^\/(search|hashtag)/.test(url) && raw.query) url = '/search?q=' + encodeURIComponent(String(raw.query));
+    if (Core.trendContextLabel && Core.trendContextLabel(name)) return null;
+    if (!urlHit && raw.query) url = '/search?q=' + encodeURIComponent(String(raw.query));
     return {
       name: name,
-      category: String(raw.context || raw.category || '').trim().slice(0, 40),
+      category: String(raw.context || raw.category || '').replace(/\s+/g, ' ').trim().slice(0, 40),
       count: countRaw != null ? countRaw : '',
       url: url
     };

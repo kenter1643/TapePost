@@ -247,7 +247,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     const ts = d.summary || {};
     let html = '<div class="rd-head"><b>爆款雷达</b><small>' +
       (radarLoading ? '正在读取本机榜单…' : (ts.updatedAt ? 'X 榜单 · ' + rEsc(rAgo(ts.updatedAt)) + ' 采集' : 'X 榜单 · 等待采集')) +
-      '</small><button type="button" class="rd-btn" data-radar-refresh>刷新</button><button type="button" class="rd-btn" data-radar-hot>今日热点</button></div>';
+      '</small><button type="button" class="rd-btn" data-radar-refresh title="重新扫描已打开的 X 页面并重读本机榜单">刷新</button><button type="button" class="rd-btn" data-radar-hot>今日热点</button></div>';
     if (radarNotice) html += '<div class="rd-empty">' + rEsc(radarNotice) + '</div>';
     if (radarLoadErr) html += '<div class="rd-empty rd-err">读取失败：' + rEsc(radarLoadErr) + '</div>';
     if (!trends.length) {
@@ -278,7 +278,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     }
     radarEl.innerHTML = html;
   }
-  function radarLoad() {
+  function radarLoad(after) {
     if (!radarOpen) return;
     radarLoading = true; radarLoadErr = ''; radarRender();
     api.runtime.sendMessage({ type: 'HOT_RADAR', trendLimit: 8, postLimit: 3 }, r => {
@@ -291,6 +291,17 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
         if (radarPick >= (r.trends || []).length) radarPick = 0;
       }
       radarRender();
+      if (after) rNotice(after);
+    });
+  }
+  /* 1.5.89：点「刷新」真正去已打开的 X 标签页重扫一次（只读页面已渲染内容），
+   * 扫完再重读本机榜单；不再只重读旧快照让用户误以为数据没变。 */
+  function radarRescan() {
+    if (radarLoading) return;
+    radarLoading = true; radarLoadErr = ''; radarRender();
+    api.runtime.sendMessage({ type: 'HOT_SCAN' }, r => {
+      radarLoading = false;
+      radarLoad(r && r.ok !== false && r.text ? '已重新扫描：' + r.text : '');
     });
   }
   function radarRewrite(id) {
@@ -313,7 +324,7 @@ if (!TapeCreator.panel) TapeCreator.bind(session => {
     const el = ev.target && ev.target.closest ? ev.target.closest('[data-trend],[data-rw],[data-copy],[data-copyv],[data-radar-refresh],[data-radar-hot]') : null;
     if (!el) return;
     if (el.hasAttribute('data-trend')) { const i = Number(el.getAttribute('data-trend')); radarPick = radarPick === i ? -1 : i; radarRender(); return; }
-    if (el.hasAttribute('data-radar-refresh')) { radarLoad(); return; }
+    if (el.hasAttribute('data-radar-refresh')) { radarRescan(); return; }
     if (el.hasAttribute('data-radar-hot')) { api.runtime.sendMessage({ type: 'CREATOR_PANEL', page: 'hot' }); return; }
     if (el.hasAttribute('data-copy')) { const p = rPostById(el.getAttribute('data-copy')); if (p) rCopy(p.text || ''); return; }
     if (el.hasAttribute('data-copyv')) { const id = el.getAttribute('data-pid'); const v = (radarVariants[id] || [])[Number(el.getAttribute('data-copyv'))]; if (v) rCopy(v); return; }

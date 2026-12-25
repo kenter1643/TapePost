@@ -59,7 +59,7 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.88', manifest.version, '1.5.88');
+eq('manifest 版本 1.5.89', manifest.version, '1.5.89');
 ok('弹窗说明写明 1000 句 + 同一天不重复', /内置 1000 句/.test(popupHtml) && /同一天内随机不重复/.test(popupHtml));
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;

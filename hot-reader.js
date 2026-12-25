@@ -145,44 +145,58 @@ globalThis.TapeHotReader = function (account) {
     var out = [], seen = Object.create(null);
     for (var i = 0; i < nodes.length && out.length < 50; i++) {
       var el = nodes[i];
-      var texts = [];
+      var lines = [];
+      var addLine = function (s) {
+        s = String(s == null ? '' : s).replace(/\u200b|\u200c|\u200d|\ufeff/g, '').replace(/\s+/g, ' ').trim();
+        if (s && lines.indexOf(s) === -1) lines.push(s);
+      };
+      // 1.5.89：逐个 [dir="ltr"] 节点按换行拆开（容器节点的 textContent 会拼成整块），
+      // 再丢掉包含其他行的容器文本，避免把 "Trending #AI 12K posts" 整块当趋势名。
       var labels = el.querySelectorAll('[dir="ltr"]');
       for (var j = 0; j < labels.length; j++) {
         var raw = '';
-        try { raw = String(labels[j].textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) {}
-        if (raw && texts.indexOf(raw) === -1) texts.push(raw);
+        try { raw = String(labels[j].textContent || ''); } catch (e) {}
+        raw.split(/\n+/).forEach(addLine);
       }
-      if (!texts.length) {
-        try {
-          texts = String(el.innerText || '').split('\n').map(function (x) {
-            return x.replace(/\s+/g, ' ').trim();
-          }).filter(Boolean);
-        } catch (e) { texts = []; }
+      if (!lines.length) {
+        try { String(el.innerText || '').split(/\n+/).forEach(addLine); } catch (e) {}
       }
-      if (!texts.length) continue;
+      if (!lines.length) continue;
+      var kept = [];
+      for (var a = 0; a < lines.length; a++) {
+        var isContainer = false;
+        for (var b = 0; b < lines.length; b++) {
+          if (a !== b && lines[a].length > lines[b].length && lines[a].indexOf(lines[b]) !== -1) { isContainer = true; break; }
+        }
+        if (!isContainer) kept.push(lines[a]);
+      }
+      var texts = kept.length ? kept : lines;
       if (/Promoted|推广|赞助|广告/i.test(texts.join(' '))) continue;
       var name = '', category = '', count = 0;
       for (var k = 0; k < texts.length; k++) {
         var t = texts[k];
-        if (/^[\d\s.,+%·—-]+$/.test(t)) continue;
-        if (/posts?\b|条帖子|条推文/i.test(t) && /\d/.test(t)) {
-          count = Math.max(count, Core.toCount(t));
+        if (/^[\d\s.,+%·•—-]+$/.test(t)) continue;
+        if (/posts?\b|条帖子|条推文|篇帖子/i.test(t) && /\d/.test(t)) {
+          count = Math.max(count, Core.trendCount ? Core.trendCount(t) : Core.toCount(t));
           continue;
         }
-        if (/^(Trending|Sports|Entertainment|News|Only on X|Politics|Technology|Business|Science|Health|趋势|正在流行|体育|娱乐|新闻|政治|科技|商业|热点|推荐)/i.test(t) ||
-            /\s·\s/.test(t)) {
+        // 1.5.89：Trending in China / 中国趋势 / 体育 · 趋势 等栏目说明只当分类，不当趋势名
+        if (Core.trendContextLabel && Core.trendContextLabel(t)) {
           if (!category) category = t.slice(0, 40);
           continue;
         }
+        if (/^(?:Show more|See more|显示更多|查看更多|查看全部|更多)$/i.test(t)) continue;
         if (!name) name = t;
       }
       if (!name) name = texts[0];
-      name = String(name || '').slice(0, 80);
-      if (!name || /^[\d\s.,+%·—-]+$/.test(name) || seen[name]) continue;
-      seen[name] = 1;
+      name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!name || /^[\d\s.,+%·•—-]+$/.test(name)) continue;
+      var seenKey = name.toLowerCase();
+      if (seen[seenKey]) continue;
+      seen[seenKey] = 1;
       var url = '';
-      var a = el.querySelector('a[href*="/search?q="]');
-      if (a) { try { url = String(a.getAttribute('href') || ''); } catch (e) {} }
+      var a2 = el.querySelector('a[href*="/search?q="]');
+      if (a2) { try { url = String(a2.getAttribute('href') || ''); } catch (e) {} }
       out.push({ name: name, rank: out.length + 1, category: category, count: count, url: url });
     }
     return out;
