@@ -153,11 +153,6 @@ body.tp-app{
 }
 
 /* TapePost · 头像火焰圈 */
-.tp-fire-settings {margin:0 0 12px;padding:9px 12px 8px;border:1px solid #f881313d;border-radius:14px;background:#ff851410}
-.tp-fire-settings label {display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:650}
-#tp-fire-preview {display:grid;grid-template-columns:repeat(9,1fr);padding:19px 0 0}
-#tp-fire-preview span {display:grid;justify-items:center;gap:11px;font:11px/1.4 system-ui;min-width:0}
-#tp-fire-preview i {position:relative;display:block;width:23px;height:23px;border-radius:50%;background:#382119 url('icons/icon48.png') center/cover}
 .tp-fire-host {overflow:visible!important}
 .tp-fire-host.tp-fire-pos {position:relative!important}
 /* 1.5.73：头像下方粉丝数标签（几万粉）——深色金边小胶囊，压在星标/火焰圈上层 */
@@ -243,7 +238,7 @@ body.tp-app{
   position:relative!important;vertical-align:middle!important;margin-left:5px!important;top:-1px!important;
   z-index:2!important;cursor:default!important;
 }
-.tp-fire-host > svg.tp-avatar-fire, #tp-fire-preview svg.tp-avatar-fire {
+.tp-fire-host > svg.tp-avatar-fire {
   position:absolute!important;inset:-40% -30%!important;width:160%!important;height:180%!important;
   display:block!important;overflow:visible!important;pointer-events:none!important;z-index:1
 }
@@ -282,7 +277,7 @@ body.tp-app{
 @keyframes tp-fire-trace {to{transform:rotate(360deg)}}
 
 /* A contrasting double rim keeps the rank legible over both X themes. */
-.tp-avatar-fire .tp-rank-star,.tp-avatar-fire .tp-bem-spark {
+.tp-avatar-fire .tp-rank-star {
   transform-box:fill-box;transform-origin:center
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -291,29 +286,4 @@ body.tp-app{
 @keyframes tp-star-shine {
   0%,35%,65%,100% {transform:scale(1)}
   50% {transform:scale(1.09);fill:var(--tp-facet)}
-}
-.tp-avatar-fire .tp-bem-letter {color:#ffe777}
-.tp-avatar-fire .tp-bem-e {color:#fff}
-.tp-avatar-fire .tp-bem-sweep {stroke-dasharray:10 46}
-@media (prefers-reduced-motion:no-preference) {
-  .tp-avatar-fire .tp-bem-sweep {animation:tp-bem-scan 1.8s linear infinite}
-  .tp-avatar-fire .tp-bem-signal {animation:tp-bem-current 1.2s ease-in-out infinite}
-  .tp-avatar-fire .tp-bem-letter {animation:tp-bem-neon 2.4s ease-in-out infinite}
-  .tp-avatar-fire .tp-bem-e {animation-delay:.16s}
-  .tp-avatar-fire .tp-bem-m {animation-delay:.32s}
-  .tp-avatar-fire .tp-bem-jet {animation:tp-bem-burst 1.8s ease-out infinite}
-  .tp-avatar-fire .tp-bem-left {animation-delay:-.9s}
-  .tp-avatar-fire .tp-bem-spark {animation:tp-bem-flare 2.4s ease-in-out infinite}
-}
-@keyframes tp-bem-scan {to{stroke-dashoffset:-56}}
-@keyframes tp-bem-current {0%,100%{opacity:.3}50%{opacity:1}}
-@keyframes tp-bem-neon {0%,60%,100%{color:#ffcf48}15%{color:#fff}32%{color:#71faff}}
-@keyframes tp-bem-burst {
-  0% {transform:translateX(-2px);opacity:0}
-  20% {opacity:1}
-  70%,100% {transform:translateX(4px);opacity:0}
-}
-@keyframes tp-bem-flare {
-  0%,32%,80%,100% {transform:scale(.2) rotate(-40deg);opacity:0}
-  53% {transform:scale(1.08) rotate(50deg);opacity:1}
 }

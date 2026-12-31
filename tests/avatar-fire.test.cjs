@@ -235,3 +235,22 @@ test('1.5.84 tag capsules use solid colour gradient backgrounds with white text'
   assert.match(css, /\.tp-fire-tags\[data-cat="user"\] > \.tp-tag-cat\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-cat,#8b93a1\) 86%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-cat,#8b93a1\) 62%,#000000\) 100%\)/);
   assert.match(mem, /\.m-kw\{[^}]*linear-gradient\(180deg,color-mix\(in srgb,var\(--tp-kw,#9aa4b2\) 90%,#ffffff\) 0%,color-mix\(in srgb,var\(--tp-kw,#9aa4b2\) 68%,#000000\) 100%\)[^}]*color:#fff/);
 });
+
+// 1.5.91：去掉 BEM 帽子，成员账号与普通账号统一只画火焰圈（成员名单仍用于标签分类）
+test('1.5.91 BEM cap removed; avatars render the same fire ring for everyone', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'avatar-fire.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'tapepost.css'), 'utf8');
+  const members = fs.readFileSync(path.join(__dirname, '..', 'members.html'), 'utf8');
+  const membersCss = fs.readFileSync(path.join(__dirname, '..', 'members.css'), 'utf8');
+  assert.ok(!/addCap|tp-bem-cap|tp-bem-letter|tp-bem-sweep|tp-bem-jet|tp-bem-spark|BEM 成员帽|tp-cap-preview|BEM 帽子/.test(src));
+  assert.ok(!/tp-bem|cap-preview|tp-fire-preview/.test(css));
+  assert.ok(!/BEM 帽子|tp-cap-preview/.test(members));
+  assert.ok(!/tp-cap-preview/.test(membersCss));
+  assert.match(src, /function ring\(tier, size = 'feed', fans = '', inCard = false, tags = ''\)/);
+  assert.match(src, /host\.classList\.toggle\('tp-fire-host', !!tier\);/);
+  assert.match(src, /if \(tier\) \{\n\s+if \(getComputedStyle\(host\)\.position === 'static'\) host\.classList\.add\('tp-fire-pos'\);\n\s+host\.append\(ring\(tier,size,fans,inCard,hostTags\)\);/);
+  assert.match(src, /const member = members\.has\(handle\);/);
+  assert.match(src, /tagApi\.meta\(handle, tagStore\[handle\], member, bios\.get\(handle\) \|\| ''\)/);
+  assert.ok(!/location\.protocol === 'chrome-extension:'/.test(src));
+  assert.ok(!/data-member/.test(src));
+});

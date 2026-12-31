@@ -13,7 +13,6 @@
     {min:100000,  level:4, seconds:1.2,  label:'10万+'},
     {min:1000000, level:5, seconds:.9,   label:'100万+'}
   ];
-  const names = ['火种', '星火', '蓝焰', '青焰', '橙焰', '赤焰'];
   // 1.5.74：头像下方粉丝数标签统一用 k / 万 作单位：<1 千显示原数，1 千~1 万显示 x.xk，1 万以上 x.x万（≥100 万取整），≥1 亿 x.x亿
   function fmtFans(n) {
     if (!Number.isFinite(n) || n <= 0) return '';
@@ -41,19 +40,13 @@
     return el;
   };
 
-  function ring(tier, member = false, size = 'feed', fans = '', inCard = false, tags = '') {
+  function ring(tier, size = 'feed', fans = '', inCard = false, tags = '') {
     const {min, level, seconds} = tier || {min:'unknown',level:0,seconds:0};
     const [ink, mid, hot, highlight] = colors[level];
-    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-member':member, 'data-size':size, 'data-fans':fans, 'data-card':inCard ? '1' : '0', 'data-tags':tags, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
+    const art = svg('svg', {class:'tp-avatar-fire', 'data-level':level, 'data-tier':min, 'data-size':size, 'data-fans':fans, 'data-card':inCard ? '1' : '0', 'data-tags':tags, viewBox:'-12 -16 64 72', 'aria-hidden':'true'});
     const circle = (r, stroke, width, extra={}) =>
       art.append(svg('circle', {cx:20,cy:20,r,fill:'none',stroke,'stroke-width':width,...extra}));
-    if (member) {
-      const title = svg('title',{});
-      title.textContent = 'TapeOut · BEM 成员帽';
-      art.append(title);
-    }
     if (tier) drawFire();
-    if (member) addCap(art,size);
     return art;
 
     function drawFire() {
@@ -156,63 +149,6 @@
       box.append(slot);
     }
     return box;
-  }
-
-  // Vector lettering stays readable on 40px avatars without page fonts or SVG IDs.
-  function addCap(art,size) {
-    const cap = svg('g',{class:'tp-bem-cap',transform:size==='feed'
-      ? 'translate(20 2) rotate(-6)' : 'translate(20 1) rotate(-6) scale(.96)'});
-    const path = (d,fill,attrs={}) => cap.append(svg('path',{d,fill,...attrs}));
-    const line = (d,stroke,width,cls='') => path(d,'none',{stroke,'stroke-width':width,
-      'stroke-linejoin':'round','stroke-linecap':'round',class:cls});
-    const edge = {stroke:'#190e25','stroke-linejoin':'round','stroke-width':.85};
-    // Six-panel midnight cap, amber piping and an offset visor.
-    path('M-4 -12Q-3 -15 1 -14L2 -12Z','#ff9616',edge);
-    path('M-19 3L-18 -4Q-17 -12 -3 -13Q11 -14 15 -6L17 1Q-2 -3 -19 3Z','#17142f',edge);
-    path('M-18 1Q-19 -10 -5 -12Q-13 -10 -13 0Z','#55356f');
-    path('M-15 -7Q-10 -12 0 -12L-7 -10L-11 -7Z','#9365a5');
-    path('M10 -10Q15 -8 16 0L13 -1Z','#ac371a');
-    line('M-19 2L-18 -4Q-17 -12 -3 -13Q11 -14 15 -6L16 0','#ff9129',1.1);
-    line('M-18 -1L-15 -2L-14 -5L-12 -6M10 -10L12 -5L15 -4','#ff6630',.85);
-    line('M-18 0L-14 -1L-13 -4L-11 -5','#73faff',.8,'tp-bem-signal');
-    path('M-19 1Q-5 -3 15 -1L24 4Q18 8 7 5Q-3 1 -18 5Z','#c43b08',edge);
-    path('M-18 1Q-1 -3 15 -1L24 4Q16 5 8 3Q-3 0 -18 4Z','#ff9418');
-    path('M-6 1L14 -1L22 3L9 2Z','#ffda57');
-    const rail='M-18 4Q-4 .2 8 4Q17 7 24 4';
-    line(rail,'#ff7216',1.15);
-    line(rail,'#fffad2',1.15,'tp-bem-sweep');
-    // BEM is drawn with three custom block glyphs and two open counters.
-    path('M-10 -2V-10H-5Q-2 -10 -2 -8Q-2 -6.6 -3.35 -6.1Q-1.6 -5.8 -1.6 -4Q-1.6 -2 -4 -2ZM-7.7 -8.25V-6.9H-5Q-4 -7.6 -5 -8.25ZM-7.7 -5.25V-3.8H-4.8Q-3.6 -4.5 -4.8 -5.25Z','currentColor',{'fill-rule':'evenodd',class:'tp-bem-letter'});
-    path('M-.6 -10H5V-8.1H1.5V-7H4.6V-5.2H1.5V-4H5V-2H-.6Z','currentColor',{class:'tp-bem-letter tp-bem-e'});
-    path('M6 -2V-10H8.3L10.1 -6.5L11.8 -10H14V-2H12V-6.5L10 -3L8 -6.5V-2Z','currentColor',{class:'tp-bem-letter tp-bem-m'});
-    for (const letter of cap.querySelectorAll('.tp-bem-letter')) {
-      letter.setAttribute('transform','translate(-1 .25) scale(.9 1)');
-    }
-    for (const side of [-1,1]) {
-      const burst = svg('g',{transform:'translate('+(side*17)+' -6) scale('+side+' 1)'});
-      const bolt = svg('g',{class:side===1?'tp-bem-jet':'tp-bem-jet tp-bem-left'});
-      bolt.append(svg('path',{fill:'#ff6713',d:'M0 3L5 -1L4 1L10 -1L3 5L4 3Z'}));
-      bolt.append(svg('path',{fill:'#ffea78',d:'M0 3L6 1L3 3ZM2 -1L6 -5L5 -2Z'}));
-      burst.append(bolt);
-      cap.append(burst);
-    }
-    path('M12 -14L13 -11L16 -10L13 -9L12 -6L11 -9L8 -10L11 -11Z','#fff8c3',{class:'tp-bem-spark'});
-    art.append(cap);
-  }
-
-  if (location.protocol === 'chrome-extension:') {
-    document.getElementById('tp-cap-preview')?.append(ring(tiers[6],true,'profile'));
-    const preview = document.getElementById('tp-fire-preview');
-    if (preview) tiers.forEach(tier => {
-      const {label,level,seconds} = tier;
-      const item = document.createElement('span');
-      const icon = document.createElement('i');
-      icon.append(ring(tier));
-      item.title = (level+1)+' 星 · '+names[level]+' · '+label+' 粉丝 · '+(seconds ? seconds+' 秒/圈' : '静态');
-      item.append(icon,label);
-      preview.append(item);
-    });
-    return;
   }
 
   const counts = new Map();
@@ -477,8 +413,8 @@
       const oldTags = host.querySelector(':scope > .tp-fire-tags');
       const tier = tiers.findLast(t => total != null && total >= t.min);
       const hostTags = tagOnAvatar ? tagSigText : '';
-      if (old && (tier || member) && old.dataset.tier === String(tier?.min ?? 'unknown') &&
-          old.dataset.member === String(member) && old.dataset.size === size && old.dataset.fans === fans &&
+      if (old && tier && old.dataset.tier === String(tier.min) &&
+          old.dataset.size === size && old.dataset.fans === fans &&
           old.dataset.card === (inCard ? '1' : '0') && old.dataset.tags === hostTags) {
         if ((!fans || (oldFans && oldFans.textContent === fans && oldFans.dataset.hot === fansHot)) &&
             (!hostTags || (oldTags && oldTags.dataset.sig === hostTags && oldTags.dataset.cat === tagInfo.category))) continue;
@@ -487,10 +423,10 @@
       oldFans?.remove();
       oldStars?.remove();
       oldTags?.remove();
-      host.classList.toggle('tp-fire-host', !!tier || member);
-      if (tier || member) {
+      host.classList.toggle('tp-fire-host', !!tier);
+      if (tier) {
         if (getComputedStyle(host).position === 'static') host.classList.add('tp-fire-pos');
-        host.append(ring(tier,member,size,fans,inCard,hostTags));
+        host.append(ring(tier,size,fans,inCard,hostTags));
         // 1.5.75：悬浮资料卡里头像右侧显示星级（不压名字）
         if (inCard && tier) host.append(cardStars(tier));
         // 1.5.73：头像下面显示「几万粉」（只显示已知的公开粉丝数；未知不猜）；1.5.75 起悬浮资料卡里不显示

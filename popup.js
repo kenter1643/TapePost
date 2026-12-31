@@ -199,7 +199,8 @@ function load() {
     if (tmpClean) tmpClean.checked = s.tmpCleanup !== false;
     const keep = document.getElementById('tmpKeepMinutes');
     if (keep) keep.value = String(s.tmpKeepMinutes == null ? 30 : s.tmpKeepMinutes);
-    document.getElementById('domain').value = s.xDomain || 'x.com';
+    const domainSel = document.getElementById('domain');
+    if (domainSel) domainSel.value = s.xDomain || 'x.com';
     const ai = document.getElementById('aiComment');
     if (ai) ai.checked = s.enableAiComment !== false;
     const fastMode = document.getElementById('grokFastMode');
@@ -294,7 +295,6 @@ function save() {
     inpaintVideo: document.getElementById('videoWm').checked,
     appendSignature: document.getElementById('sig').checked,
     appendSource: !!(document.getElementById('source') || {}).checked,
-    autoDownloadBackup: !!(document.getElementById('tmpAutoDownload') || {}).checked,
     tmpCleanup: !!(document.getElementById('tmpCleanup') || {}).checked,
     tmpKeepMinutes: Number((document.getElementById('tmpKeepMinutes') || {}).value || 0),
     enableAiComment: !!(document.getElementById('aiComment') || {}).checked,
@@ -316,11 +316,8 @@ function save() {
     bluevQuickButtons: (document.getElementById('bluevQuickButtons') || { checked: true }).checked !== false,
     xViews: (document.getElementById('xViews') || { checked: true }).checked !== false,
     bluevCustom: (document.getElementById('bluevCustom') || {}).value || '',
-    replyInputSelector: (document.getElementById('replyInputSelector') || {}).value || '',
     commentPrompt: promptToStore('commentPrompt'),
-    verifyPrompt: promptToStore('verifyPrompt'),
     hotPrompt: promptToStore('hotPrompt'),
-    xDomain: document.getElementById('domain').value,
     enabledSites: (() => {
       const out = {};
       SITE_LIST.forEach((x) => {
@@ -334,8 +331,15 @@ function save() {
   data.grokMode = mode ? mode.value : 'auto';
   // 用户主动保存过设置后，不再把它当「旧版遗留值」自动改掉（尊重显式选页面模式）
   data.grokModeMigrated141 = true;
+  // 1.5.91：界面已移除的旧配置（X 域名 / 回复框选择器 / 核验提示词 / 页面模式参数）只在控件还在时才写入，没控件就保持原存储值
+  const replySel = document.getElementById('replyInputSelector');
+  if (replySel) data.replyInputSelector = replySel.value || '';
+  const domainEl = document.getElementById('domain');
+  if (domainEl) data.xDomain = domainEl.value;
+  const verifyEl = document.getElementById('verifyPrompt');
+  if (verifyEl) data.verifyPrompt = promptToStore('verifyPrompt');
   const extra = document.getElementById('pagePromptExtra');
-  data.pagePromptExtra = extra ? extra.value : '';
+  if (extra) data.pagePromptExtra = extra.value;
   PAGE_TEXT_IDS.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -344,7 +348,7 @@ function save() {
   });
   ['grokPageAutoSubmit', 'grokPageNewChat', 'grokPreferNative'].forEach((id) => {
     const el = document.getElementById(id);
-    data[id] = !!(el && el.checked);
+    if (el) data[id] = !!el.checked;
   });
   chrome.storage.sync.set(data, () => {
     void (chrome.runtime && chrome.runtime.lastError); // 1.5.23
@@ -354,6 +358,26 @@ function save() {
   });
   saveGrokSecrets().catch(() => {});
 }
+
+/* 1.5.91：更多设置弹出层——主界面只留导航、常用开关与功能入口，其余配置点按钮再展开 */
+(function settingsSheet() {
+  const mask = document.getElementById('setMask');
+  const openBtn = document.getElementById('openSettings');
+  const closeBtn = document.getElementById('setClose');
+  if (!mask || !openBtn) return;
+  const open = () => {
+    mask.hidden = false;
+    const body = document.getElementById('setBody');
+    if (body) body.scrollTop = 0;
+  };
+  const close = () => { mask.hidden = true; };
+  openBtn.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !mask.hidden) close();
+  });
+})();
 
 // src/popup/ai-tools.js
 function testGrok() {
@@ -1082,7 +1106,7 @@ if (priceApi) {
 }
 
 /* 1.4.19：标题旁的版本号以 manifest 为准，升版本时不会漏改静态文案。
- * HTML 里已写死 v1.5.90 作兜底，即使这段没跑到也不会空白。 */
+ * HTML 里已写死 v1.5.91 作兜底，即使这段没跑到也不会空白。 */
 (function showAppVersion() {
   try {
     const v = chrome.runtime.getManifest && chrome.runtime.getManifest().version;

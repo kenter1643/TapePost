@@ -298,7 +298,7 @@ ok('notifyText 带条数与边界说明', /12 条/.test(nt.message) && /不主�
 
 // ---------------------------------------------------------------- 6. 接线与合规
 console.log('== 6. 接线 / 版本 / 合规资料 ==');
-eq('manifest 版本 1.5.90', CUR, '1.5.90');
+eq('manifest 版本 1.5.91', CUR, '1.5.91');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 eq('content_scripts 仍 3 段', manifest.content_scripts.length, 3);
@@ -327,7 +327,7 @@ ok('popup.js 读写 hotPrompt 与打开 hot.html', /hotPrompt: promptToStore\('h
 ok('hot.html 先引 hot-core 再引 hot.js', hotHtml.indexOf('<script src="hot-core.js"></script>') < hotHtml.indexOf('<script src="hot.js"></script>'));
 ok('hot.html 有定时 / 题材 / 改写 / 手动发送说明', /cfgInterval/.test(hotHtml) && /topicChips/.test(hotHtml) &&
   /rwGo/.test(hotHtml) && /手动完成/.test(hotHtml));
-ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.90'/.test(hotJs));
+ok('hot.js 版本兜底 v' + CUR, /return '1\.5\.91'/.test(hotJs));
 ok('hot.js 全用事件委托，不重复绑定', /document\.addEventListener\('click'/.test(hotJs) &&
   !/getElementById\('rwGo'\)\.addEventListener/.test(hotJs));
 ok('hot.js 发 X 只走 intent 预填，由用户手动发送', /x\.com\/intent\/tweet\?text=/.test(hotJs));
@@ -403,12 +403,13 @@ ok('1.5.82：类别与关键词拆成独立胶囊、宽度随字数自适应、�
 ok('X 维持原生布局，无列宽开关或包装层改写', ['content.js','tapepost.css','popup.html','popup.js'].every(file => !/layoutXWide|xWide|data-tpw-group|data-tpw-nav|--tpw-col-w|wbx-x-wide/.test(read(file))));
 eq('listing 版本与 manifest 一致', listing.version, CUR);
 const changelog = JSON.parse(read('store/CHANGELOG.json'));
-ok('更新日志首条为 1.5.90 移除自动复制评论 + 保留 1.5.89 爆款雷达 / 1.5.88 文案整改 / 1.5.87 合规 / 1.5.86 头像火圈修复 / 1.5.85 互粉下线条目', String(changelog[0]).startsWith('【1.5.90') &&
-  /自动复制/.test(changelog[0]) &&
-  String(changelog[1]).startsWith('【1.5.89') && /爆款雷达/.test(changelog[1]) &&
-  String(changelog[2]).startsWith('【1.5.88') && /平台名称/.test(changelog[2]) &&
-  String(changelog[3]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[3]) &&
-  String(changelog[4]).startsWith('【1.5.86') && /runCapture/.test(changelog[4]) && /avatar-counts\.js/.test(changelog[4]) && /63 文件/.test(changelog[4]) &&
+ok('更新日志首条为 1.5.91 去 BEM 帽子 + 弹窗精简 + 保留 1.5.90 自动复制移除 / 1.5.89 爆款雷达 / 1.5.88 文案整改 / 1.5.87 合规 / 1.5.86 头像火圈修复 / 1.5.85 互粉下线条目', String(changelog[0]).startsWith('【1.5.91') &&
+  /BEM 帽子/.test(changelog[0]) && /更多设置/.test(changelog[0]) &&
+  String(changelog[1]).startsWith('【1.5.90') && /自动复制/.test(changelog[1]) &&
+  String(changelog[2]).startsWith('【1.5.89') && /爆款雷达/.test(changelog[2]) &&
+  String(changelog[3]).startsWith('【1.5.88') && /平台名称/.test(changelog[3]) &&
+  String(changelog[4]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[4]) &&
+  String(changelog[5]).startsWith('【1.5.86') && /runCapture/.test(changelog[5]) && /avatar-counts\.js/.test(changelog[5]) && /63 文件/.test(changelog[5]) &&
   changelog.some((x) => String(x).startsWith('【1.5.85') && /互粉管理/.test(x)) &&
   changelog.some((x) => String(x).startsWith('【1.5.81')) &&
   changelog.some((x) => String(x).startsWith('【1.5.80')) &&
@@ -432,12 +433,12 @@ ok('上架资料各理由同步 ' + CUR + ' 并保留 1.5.48 / 1.5.41 / 1.5.40 /
   /1\.5\.41/.test(listing.permission_justifications.storage) && /1\.5\.41/.test(listing.data_usage_form_answers) &&
   /【1\.5\.41】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients) &&
   /【1\.5\.40 补充/.test(listing.host_access_justification));
-ok('发布清单指向 1.5.90 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.90_store\.zip（63 文件/.test(x)));
+ok('发布清单指向 1.5.91 包 / 63 文件', listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.91_store\.zip（63 文件/.test(x)));
 ok('README 有 1.5.41 / 1.5.40 / 1.5.39 章节并保留 39 文件历史口径', /### 1\.5\.41：/.test(readme) && /### 1\.5\.40：/.test(readme) && /### 1\.5\.39：/.test(readme) && /### 1\.5\.38：新增「今日热点」/.test(readme) && /39 个文件/.test(readme));
 const privs = ['docs/privacy.html', 'store/privacy-site/index.html', path.join(DIR, '..', 'vote-ledger', 'privacy.html')]
   .filter(exists).map(read);
 privs.forEach((p, i) => {
-  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.90', /适用版本：1\.5\.90/.test(p));
+  ok('隐私政策副本 ' + (i + 1) + ' 适用版本 1.5.91', /适用版本：1\.5\.91/.test(p));
   ok('隐私政策副本 ' + (i + 1) + ' 披露今日热点数据边界', /1\.5\.38 今日热点/.test(p) &&
     /不主动发请求/.test(p) && /不读取 Authorization/.test(p) && /x\.com\/intent\/tweet/.test(p) &&
     /手动点发送/.test(p) && /可一键清空/.test(p));

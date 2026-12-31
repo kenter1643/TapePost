@@ -15,7 +15,7 @@ function eq(name, a, b) { ok(name + ' (' + JSON.stringify(a) + ')', a === b); }
 
 console.log('== 1. 版本与权限基线 ==');
 const manifest = JSON.parse(read('manifest.json'));
-eq('manifest 版本 1.5.90', manifest.version, '1.5.90');
+eq('manifest 版本 1.5.91', manifest.version, '1.5.91');
 eq('permissions 仍 9 项', manifest.permissions.length, 9);
 eq('固定 host_permissions 仍 34 条', manifest.host_permissions.length, 34);
 ok('localhost 只在 optional_host_permissions',
@@ -34,8 +34,8 @@ ok('悬停按钮脚本/样式只进第一段 ISOLATED',
   !manifest.content_scripts[2].js.includes('video-dl-hover.js') &&
   !manifest.content_scripts[0].world);
 ['content.js', 'popup.js', 'growth.js', 'hot.js', 'context.js'].forEach((f) =>
-  ok('版本兜底同步：' + f, /1\.5\.90/.test(read(f))));
-ok('video-dl.html / .js 版本 1.5.90', /1\.5\.90/.test(read('video-dl.html')) && /1\.5\.90/.test(read('video-dl.js')));
+  ok('版本兜底同步：' + f, /1\.5\.91/.test(read(f))));
+ok('video-dl.html / .js 版本 1.5.91', /1\.5\.91/.test(read('video-dl.html')) && /1\.5\.91/.test(read('video-dl.js')));
 
 console.log('== 2. 纯逻辑：站点与入口 ==');
 eq('默认端口 7799（错开小耳 7788）', C.DEFAULT_PORT, 7799);
@@ -375,34 +375,35 @@ ok('下载页不把令牌写进 URL 或日志',
 
 console.log('== 9. 发版资料一致性 ==');
 const readme = read('README.md');
-ok('README 顶部版本 1.5.90', /版本：\*\*1\.5\.90\*\*/.test(readme));
+ok('README 顶部版本 1.5.91', /版本：\*\*1\.5\.91\*\*/.test(readme));
 ok('README 有 1.5.48 章节并保留 1.5.47 / 1.5.41', /### 1\.5\.48：/.test(readme) && /### 1\.5\.47：/.test(readme) && /### 1\.5\.41：/.test(readme));
 ok('README 写明商店包 63 文件', /63 文件/.test(readme));
 const listing = JSON.parse(read('store/listing.json'));
-eq('listing 版本 1.5.90', listing.version, '1.5.90');
+eq('listing 版本 1.5.91', listing.version, '1.5.91');
 const changelog = JSON.parse(read('store/CHANGELOG.json'));
-ok('更新日志首条为 1.5.90 移除自动复制评论 + 保留 1.5.89 爆款雷达 / 1.5.88 文案整改 / 1.5.87 文案合规 / 1.5.86 头像火圈修复 / 1.5.85 互粉下线条目', String(changelog[0]).startsWith('【1.5.90') &&
-  /自动复制/.test(changelog[0]) &&
-  String(changelog[1]).startsWith('【1.5.89') && /爆款雷达/.test(changelog[1]) &&
-  String(changelog[2]).startsWith('【1.5.88') && /平台名称/.test(changelog[2]) &&
-  String(changelog[3]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[3]) && /CHANGELOG\.json/.test(changelog[3]) &&
-  String(changelog[4]).startsWith('【1.5.86') && /runCapture/.test(changelog[4]) && /avatar-counts\.js/.test(changelog[4]) && /63 文件/.test(changelog[4]) &&
+ok('更新日志首条为 1.5.91 去 BEM 帽子 + 弹窗精简 + 保留 1.5.90 自动复制移除 / 1.5.89 爆款雷达 / 1.5.88 文案整改 / 1.5.87 文案合规 / 1.5.86 头像火圈修复 / 1.5.85 互粉下线条目', String(changelog[0]).startsWith('【1.5.91') &&
+  /BEM 帽子/.test(changelog[0]) && /更多设置/.test(changelog[0]) &&
+  String(changelog[1]).startsWith('【1.5.90') && /自动复制/.test(changelog[1]) &&
+  String(changelog[2]).startsWith('【1.5.89') && /爆款雷达/.test(changelog[2]) &&
+  String(changelog[3]).startsWith('【1.5.88') && /平台名称/.test(changelog[3]) &&
+  String(changelog[4]).startsWith('【1.5.87') && /Keyword Spam|关键词/.test(changelog[4]) && /CHANGELOG\.json/.test(changelog[4]) &&
+  String(changelog[5]).startsWith('【1.5.86') && /runCapture/.test(changelog[5]) && /avatar-counts\.js/.test(changelog[5]) && /63 文件/.test(changelog[5]) &&
   changelog.some((x) => String(x).startsWith('【1.5.85') && /互粉管理/.test(x)));
 ok('更新日志保留 1.5.41 历史条目', changelog.some((x) => String(x).startsWith('【1.5.41')));
 ok('商店详细描述为纯功能说明：不含版本说明段与战绩宣传', Array.isArray(listing.detailed_description) && listing.detailed_description.length >= 4 &&
   !listing.detailed_description.some((x) => /^【1\./.test(String(x))) && !/240 万浏览|破万粉/.test(listing.detailed_description.join('\n')) &&
   Array.isArray(listing.detailed_description_en) && listing.detailed_description_en.length >= 4 &&
   !listing.detailed_description_en.some((x) => /^【1\./.test(String(x))));
-ok('listing 发布清单指向 1.5.90 / 63 文件',
-  listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.90_store\.zip（63 文件/.test(x)));
+ok('listing 发布清单指向 1.5.91 / 63 文件',
+  listing.pre_submit_checklist.some((x) => /TapePost_1\.5\.91_store\.zip（63 文件/.test(x)));
 ok('listing 无需新固定权限', /固定 host_permissions 仍 34 条、permissions 仍 9 项/.test(listing.host_access_justification));
-ok('listing 无新增第三方接收方', /【1.5.90】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients));
+ok('listing 无新增第三方接收方', /【1.5.91】无新增第三方接收方/.test(listing.data_use_disclosure.third_party_data_recipients));
 const fields = listing.dashboard_permission_justifications.fields;
 eq('justification en 长度仍 963', fields[0].en.length, 963);
 eq('justification en 长度仍 917', fields[1].en.length, 917);
 for (const f of ['docs/privacy.html', 'store/privacy-site/index.html', '../vote-ledger/privacy.html']) {
   const s = fs.readFileSync(path.join(__dirname, f), 'utf8');
-  ok(f + ' 适用版本 1.5.90', /适用版本：1\.5\.90/.test(s));
+  ok(f + ' 适用版本 1.5.91', /适用版本：1\.5\.91/.test(s));
   ok(f + ' 有本机下载声明', /本机服务/.test(s) && /127\.0\.0\.1:7799/.test(s));
   ok(f + ' 有悬停按钮声明', /悬停/.test(s));
 }
