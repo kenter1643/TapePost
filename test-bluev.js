@@ -59,7 +59,7 @@ ok('contains 认内置整句（带不带前缀都认），不认随便一句',
 const manifest = JSON.parse(read('manifest.json'));
 const content = read('content.js'), popupJs = read('popup.js'), popupHtml = read('popup.html');
 const sitesJs = read('sites.js');
-eq('manifest 版本 1.5.89', manifest.version, '1.5.89');
+eq('manifest 版本 1.5.90', manifest.version, '1.5.90');
 ok('弹窗说明写明 1000 句 + 同一天不重复', /内置 1000 句/.test(popupHtml) && /同一天内随机不重复/.test(popupHtml));
 ok('第一段 content_scripts 挂 bluev.js 且在 content.js 之前', (() => {
   const js = manifest.content_scripts[0].js;
@@ -302,59 +302,54 @@ function makeBluevEnv(opts) {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 const p1567 = (async function tests1567() {
-  // 评论弹窗（回复弹窗）打开：自动复制一句、不写入回复框、只一次
+  // 1.5.90：自动复制评论已移除——打开回复弹窗不自动复制、不弹提示
   const e = makeBluevEnv({ dialog: true });
   const host = e.makeNode('div');
   e.ctx.injectBluevBar({ host, input: e.input, scope: null });
   const bar = host.children.filter((n) => String(n.className).includes('wbx-bluev-bar'))[0];
   const btn = bar && bar.children[0];
   await flush();
-  eq('1.5.67：打开评论弹窗后自动复制 1 句蓝V回复', e.copiedLog.length, 1);
+  eq('1.5.90：打开评论弹窗不再自动复制', e.copiedLog.length, 0);
+  eq('1.5.90：不自动复制也不弹 toast', e.toasts.length, 0);
+  eq('1.5.90：不自动复制也不弹通知', e.notices.length, 0);
+  eq('1.5.90：打开弹窗不往回复框写文字', e.input.innerText, '');
+
+  // 手动点蓝V仍写入并复制；双击第二下忽略（不连换两句）
+  btn._h.click({ detail: 1, shiftKey: false, preventDefault() {}, stopPropagation() {} });
   const first = e.copiedLog[0] || '';
-  ok('1.5.67：自动复制的是带「蓝V新人，」前缀的合规语料', B.contains(first) && first.startsWith('蓝V新人，'));
-  eq('1.5.67：自动复制不往回复框写文字', e.input.innerText, '');
-  eq('1.5.71：自动复制成功不弹任何提示（去掉「已自动复制蓝V回复…」提示）', e.toasts.length, 0);
-  eq('1.5.71：自动复制成功也不弹手动复制通知', e.notices.length, 0);
-
-  // 同一弹窗内的后续扫描 / 重渲染：不重复覆盖剪贴板
-  e.ctx.injectBluevBar({ host, input: e.input, scope: null });
-  await flush();
-  eq('1.5.67：同一弹窗后续扫描不重复复制', e.copiedLog.length, 1);
-
-  // 用户粘贴后双击蓝V：第一下换句并替换，第二下忽略（不连换两句）
-  e.input.innerText = first;
+  ok('1.5.90：手动点击蓝V写入并复制带「蓝V新人，」前缀的合规语料', e.copiedLog.length === 1 && B.contains(first) && first.startsWith('蓝V新人，') && e.input.innerText === first);
   btn._h.click({ detail: 1, shiftKey: false, preventDefault() {}, stopPropagation() {} });
   const second = e.copiedLog[1] || '';
-  ok('1.5.67：双击第一下换成另一句并复制', second && second !== first && e.input.innerText === second);
+  ok('1.5.90：再点换一句并复制', second && second !== first && e.input.innerText === second);
   btn._h.click({ detail: 2, shiftKey: false, preventDefault() {}, stopPropagation() {} });
-  eq('1.5.67：双击第二下被忽略', e.copiedLog.length, 2);
-  eq('1.5.67：双击后回复框保持第二句', e.input.innerText, second);
+  eq('1.5.90：双击第二下被忽略', e.copiedLog.length, 2);
+  eq('1.5.90：双击后回复框保持第二句', e.input.innerText, second);
 
-  // 普通内联回复框：没有点回复按钮 / 不在弹窗内时不自动复制，点击蓝V仍照旧
+  // 普通内联回复框：点击蓝V同样可用
   const inline = makeBluevEnv({ dialog: false });
   const host2 = inline.makeNode('div');
   inline.ctx.injectBluevBar({ host: host2, input: inline.input, scope: null });
   await flush();
-  eq('1.5.67：普通内联回复框不自动复制', inline.copiedLog.length, 0);
+  eq('1.5.90：普通内联回复框不自动复制', inline.copiedLog.length, 0);
   const bar2 = host2.children[0];
   bar2.children[0]._h.click({ detail: 1, shiftKey: false, preventDefault() {}, stopPropagation() {} });
-  ok('1.5.67：普通框点击蓝V仍写入并复制', inline.copiedLog.length === 1 && inline.input.innerText === inline.copiedLog[0]);
+  ok('1.5.90：普通框点击蓝V写入并复制', inline.copiedLog.length === 1 && inline.input.innerText === inline.copiedLog[0]);
 
-  // 点了 X 的回复按钮后：哪怕内联回复框也自动复制（中途不自动写入）
+  // 点 X 的回复按钮 / 按 R 快捷键也不再触发自动复制
   const armed = makeBluevEnv({ dialog: false });
-  armed.docListeners.click({ target: { closest: (sel) => /data-testid="reply"/.test(sel) ? {} : null } });
+  ok('1.5.90：不再注册 reply 点击 / R 键自动复制监听', !armed.docListeners.click && !armed.docListeners.keydown);
   const host3 = armed.makeNode('div');
   armed.ctx.injectBluevBar({ host: host3, input: armed.input, scope: null });
   await flush();
-  eq('1.5.67：点击回复按钮后自动复制（内联框同样覆盖）', armed.copiedLog.length, 1);
-  eq('1.5.67：按钮监听后自动复制同样不写入回复框', armed.input.innerText, '');
+  eq('1.5.90：打开后也不自动复制', armed.copiedLog.length, 0);
 
-  // 静态检查
-  ok('1.5.71：构建产物 content.js 含自动复制 / 双击去重 / 回复按钮旁听，且不再含成功提示',
-    /function maybeAutoCopyBluev/.test(content) && /function copyBluevAuto/.test(content) &&
-    /Number\(e\.detail\) > 1/.test(content) && /data-testid="reply"/.test(content) &&
-    !/已自动复制蓝V回复/.test(content) && /maybeAutoCopyBluev\(c, bar\)/.test(content) &&
-    /if \(!copied\) \{\s*showNotice/.test(read('src/content/bluev.js')));
+  // 静态检查：构建产物与源码都不再含自动复制函数或回复按钮旁听
+  ok('1.5.90：content.js 已移除自动复制评论（无 maybeAutoCopyBluev / copyBluevAuto / bluevArmAuto / R 键监听），保留手动蓝V与双击去重',
+    !/maybeAutoCopyBluev/.test(content) && !/copyBluevAuto/.test(content) &&
+    !/bluevArmAuto/.test(content) && !/bluevAutoArmAt/.test(content) && !/bluevAutoLast/.test(content) &&
+    /Number\(e\.detail\) > 1/.test(content) &&
+    /点一下写入一句蓝V回复并复制/.test(content) &&
+    !/打开回复弹窗会自动复制/.test(content) && !/maybeAutoCopyBluev/.test(read('src/content/bluev.js')));
 })();
 
 // ---------------------------------------------------------------- 1.5.71 1000条语料 + 同一天内随机不重复
